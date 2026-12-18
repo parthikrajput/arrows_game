@@ -3,7 +3,7 @@ Source docs: phase_1/07_FRONTEND_IMPLEMENTATION_AND_QA.md, ../../SHARED_CORE_STA
 # Spec: Frontend Implementation Architecture and QA
 
 ## Status
-Approved
+Implemented
 
 ## Type
 New Feature
@@ -109,7 +109,8 @@ Initial status for all items is **"Not run"**:
 
 ## Implementation Notes
 - 2026-11-01: Done: analytics service with the 20 agreed events wired to play, boosters, revives, Rush, purchases and FTUE (lib/services/analytics.dart); save backup box written after each win, flush on pause, corrupt-section restore with a notice, schema version recorded (lib/data/save_store.dart); board hit-test priority (interactive cells, canopy, body, 0.5-cell slop); leaderboard submission via games_services (ids by --dart-define).
-- Pending: Firebase Analytics / Crashlytics / Remote Config backends (need google-services.json and GoogleService-Info.plist); the device QA checklist (§7) has not been run.
+- 2026-11-05: Firebase Analytics, Crashlytics (log sink, non-fatal per error, "Share diagnostics" gates upload) and Remote Config wired in lib/services/firebase_services.dart; they start after the first frame and stay off until google-services.json / GoogleService-Info.plist are added. Log file sink attached. "Report a problem" gives a Report ID. Levels ship as phase_1.json.gz (+ phase_1_alt for levelOverrides). CI workflow at .github/workflows/snakes_slither_ci.yml. Per-mechanic tests test/mechanics/m001_test.dart … m049_test.dart (6 cases each).
+- Pending (not code): the device QA checklist (§7) has not been run; console and account steps in handoff/RELEASE_SETUP.md.
 
 ## Change Request History
 

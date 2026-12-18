@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';
 import '../popups/popups.dart';
-import '../popups/tutorial_popups.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -16,8 +16,6 @@ class SettingsScreen extends StatefulWidget {
     required this.onToggle,
     required this.onBack,
     this.onLanguage,
-    this.guide = const [],
-    this.odds = const [],
     this.onPrivacyChoices,
     this.onReportProblem,
     this.onRestorePurchases,
@@ -28,12 +26,6 @@ class SettingsScreen extends StatefulWidget {
 
   /// 'en', 'gu' or 'hi'.
   final void Function(String code)? onLanguage;
-
-  /// Jungle Guide: intro cards of mechanics the player has reached.
-  final List<MechanicIntroData> guide;
-
-  /// Lucky Lily Wheel odds (store policy: also shown here).
-  final List<WheelSegmentData> odds;
   final VoidCallback? onPrivacyChoices;
   final VoidCallback? onReportProblem;
   final VoidCallback? onRestorePurchases;
@@ -43,9 +35,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  MechanicIntroData? _card;
-  bool _odds = false;
-
   static const languages = {'en': 'English', 'gu': 'ગુજરાતી', 'hi': 'हिन्दी'};
 
   Widget _link(String label, IconData icon, VoidCallback? onTap, {Key? key, String? trailing}) => Pressable(
@@ -73,39 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final w = widget;
-    return Stack(
-      children: [
-        _page(context, w),
-        if (_card != null) ...[
-          const ModalBarrier(color: AppColors.scrim, dismissible: false),
-          MechanicIntroCard(data: _card!, fromGuide: true, onGotIt: () => setState(() => _card = null)),
-        ],
-        if (_odds) ...[
-          ModalBarrier(color: AppColors.scrim, onDismiss: () => setState(() => _odds = false)),
-          PopupCard(
-            key: AppKeys.settingsOddsSheet,
-            badge: 'LUCKY LILY WHEEL ODDS',
-            children: [
-              for (final s in w.odds)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(s.label, style: AppText.nunito(15))),
-                      Text('${(s.odds * 100).toStringAsFixed(s.odds < .01 ? 1 : 0)}%', style: AppText.fredoka(16)),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 10),
-              GameButton(label: 'Close', height: 44, onTap: () => setState(() => _odds = false)),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _page(context, widget);
 
   Future<void> _pickLanguage(BuildContext context) async {
     final code = await showModalBottomSheet<String>(
@@ -131,34 +88,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (code != null) widget.onLanguage?.call(code);
   }
 
-  Future<void> _pickGuide(BuildContext context) async {
-    final card = await showModalBottomSheet<MechanicIntroData>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      builder: (c) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .6,
-        builder: (_, scroll) => ListView(
-          controller: scroll,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Jungle Guide', style: AppText.fredoka(22)),
-            ),
-            for (final g in widget.guide)
-              ListTile(
-                title: Text(g.name, style: AppText.nunito(16)),
-                subtitle: Text('Level ${g.level}', style: AppText.nunito(13, color: AppColors.muted)),
-                onTap: () => Navigator.pop(c, g),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (card != null) setState(() => _card = card);
-  }
-
   Widget _page(BuildContext context, SettingsScreen w) => Scaffold(
     body: CreamBackground(
       leaves: false,
@@ -174,12 +103,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       RoundButton(
                         size: 40,
-                        label: 'Back',
+                        label: context.l10n.back,
                         onTap: w.onBack,
                         child: const LineIconView(LineIcon.back, size: 18),
                       ),
                       Expanded(
-                        child: Text('Settings', textAlign: TextAlign.center, style: AppText.fredoka(22)),
+                        child: Text(context.l10n.settings, textAlign: TextAlign.center, style: AppText.fredoka(22)),
                       ),
                       const SizedBox(width: 40),
                     ],
@@ -192,46 +121,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     SettingsList(settings: w.settings, onToggle: w.onToggle),
                     const SizedBox(height: 14),
-                    const SectionLabel('MORE'),
+                    SectionLabel(context.l10n.sectionMore),
                     CreamCard(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                       child: Column(
                         children: [
                           _link(
-                            'Language',
+                            context.l10n.language,
                             Icons.translate_rounded,
                             w.onLanguage == null ? null : () => _pickLanguage(context),
                             key: AppKeys.settingsLanguage,
                             trailing: languages[w.settings.language],
                           ),
                           _link(
-                            'Jungle Guide',
-                            Icons.menu_book_rounded,
-                            w.guide.isEmpty ? null : () => _pickGuide(context),
-                            key: AppKeys.settingsGuide,
-                            trailing: '${w.guide.length}',
-                          ),
-                          if (w.odds.isNotEmpty)
-                            _link(
-                              'Lucky Lily Wheel odds',
-                              Icons.casino_outlined,
-                              () => setState(() => _odds = true),
-                              key: AppKeys.settingsOdds,
-                            ),
-                          _link(
-                            'Privacy choices',
+                            context.l10n.privacyChoices,
                             Icons.privacy_tip_outlined,
                             w.onPrivacyChoices,
                             key: AppKeys.settingsPrivacy,
                           ),
                           _link(
-                            'Restore purchases',
+                            context.l10n.restorePurchases,
                             Icons.restore_rounded,
                             w.onRestorePurchases,
                             key: AppKeys.settingsRestore,
                           ),
                           _link(
-                            'Report a problem',
+                            context.l10n.reportProblem,
                             Icons.flag_outlined,
                             w.onReportProblem,
                             key: AppKeys.settingsReport,

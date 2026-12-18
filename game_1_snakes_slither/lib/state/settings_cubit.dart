@@ -20,7 +20,8 @@ class SettingsCubit extends Cubit<SettingsData> {
       reducedMotion: b('reducedMotion', false),
       brightNights: b('brightNights', false),
       batterySaver: b('batterySaver', false),
-      shareDiagnostics: b('shareDiagnostics', false),
+      // On by default (06 §5.6); the player can turn it off in Settings.
+      shareDiagnostics: b('shareDiagnostics', true),
       language: j['language'] as String? ?? 'en',
     );
   }

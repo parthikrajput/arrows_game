@@ -8,6 +8,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class GameplayScreen extends StatelessWidget {
   const GameplayScreen({
@@ -95,11 +96,11 @@ class GameplayScreen extends StatelessWidget {
                                     color: const Color(0xFF26C6DA),
                                     icon: Icons.diamond_rounded,
                                     text: '${hud.gemsLeft}',
-                                    label: '${hud.gemsLeft} gems left',
+                                    label: context.l10n.gemsLeft('${hud.gemsLeft}'),
                                   ),
                                 Flexible(
                                   child: Text(
-                                    'Tap a snake to slide it out',
+                                    context.l10n.tapSnakeSlide,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppText.nunito(12, color: const Color(0xEBFFFFFF)).copyWith(
                                       shadows: const [
@@ -114,7 +115,7 @@ class GameplayScreen extends StatelessWidget {
                                     color: AppColors.hardRed,
                                     icon: Icons.favorite_rounded,
                                     text: 'HP ${hud.mongooseHp}',
-                                    label: 'Mongoose HP ${hud.mongooseHp}',
+                                    label: context.l10n.mongooseHp('${hud.mongooseHp}'),
                                   ),
                               ],
                             ),
@@ -269,7 +270,7 @@ class _Hud extends StatelessWidget {
           Pressable(
             key: AppKeys.pauseButton,
             onTap: onPause,
-            semanticLabel: 'Pause',
+            semanticLabel: context.l10n.pause,
             child: Container(
               width: 50,
               height: 50,
@@ -294,7 +295,7 @@ class _Hud extends StatelessWidget {
                       child: Row(
                         children: [
                           Text(
-                            'LEVEL ${hud.level}',
+                            context.l10n.levelNUpper(hud.level),
                             style: AppText.nunito(11, color: const Color(0xFFFFD84A), spacing: .6),
                           ),
                           if (hud.isHard) ...[
@@ -305,7 +306,7 @@ class _Hud extends StatelessWidget {
                                 color: AppColors.hardRed,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text('HARD', style: AppText.nunito(10, color: Colors.white, spacing: .5)),
+                              child: Text(context.l10n.hard, style: AppText.nunito(10, color: Colors.white, spacing: .5)),
                             ),
                           ],
                         ],
@@ -320,7 +321,7 @@ class _Hud extends StatelessWidget {
                               style: AppText.fredoka(20, color: Colors.white, height: 1),
                             ),
                             TextSpan(
-                              text: 'moves',
+                              text: context.l10n.movesWord,
                               style: AppText.fredoka(13, color: const Color(0xBFFFFFFF), height: 1),
                             ),
                           ],
@@ -339,7 +340,7 @@ class _Hud extends StatelessWidget {
               radius: 14,
               child: Semantics(
                 label:
-                    '${hud.hearts} of ${hud.maxHearts} hearts${hud.shieldCharges > 0 ? ', shell shield ${hud.shieldCharges}' : ''}',
+                    context.l10n.heartsSemantic(hud.hearts, hud.maxHearts) + (hud.shieldCharges > 0 ? context.l10n.shellShieldSuffix(hud.shieldCharges) : ''),
                 child: Container(
                   height: 50,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -434,12 +435,12 @@ class _HammerBanner extends StatelessWidget {
       children: [
         const ArtIcon(Art.hammer, size: 24),
         const SizedBox(width: 8),
-        Text('Tap a snake or rock', style: AppText.fredoka(16, color: Colors.white)),
+        Text(context.l10n.hammerPrompt, style: AppText.fredoka(16, color: Colors.white)),
         const SizedBox(width: 10),
         Pressable(
           key: AppKeys.hammerCancel,
           onTap: onCancel,
-          semanticLabel: 'Cancel hammer',
+          semanticLabel: context.l10n.cancelHammer,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
@@ -447,7 +448,7 @@ class _HammerBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               boxShadow: const [BoxShadow(color: AppColors.secondaryLip, offset: Offset(0, 2))],
             ),
-            child: Text('Cancel', style: AppText.nunito(13)),
+            child: Text(context.l10n.cancel, style: AppText.nunito(13)),
           ),
         ),
       ],
@@ -460,27 +461,22 @@ class _BoosterCard extends StatelessWidget {
   final BoosterButtonData data;
   final VoidCallback onTap;
 
-  static String name(Booster b) => switch (b) {
-    Booster.hint => 'Firefly',
-    Booster.shield => 'Shell',
-    Booster.hammer => 'Hammer',
-  };
-
   @override
   Widget build(BuildContext context) {
     final b = data;
+    final l = context.l10n;
     final tappable = !b.locked && b.enabled;
     final buy = !b.locked && !b.capReached && b.count == 0;
     return Pressable(
       key: AppKeys.booster(b.booster.name),
       onTap: tappable ? onTap : null,
       semanticLabel: b.locked
-          ? '${name(b.booster)}, opens at level ${b.unlockLevel}'
+          ? l.boosterOpensAt(l.boosterShort(b.booster), b.unlockLevel)
           : b.capReached
-          ? '${name(b.booster)}, used ${b.used} of ${b.cap}'
+          ? l.boosterUsed(l.boosterShort(b.booster), b.used, b.cap)
           : buy
-          ? '${name(b.booster)}, buy more'
-          : '${name(b.booster)}, ${b.count} left',
+          ? l.boosterBuyMore(l.boosterShort(b.booster))
+          : l.boosterLeft(l.boosterShort(b.booster), b.count),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 98),
         child: Opacity(
@@ -510,7 +506,7 @@ class _BoosterCard extends StatelessWidget {
                     children: [
                       Flexible(child: ArtIcon(ArtIcon.booster(b.booster), size: 54, dim: b.locked)),
                       const SizedBox(height: 4),
-                      Text(name(b.booster), style: AppText.fredoka(14)),
+                      Text(l.boosterShort(b.booster), style: AppText.fredoka(14)),
                     ],
                   ),
                 ),
@@ -524,7 +520,7 @@ class _BoosterCard extends StatelessWidget {
                       children: [
                         const LineIconView(LineIcon.lock, size: 22, color: Colors.white),
                         const SizedBox(height: 2),
-                        Text('Opens at L${b.unlockLevel}', style: AppText.nunito(12, color: Colors.white)),
+                        Text(l.opensAtL(b.unlockLevel), style: AppText.nunito(12, color: Colors.white)),
                       ],
                     ),
                   ),
@@ -537,7 +533,7 @@ class _BoosterCard extends StatelessWidget {
                     text: b.capReached
                         ? '${b.used}/${b.cap}'
                         : buy
-                        ? '+ Buy'
+                        ? l.buyPlus
                         : '${b.count}',
                     gold: buy,
                     grey: b.capReached,

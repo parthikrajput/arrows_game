@@ -126,9 +126,9 @@ Zero obstacles on board. Deterministic optimal move limits: L1–3 optimal moves
 - None. All tier ranges, formula coefficients, and mechanic intro slots match SHARED_CORE_STANDARD §9.
 
 ## Implementation Notes
-- 2026-10-31: All 500 levels built (tools/levelgen) and fully played by packages/puzzle_core/bin/validate_levels.dart under the full rules. Still open: the .json.gz asset and the app loading past L20 (needs the game screen mechanics).
+- 2026-10-31: All 500 levels built (tools/levelgen) and fully played by packages/puzzle_core/bin/validate_levels.dart under the full rules.
 - 2026-11-01: All 500 levels load in the app (LevelRepository decodes lazily; file parsed on a background isolate). FTUE L1–L10 tips (L1 guided taps and hidden hearts), L15/L25 booster tips, mechanic intro cards for M001–M049 (lib/features/gameplay/tutorials.dart, lib/data/mechanic_info.dart), map NEW! badges and jump-to-current, L500 sequence Chest → Golden Slither Rush → Phase Complete.
-- Deviation: the level file stays assets/levels/phase_1.json (1.2 MB; APK/AAB compress it); .json.gz would need a second copy of the level agent's file.
+- 2026-11-01 deviation (reversed 2026-11-05): levels first shipped as plain phase_1.json. They now ship as phase_1.json.gz, packed from the level agent's phase_1.json by tools/pack_levels.dart.
 
 ## Change Request History
 

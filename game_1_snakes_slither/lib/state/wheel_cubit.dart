@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../services/analytics.dart';
 import '../services/time_guard.dart';
 import 'ads_cubit.dart';
 import 'progress_cubit.dart';
@@ -48,6 +49,9 @@ class WheelCubit extends Cubit<WheelState> {
     : super(_load(_store, _time));
 
   static const _key = 'wheel';
+
+  /// Analytics hook (spin_result).
+  Track? onTrack;
   static const unlockAfterLevel = 10;
 
   final SaveStore _store;
@@ -92,7 +96,8 @@ class WheelCubit extends Cubit<WheelState> {
   int? spinFree() {
     refreshDay();
     if (!freeAvailable || state.busy) return null;
-    final i = _grant(spinIndex: 0);
+    final i = _grant(spinIndex: 0, via: 'free');
+    if (adAvailable) _ads.offered('wheel_extra_spin');
     emit(state.copyWith(freeUsed: true, lastPrize: i));
     return i;
   }
@@ -106,12 +111,12 @@ class WheelCubit extends Cubit<WheelState> {
       emit(state.copyWith(busy: false));
       return null;
     }
-    final i = _grant(spinIndex: 1);
+    final i = _grant(spinIndex: 1, via: 'ad');
     emit(state.copyWith(busy: false, adUsed: true, lastPrize: i));
     return i;
   }
 
-  int _grant({required int spinIndex}) {
+  int _grant({required int spinIndex, required String via}) {
     final i = LuckyWheel.resultIndex(
       installId: _time.installId,
       dayKey: state.dayKey,
@@ -121,8 +126,9 @@ class WheelCubit extends Cubit<WheelState> {
     if (p.booster != null) {
       _wallet.grantBooster(p.booster!, 1);
     } else {
-      _wallet.earn(p.coins);
+      _wallet.earn(p.coins, source: 'wheel');
     }
+    onTrack?.call('spin_result', {'segment': p.label, 'prize': p.booster?.name ?? 'coins', 'via': via});
     return i;
   }
 }

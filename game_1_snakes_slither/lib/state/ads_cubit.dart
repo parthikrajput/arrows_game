@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
 import '../services/ads_service.dart';
+import '../services/analytics.dart';
+import '../services/remote_config.dart';
 import '../services/time_guard.dart';
 
 class AdsState extends Equatable {
@@ -90,15 +92,32 @@ class AdsCubit extends Cubit<AdsState> {
   static const bannerReserve = 60.0;
 
   /// Banners show from Level 11 on (none during the first ten levels).
-  static const bannerFromLevel = 11;
+  static int get bannerFromLevel => RemoteValues.i('interstitial_min_level');
 
-  AdsCubit(this._store, this._ads, this._time) : super(_load(_store));
+  AdsCubit(this._store, this._ads, this._time) : super(_load(_store)) {
+    _ads.onFail = (placement, error) =>
+        onTrack?.call('ad_fail', {'format': placement == 'level_complete' ? 'interstitial' : 'rewarded', 'placement': placement, 'code': error});
+    // Per-placement revenue. Total ad revenue in GA4 comes from AdMob's own
+    // ad_impression once AdMob is linked to Firebase, so this name differs.
+    _ads.onPaid = (format, placement, value, currency) => onTrack?.call('ad_revenue', {
+      'format': format,
+      'placement': placement,
+      'ad_value': value,
+      'ad_currency': currency,
+    });
+  }
+
+  /// Analytics hook (ad_offer / ad_show / ad_fail / ad_revenue).
+  Track? onTrack;
+
+  /// A rewarded-ad button was put in front of the player (opt-in base).
+  void offered(String placement) => onTrack?.call('ad_offer', {'placement': placement, 'ready': _ads.rewardedReady});
 
   static const _key = 'ads';
-  static const noAdsUpToLevel = 10;
-  static const winsPerInterstitial = 5;
-  static const cooldown = Duration(seconds: 120);
-  static const dailyCap = 20;
+  static int get noAdsUpToLevel => RemoteValues.i('interstitial_min_level') - 1;
+  static int get winsPerInterstitial => RemoteValues.i('interstitial_every_wins');
+  static Duration get cooldown => Duration(seconds: RemoteValues.i('interstitial_cooldown_s'));
+  static int get dailyCap => RemoteValues.i('interstitial_daily_cap');
 
   final SaveStore _store;
   final AdsService _ads;
@@ -145,6 +164,7 @@ class AdsCubit extends Cubit<AdsState> {
   Future<void> maybeShowInterstitial(WinContext w) async {
     if (!shouldShowInterstitial(w)) return;
     final shown = await _ads.showInterstitial();
+    onTrack?.call('ad_show', {'format': 'interstitial', 'placement': 'level_complete', 'level': w.level});
     if (!shown) return;
     final s = _rolled();
     emit(s.copyWith(wins: 0, today: s.interstitialsToday + 1, lastFullscreenUtc: _now));
@@ -152,8 +172,12 @@ class AdsCubit extends Cubit<AdsState> {
 
   /// Every rewarded ad goes through here. True only when the reward was earned.
   Future<bool> showRewarded(String placement) async {
-    if (!_ads.rewardedReady) return false;
+    if (!_ads.rewardedReady) {
+      onTrack?.call('ad_fail', {'format': 'rewarded', 'placement': placement, 'code': 'not_ready'});
+      return false;
+    }
     final earned = await _ads.showRewarded(placement);
+    onTrack?.call('ad_show', {'format': 'rewarded', 'placement': placement, 'earned': earned});
     emit(state.copyWith(lastFullscreenUtc: _now));
     return earned;
   }

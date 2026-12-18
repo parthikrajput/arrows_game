@@ -1,10 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
-/// Phase 1 levels from assets/levels/phase_1.json (schema v3). The level
+/// Phase 1 levels from assets/levels/phase_1.json.gz (schema v3). The level
 /// designer owns that file; it must pass
 /// `dart run packages/puzzle_core/bin/validate_levels.dart`.
 ///
@@ -21,17 +22,61 @@ class LevelRepository {
     }
   }
 
-  static const assetPath = 'assets/levels/phase_1.json';
+  /// The file the app ships (built from [sourcePath] by tools/pack_levels.dart).
+  static const assetPath = 'assets/levels/phase_1.json.gz';
 
-  /// Parsing the 1.2 MB level file runs on a background isolate so the
-  /// first frame never waits for it.
-  static Future<LevelRepository> loadAsset([AssetBundle? bundle]) async {
-    final json = await (bundle ?? rootBundle).loadString(assetPath, cache: false);
-    return LevelRepository(await Isolate.run(() => _parse(json)));
+  /// Pre-validated replacement levels, swapped in by Remote Config
+  /// `levelOverrides` when a live level tests badly.
+  static const altAssetPath = 'assets/levels/phase_1_alt.json.gz';
+
+  /// The file the level designer edits.
+  static const sourcePath = 'assets/levels/phase_1.json';
+
+  /// Unzipping and parsing run on a background isolate so the first frame
+  /// never waits for them. [overrides] are level numbers to take from the
+  /// alternate file; a number the alternate file lacks keeps its level.
+  static Future<LevelRepository> loadAsset({AssetBundle? bundle, Set<int> overrides = const {}}) async {
+    final b = bundle ?? rootBundle;
+    final main = await b.load(assetPath);
+    final alt = overrides.isEmpty ? null : await _tryLoad(b, altAssetPath);
+    final mainBytes = main.buffer.asUint8List(main.offsetInBytes, main.lengthInBytes);
+    final altBytes = alt?.buffer.asUint8List(alt.offsetInBytes, alt.lengthInBytes);
+    return LevelRepository(
+      await Isolate.run(() => applyOverrides(
+            _parse(_gunzip(mainBytes)),
+            altBytes == null ? const [] : _parse(_gunzip(altBytes)),
+            overrides,
+          )),
+    );
   }
+
+  static Future<ByteData?> _tryLoad(AssetBundle b, String path) async {
+    try {
+      return await b.load(path);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _gunzip(Uint8List bytes) => utf8.decode(gzip.decode(bytes));
 
   static List<Map<String, dynamic>> _parse(String json) =>
       ((jsonDecode(json) as Map<String, dynamic>)['levels'] as List).cast<Map<String, dynamic>>();
+
+  /// Replaces each level in [overrides] with the alternate of the same
+  /// number. Alternates are validated in CI like the main file.
+  static List<Map<String, dynamic>> applyOverrides(
+    List<Map<String, dynamic>> main,
+    List<Map<String, dynamic>> alt,
+    Set<int> overrides,
+  ) {
+    if (overrides.isEmpty || alt.isEmpty) return main;
+    final byNumber = {for (final a in alt) a['level'] as int: a};
+    return [
+      for (final m in main)
+        if (overrides.contains(m['level']) && byNumber[m['level']] != null) byNumber[m['level']]! else m,
+    ];
+  }
 
   factory LevelRepository.fromJsonString(String json) => LevelRepository(
     ((jsonDecode(json) as Map<String, dynamic>)['levels'] as List).cast<Map<String, dynamic>>(),

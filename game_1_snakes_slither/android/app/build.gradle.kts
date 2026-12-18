@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase turns on once the project's google-services.json is added here.
+// Without it the app builds and runs with launch defaults and local logs.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 android {
     namespace = "com.snakesslither.snakes_slither"
     compileSdk = flutter.compileSdkVersion

@@ -52,6 +52,10 @@ void main(List<String> args) {
       }
       if (!dry && (n % 10 == 0 || n == b)) {
         File(levelFile).writeAsStringSync(encodeFile(root));
+        // The app ships the packed copy; keep it in step with the source.
+        File('$levelFile.gz').writeAsBytesSync(
+          GZipCodec(level: 9).encode(utf8.encode(jsonEncode(jsonDecode(File(levelFile).readAsStringSync())))),
+        );
       }
     }
   } else if (cmd == 'check') {

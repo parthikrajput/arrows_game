@@ -3,6 +3,13 @@ import 'package:flutter/widgets.dart';
 /// Ad network. AdMobService on phones; the fake (always succeeds) in tests and
 /// on platforms without ads. Callers go through AdsCubit, which applies the rules.
 abstract class AdsService {
+  /// A full-screen ad failed to show (`ad_fail`).
+  void Function(String placement, String error)? onFail;
+
+  /// Ad revenue for one impression (AdMob paid event): format, placement,
+  /// value in currency units, ISO currency.
+  void Function(String format, String placement, double value, String currency)? onPaid;
+
   /// Loads consent and the ad SDK. Children get child-directed, G-rated,
   /// non-personalised ads.
   Future<void> start({required bool childDirected}) async {}

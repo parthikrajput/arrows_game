@@ -15,7 +15,7 @@ class SystemClock implements Clock {
 /// Server time is added with the backend later; for now the trusted time is
 /// the latest device time ever seen.
 class TimeGuard {
-  TimeGuard(this._store, this.clock) {
+  TimeGuard(this._store, this.clock, {this.onTimeTravel}) {
     final j = _store.read(_key) ?? const {};
     _lastTrustedUtc = DateTime.tryParse(j['lastTrustedUtc'] as String? ?? '')?.toUtc();
     installId = j['installId'] as String? ?? _newInstallId();
@@ -23,6 +23,10 @@ class TimeGuard {
   }
 
   static const _key = 'time';
+
+  /// Told once per launch when the clock was moved back past [tolerance].
+  final void Function(Duration back)? onTimeTravel;
+  bool _reported = false;
 
   /// Clocks may drift; only a jump back of more than this locks rewards.
   static const tolerance = Duration(hours: 2);
@@ -49,6 +53,11 @@ class TimeGuard {
   /// Call on app start and before each reward claim.
   void observe() {
     final now = clock.now().toUtc();
+    final t = _lastTrustedUtc;
+    if (!_reported && t != null && now.isBefore(t.subtract(tolerance))) {
+      _reported = true;
+      onTimeTravel?.call(t.difference(now));
+    }
     if (_lastTrustedUtc == null || now.isAfter(_lastTrustedUtc!)) _lastTrustedUtc = now;
     _store.write(_key, {
       'lastTrustedUtc': _lastTrustedUtc!.toIso8601String(),

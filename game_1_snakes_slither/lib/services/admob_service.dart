@@ -34,9 +34,6 @@ class AdMobService extends AdsService {
   bool _started = false;
   bool _nonPersonalized = true;
 
-  /// Called when a full-screen ad fails, for the `ad_fail` event.
-  void Function(String placement, String error)? onFail;
-
   AdRequest get _request => AdRequest(nonPersonalizedAds: _nonPersonalized);
 
   @override
@@ -115,6 +112,7 @@ class AdMobService extends AdsService {
     _rewarded = null;
     final done = Completer<bool>();
     var earned = false;
+    ad.onPaidEvent = (_, valueMicros, _, currency) => onPaid?.call('rewarded', placement, valueMicros / 1e6, currency);
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
         a.dispose();
@@ -139,6 +137,8 @@ class AdMobService extends AdsService {
     if (ad == null) return false;
     _interstitial = null;
     final done = Completer<bool>();
+    ad.onPaidEvent = (_, valueMicros, _, currency) =>
+        onPaid?.call('interstitial', 'level_complete', valueMicros / 1e6, currency);
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
         a.dispose();
@@ -148,7 +148,7 @@ class AdMobService extends AdsService {
       onAdFailedToShowFullScreenContent: (a, e) {
         a.dispose();
         _loadInterstitial();
-        onFail?.call('interstitial', e.message);
+        onFail?.call('level_complete', e.message);
         if (!done.isCompleted) done.complete(false);
       },
     );
@@ -157,13 +157,14 @@ class AdMobService extends AdsService {
   }
 
   @override
-  Widget banner() => const _AdaptiveBanner();
+  Widget banner() => _AdaptiveBanner(onPaid: onPaid);
 }
 
 /// Anchored adaptive banner. The parent reserves its height up front, so
 /// nothing moves when the ad arrives.
 class _AdaptiveBanner extends StatefulWidget {
-  const _AdaptiveBanner();
+  const _AdaptiveBanner({this.onPaid});
+  final void Function(String format, String placement, double value, String currency)? onPaid;
   @override
   State<_AdaptiveBanner> createState() => _AdaptiveBannerState();
 }
@@ -188,6 +189,7 @@ class _AdaptiveBannerState extends State<_AdaptiveBanner> {
       request: const AdRequest(nonPersonalizedAds: true),
       listener: BannerAdListener(
         onAdLoaded: (_) => setState(() => _loaded = true),
+        onPaidEvent: (_, valueMicros, _, currency) => widget.onPaid?.call('banner', 'banner', valueMicros / 1e6, currency),
         onAdFailedToLoad: (ad, e) {
           ad.dispose();
           AppLogger.instance.warn('ads', LogCodes.adsLoadFailure, 'banner', {'error': e.message});

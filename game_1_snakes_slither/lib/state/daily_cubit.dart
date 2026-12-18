@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
 import '../services/time_guard.dart';
+import 'economy.dart';
 import 'progress_cubit.dart';
 import 'streak_cubit.dart';
 import 'wallet_cubit.dart';
@@ -112,12 +113,12 @@ class DailyCubit extends Cubit<DailyState> {
     });
   }
 
-  /// Mark daily puzzle completed, award 100 coins (first time only) and advance streak.
+  /// Mark daily puzzle completed, award the daily coins (first time only) and advance streak.
   void completeDaily() {
     final todayKey = _time.dayKey();
     if (state.completed && state.dayKey == todayKey) return;
 
-    _wallet.earn(100);
+    _wallet.earn(Economy.dailyClearCoins, source: 'daily');
     _streak.onDailyCompleted();
 
     final next = state.copyWith(dayKey: todayKey, completed: true);

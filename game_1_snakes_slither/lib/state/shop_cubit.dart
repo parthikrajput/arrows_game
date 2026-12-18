@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
+import '../services/remote_config.dart';
 import '../services/time_guard.dart';
 import 'ads_cubit.dart';
 import 'economy.dart';
@@ -38,8 +39,8 @@ class ShopCubit extends Cubit<ShopState> {
     : super(_load(_store, _time));
 
   static const _key = 'shop';
-  static const freeCoinsPerDay = 5;
-  static const freeCoinsAmount = 50;
+  static int get freeCoinsPerDay => RemoteValues.i('shop_ad_daily_max');
+  static int get freeCoinsAmount => RemoteValues.i('shop_ad_coins');
 
   final SaveStore _store;
   final TimeGuard _time;
@@ -93,7 +94,7 @@ class ShopCubit extends Cubit<ShopState> {
       emit(state.copyWith(busy: false));
       return 0;
     }
-    _wallet.earn(freeCoinsAmount);
+    _wallet.earn(freeCoinsAmount, source: 'shop_ad');
     emit(state.copyWith(busy: false, freeCoinsUsed: state.freeCoinsUsed + 1));
     return freeCoinsAmount;
   }

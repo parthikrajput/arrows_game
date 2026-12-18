@@ -4,7 +4,9 @@ import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
 import '../services/time_guard.dart';
+import '../services/analytics.dart';
 import 'ads_cubit.dart';
+import 'economy.dart';
 import 'wallet_cubit.dart';
 
 enum TrophyTier { bronze, silver, gold, platinum, diamond }
@@ -92,6 +94,9 @@ class StreakCubit extends Cubit<StreakState> {
       : super(_load(_store, _time));
 
   static const _key = 'streak';
+
+  /// Analytics hook (streak_update / streak_saver).
+  Track? onTrack;
   final SaveStore _store;
   final TimeGuard _time;
   final WalletCubit _wallet;
@@ -148,6 +153,7 @@ class StreakCubit extends Cubit<StreakState> {
     if (!state.hasSaverOffer) return false;
     final ok = await _ads.showRewarded('streak_saver');
     if (!ok) return false;
+    onTrack?.call('streak_saver', {'via': 'ad', 'day': state.currentDay});
 
     final next = state.copyWith(
       hasSaverOffer: false,
@@ -161,8 +167,9 @@ class StreakCubit extends Cubit<StreakState> {
   /// Use Streak Saver Leaf via 200 coins
   bool saveStreakWithCoins() {
     if (!state.hasSaverOffer) return false;
-    if (_wallet.state.coins < 200) return false;
-    if (!_wallet.spend(200)) return false;
+    if (_wallet.state.coins < Economy.streakSaverCoins) return false;
+    if (!_wallet.spend(Economy.streakSaverCoins, sink: 'streak_saver')) return false;
+    onTrack?.call('streak_saver', {'via': 'coins', 'day': state.currentDay});
 
     final next = state.copyWith(
       hasSaverOffer: false,
@@ -176,6 +183,7 @@ class StreakCubit extends Cubit<StreakState> {
   /// Decline the Streak Saver offer, resetting the cycle to Day 1.
   void declineSaver() {
     if (!state.hasSaverOffer) return;
+    onTrack?.call('streak_saver', {'via': 'decline', 'day': state.currentDay});
     final next = state.copyWith(
       currentDay: 1,
       hasSaverOffer: false,
@@ -196,7 +204,7 @@ class StreakCubit extends Cubit<StreakState> {
     final reward = state.todayReward;
 
     // Grant coins & boosters
-    _wallet.earn(reward.coins);
+    _wallet.earn(reward.coins, source: 'streak');
     if (reward.booster != null) {
       _wallet.grantBooster(reward.booster!, 1);
     }
@@ -213,6 +221,7 @@ class StreakCubit extends Cubit<StreakState> {
       nextTier = TrophyTier.values[nextIdx];
     }
 
+    final clearedDay = state.currentDay;
     final nextDay = state.currentDay >= 7 ? 1 : state.currentDay + 1;
     final nextState = state.copyWith(
       currentDay: nextDay,
@@ -225,6 +234,12 @@ class StreakCubit extends Cubit<StreakState> {
 
     emit(nextState);
     _persist(nextState);
+    // day = the streak day just cleared (1…7); total = lifetime streak days.
+    onTrack?.call('streak_update', {
+      'day': clearedDay,
+      'total_days': nextState.totalStreakDays,
+      'trophy': nextTier.name,
+    });
     return reward;
   }
 }

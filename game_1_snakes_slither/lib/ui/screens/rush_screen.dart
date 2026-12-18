@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 const _gold = LinearGradient(
   begin: Alignment.topCenter,
@@ -105,17 +106,18 @@ class RushIntroPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final rules = [
-      ('${data.seconds}', const Color(0xFFE08A00), '${data.seconds} seconds — tap fast!'),
-      ('+${data.perSnake}', const Color(0xFF2E7D32), '+${data.perSnake} coins for every golden snake'),
-      ('${data.total}', const Color(0xFF7A5200), 'Clear all ${data.total} for +${data.fullClearBonus} bonus'),
-      ('♥', const Color(0xFF9AA59D), 'No hearts, no boosters, no bonks'),
+      ('${data.seconds}', const Color(0xFFE08A00), l.rushSecondsTapFast(data.seconds)),
+      ('+${data.perSnake}', const Color(0xFF2E7D32), l.rushPerSnake(data.perSnake)),
+      ('${data.total}', const Color(0xFF7A5200), l.rushClearAll(data.total, data.fullClearBonus)),
+      ('♥', const Color(0xFF9AA59D), l.rushNoHearts),
     ];
     return PopupCard(
       key: AppKeys.rushIntroDialog,
-      badge: 'BONUS ROUND · AFTER LEVEL ${data.afterLevel}',
+      badge: l.rushBadgeAfter(data.afterLevel),
       children: [
-        Text('Golden Slither Rush!', textAlign: TextAlign.center, style: AppText.fredoka(26)),
+        Text(l.rushTitle, textAlign: TextAlign.center, style: AppText.fredoka(26)),
         const SizedBox(height: 14),
         for (final (icon, bg, text) in rules)
           Padding(
@@ -135,12 +137,12 @@ class RushIntroPopup extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 8),
-        GameButton(key: AppKeys.rushIntroStart, label: 'START', onTap: onStart),
+        GameButton(key: AppKeys.rushIntroStart, label: l.start, onTap: onStart),
         const SizedBox(height: 6),
         TextButton(
           key: AppKeys.rushIntroSkip,
           onPressed: onSkip,
-          child: Text('Skip', style: AppText.nunito(14, color: AppColors.muted)),
+          child: Text(l.skip, style: AppText.nunito(14, color: AppColors.muted)),
         ),
       ],
     );
@@ -170,14 +172,14 @@ class RushScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(child: FittedBox(child: Text('GOLDEN SLITHER RUSH', style: _title(22)))),
+                      Flexible(child: FittedBox(child: Text(context.l10n.rushTitleUpper, style: _title(22)))),
                       const SizedBox(width: 8),
                       _CoinPillGold(coins: data.coins),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Semantics(
-                    label: '${(data.msLeft / 1000).ceil()} seconds left',
+                    label: context.l10n.secondsLeft((data.msLeft / 1000).ceil()),
                     child: Container(
                       key: AppKeys.rushProgressBar,
                       height: 12,
@@ -201,13 +203,13 @@ class RushScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _Stat(key: AppKeys.rushTimer, value: _clock(data.msLeft), label: 'time left')),
+                      Expanded(child: _Stat(key: AppKeys.rushTimer, value: _clock(data.msLeft), label: context.l10n.timeLeftLower)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _Stat(
                           key: AppKeys.rushCounter,
                           value: '${data.cleared} / ${data.total}',
-                          label: 'snakes out',
+                          label: context.l10n.snakesOut,
                         ),
                       ),
                     ],
@@ -229,7 +231,7 @@ class RushScreen extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Tap fast! No hearts, no boosters. Clear all ${data.total} before time runs out for +${data.fullClearBonus}',
+                    context.l10n.rushPlayHint(data.total, data.fullClearBonus),
                     textAlign: TextAlign.center,
                     style: AppText.nunito(14, color: const Color(0xFFC8E6C9)),
                   ),
@@ -238,7 +240,7 @@ class RushScreen extends StatelessWidget {
                     key: AppKeys.rushSkipButton,
                     onPressed: onSkip,
                     child: Text(
-                      'Skip (keep ${data.coins} coins)',
+                      context.l10n.rushSkipKeep(data.coins),
                       style: AppText.nunito(14, color: Colors.white),
                     ),
                   ),
@@ -261,9 +263,9 @@ class RushResultsPopup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupCard(
     key: AppKeys.rushResultsDialog,
-    badge: 'GOLDEN SLITHER RUSH',
+    badge: context.l10n.rushTitleUpper,
     children: [
-      Text(data.bonus > 0 ? 'Rush complete!' : 'Time\'s up!', style: AppText.fredoka(26)),
+      Text(data.bonus > 0 ? context.l10n.rushComplete : context.l10n.timesUp, style: AppText.fredoka(26)),
       const SizedBox(height: 8),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -278,23 +280,23 @@ class RushResultsPopup extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Column(
           children: [
-            _row('Golden snakes out', '${data.cleared} / ${data.total} · +${data.snakeCoins}'),
-            _row('Full clear bonus', data.bonus > 0 ? '+${data.bonus}' : '—'),
-            _row('Time left', _clock(data.msLeft)),
+            _row(context.l10n.goldenSnakesOut, '${data.cleared} / ${data.total} · +${data.snakeCoins}'),
+            _row(context.l10n.fullClearBonus, data.bonus > 0 ? '+${data.bonus}' : '—'),
+            _row(context.l10n.timeLeft, _clock(data.msLeft)),
           ],
         ),
       ),
       const SizedBox(height: 14),
       GameButton(
         key: AppKeys.rushResultsContinue,
-        label: data.nextLevel == null ? 'Continue' : 'Continue to Level ${data.nextLevel}',
+        label: data.nextLevel == null ? context.l10n.continueLabel : context.l10n.continueToLevel(data.nextLevel!),
         onTap: onContinue,
       ),
       const SizedBox(height: 6),
       TextButton(
         key: AppKeys.rushResultsMap,
         onPressed: onMap,
-        child: Text('Map', style: AppText.nunito(14, color: AppColors.muted)),
+        child: Text(context.l10n.map, style: AppText.nunito(14, color: AppColors.muted)),
       ),
     ],
   );

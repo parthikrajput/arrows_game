@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 const _vip = Color(0xFF7E57C2);
 
@@ -45,7 +46,7 @@ class VipScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      RoundButton(size: 40, label: 'Back', onTap: onBack, child: const LineIconView(LineIcon.back, size: 18)),
+                      RoundButton(size: 40, label: context.l10n.back, onTap: onBack, child: const LineIconView(LineIcon.back, size: 18)),
                     ],
                   ),
                 ),
@@ -67,9 +68,9 @@ class VipScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text('VIP No-Ads Pass', textAlign: TextAlign.center, style: AppText.fredoka(28)),
+                    Text(context.l10n.vipNoAdsPass, textAlign: TextAlign.center, style: AppText.fredoka(28)),
                     Text(
-                      'Play the garden without interruptions',
+                      context.l10n.vipTagline,
                       textAlign: TextAlign.center,
                       style: AppText.nunito(15, color: AppColors.muted),
                     ),
@@ -78,10 +79,10 @@ class VipScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       child: Column(
                         children: [
-                          for (final p in const [
-                            'No banner ads',
-                            'No interstitial ads between levels',
-                            'Rewarded ads stay optional (revive, 2X, free coins)',
+                          for (final p in [
+                            context.l10n.noBannerAds,
+                            context.l10n.noInterstitials,
+                            context.l10n.rewardedOptional,
                           ])
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -98,18 +99,17 @@ class VipScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     if (price != null)
-                      Text('$price / month', textAlign: TextAlign.center, style: AppText.fredoka(26, color: _vip)),
+                      Text(context.l10n.perMonth(price!), textAlign: TextAlign.center, style: AppText.fredoka(26, color: _vip)),
                     const SizedBox(height: 6),
                     Text(
-                      'Auto-renews every month until you cancel. Cancel anytime in your store\'s subscriptions. '
-                      'If it ends, ads come back.',
+                      context.l10n.vipRenewal,
                       textAlign: TextAlign.center,
                       style: AppText.nunito(13, color: AppColors.muted),
                     ),
                     const SizedBox(height: 16),
                     GameButton(
                       key: AppKeys.vipSubscribe,
-                      label: active ? 'VIP active' : (price == null ? 'Store unavailable' : 'Subscribe'),
+                      label: active ? context.l10n.vipActive : (price == null ? context.l10n.storeUnavailable : context.l10n.subscribe),
                       onTap: active || price == null || busy ? null : onSubscribe,
                     ),
                     if (message != null) ...[
@@ -118,7 +118,7 @@ class VipScreen extends StatelessWidget {
                     ],
                     TextButton(
                       onPressed: onRestore,
-                      child: Text('Restore · Terms · Privacy', style: AppText.nunito(13, color: AppColors.muted)),
+                      child: Text(context.l10n.restoreTermsPrivacy, style: AppText.nunito(13, color: AppColors.muted)),
                     ),
                   ],
                 ),
@@ -141,17 +141,17 @@ class StarterPackPopup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupCard(
     key: AppKeys.starterPopup,
-    badge: '${data.timeLeft} left · one time only',
+    badge: context.l10n.starterBadge(data.timeLeft),
     children: [
-      Text('Starter Pack', style: AppText.fredoka(28)),
-      Text('A head start for your jungle adventure', textAlign: TextAlign.center, style: AppText.nunito(15, color: AppColors.muted)),
+      Text(context.l10n.starterPack, style: AppText.fredoka(28)),
+      Text(context.l10n.starterTagline, textAlign: TextAlign.center, style: AppText.nunito(15, color: AppColors.muted)),
       const SizedBox(height: 14),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const ArtIcon(Art.coin, size: 34),
           const SizedBox(width: 6),
-          Text('${fmt(data.coins)} coins', style: AppText.fredoka(24)),
+          Text(context.l10n.coinsCount(fmt(data.coins)), style: AppText.fredoka(24)),
         ],
       ),
       const SizedBox(height: 10),
@@ -170,10 +170,10 @@ class StarterPackPopup extends StatelessWidget {
       TextButton(
         key: AppKeys.starterPopupNo,
         onPressed: onClose,
-        child: Text('No thanks', style: AppText.nunito(14, color: AppColors.muted)),
+        child: Text(context.l10n.noThanks, style: AppText.nunito(14, color: AppColors.muted)),
       ),
       Text(
-        'Also in Shop → Offers until the timer ends.',
+        context.l10n.starterAlsoInShop,
         textAlign: TextAlign.center,
         style: AppText.nunito(12, color: AppColors.muted),
       ),

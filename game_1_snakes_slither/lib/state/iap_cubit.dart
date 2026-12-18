@@ -6,6 +6,7 @@ import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
 import '../logging/app_logger.dart';
+import '../services/remote_config.dart';
 import '../services/store_service.dart';
 import '../services/time_guard.dart';
 import 'ads_cubit.dart';
@@ -25,7 +26,7 @@ class StoreCatalog {
   static const starterBoosters = {Booster.hint: 3, Booster.hammer: 2, Booster.shield: 2};
 
   /// Starter Pack is offered for 48 h after the first L15 clear.
-  static const starterWindow = Duration(hours: 48);
+  static Duration get starterWindow => Duration(hours: RemoteValues.i('starter_window_h'));
   static const starterUnlockLevel = 15;
 }
 
@@ -143,6 +144,7 @@ class IapCubit extends Cubit<IapState> {
     try {
       if (!await _store.isAvailable()) return;
       final products = await _store.products(StoreIds.all);
+      _products = {for (final p in products) p.id: p};
       emit(state.copyWith(available: products.isNotEmpty, prices: {for (final p in products) p.id: p.price}));
     } catch (e) {
       AppLogger.instance.warn('iap', LogCodes.iapPurchaseError, 'store init failed', {'error': '$e'});
@@ -164,15 +166,25 @@ class IapCubit extends Cubit<IapState> {
     return left.isNegative ? null : left;
   }
 
-  Future<void> buy(String productId) async {
+  /// Store products with numeric price and currency (revenue analytics).
+  Map<String, StoreProduct> _products = const {};
+
+  /// Screen the purchase started from, per product, for the `purchase` event.
+  final _sourceOf = <String, String>{};
+
+  /// [source] is the screen that offered it (shop, starter_popup, vip).
+  Future<void> buy(String productId, {String source = 'shop'}) async {
     if (!state.available || state.busy != null || !state.prices.containsKey(productId)) return;
     if (productId == StoreIds.starterPack && starterLeft() == null) return;
     if (productId == StoreIds.vipMonthly && _ads.vipActive) return;
+    _sourceOf[productId] = source;
+    onTrack?.call('iap_start', {'product': productId, 'source': source});
     emit(state.copyWith(busy: () => productId, message: () => null));
     try {
       await _store.buy(productId, consumable: StoreIds.consumables.contains(productId));
     } catch (e) {
       AppLogger.instance.error('iap', LogCodes.iapPurchaseError, 'buy failed', {'product': productId, 'error': '$e'});
+      onTrack?.call('iap_fail', {'product': productId, 'reason': 'error', 'source': source});
       emit(state.copyWith(busy: () => null, message: () => 'Purchase failed. Please try again.'));
     }
   }
@@ -194,6 +206,11 @@ class IapCubit extends Cubit<IapState> {
         case StorePurchaseStatus.pending:
           emit(state.copyWith(message: () => 'Waiting for the store…'));
         case StorePurchaseStatus.error || StorePurchaseStatus.canceled:
+          onTrack?.call('iap_fail', {
+            'product': p.productId,
+            'reason': p.status == StorePurchaseStatus.canceled ? 'canceled' : 'error',
+            'source': _sourceOf[p.productId] ?? 'unknown',
+          });
           emit(state.copyWith(busy: () => null));
           await _store.complete(p);
         case StorePurchaseStatus.purchased || StorePurchaseStatus.restored:
@@ -222,6 +239,7 @@ class IapCubit extends Cubit<IapState> {
       emit(state.copyWith(pending: pending, busy: () => null, message: () => 'Your purchase will arrive once it is verified.'));
     } else {
       AppLogger.instance.error('iap', LogCodes.iapVerificationFailure, 'receipt rejected', {'product': p.productId});
+      onTrack?.call('iap_fail', {'product': p.productId, 'reason': 'not_verified', 'source': _sourceOf[p.productId] ?? 'unknown'});
       await _store.complete(p);
       emit(state.copyWith(busy: () => null, message: () => 'This purchase could not be verified.'));
     }
@@ -250,18 +268,29 @@ class IapCubit extends Cubit<IapState> {
     final coins = StoreCatalog.coins[p.productId];
     var starter = state.starterBought;
     if (coins != null) {
-      _wallet.earn(coins);
-      onTrack?.call('coins_earn', {'source': 'iap', 'amount': coins});
+      _wallet.earn(coins, source: 'iap');
     } else if (p.productId == StoreIds.starterPack) {
       if (!state.starterBought) {
-        _wallet.earn(StoreCatalog.starterCoins);
+        _wallet.earn(StoreCatalog.starterCoins, source: 'starter_pack');
         StoreCatalog.starterBoosters.forEach(_wallet.grantBooster);
       }
       starter = true;
     } else if (p.productId == StoreIds.vipMonthly) {
       _ads.setVipUntil(v.expiresUtc ?? _time.clock.now().toUtc().add(const Duration(days: 30)));
     }
-    onTrack?.call('iap_purchase', {'product': p.productId, 'restored': p.status == StorePurchaseStatus.restored ? 1 : 0});
+    final restored = p.status == StorePurchaseStatus.restored;
+    onTrack?.call('iap_purchase', {'product': p.productId, 'restored': restored});
+    final info = _products[p.productId];
+    if (!restored && info != null && info.currency.isNotEmpty) {
+      // GA4 revenue: Firebase's standard purchase event, verified purchases only.
+      onTrack?.call('purchase', {
+        'product': p.productId,
+        'value': info.rawPrice,
+        'currency': info.currency,
+        'transaction_id': p.purchaseId,
+        'source': _sourceOf[p.productId] ?? 'unknown',
+      });
+    }
     emit(
       state.copyWith(
         granted: {...state.granted, p.purchaseId},

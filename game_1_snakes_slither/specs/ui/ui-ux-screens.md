@@ -3,7 +3,7 @@ Source docs: phase_1/06_UI_UX_SCREENS.md, ../../SPLASH_AND_INSTANT_LAUNCH.md
 # Spec: UI/UX Screens, Design Tokens and Navigation Flows
 
 ## Status
-Approved
+Implemented
 
 ## Type
 New Feature
@@ -113,7 +113,8 @@ Implement the design system and screen widgets in Flutter:
 ## Implementation Notes
 - 2026-10-31: lib/ui compiles again: flutter_svg restored and 7 orphan widget files from an old branch removed (bevel_button, coin_pill, heart_berries, popup_card, round_icon_button, star_row, widgets).
 - 2026-11-01: Added screens: Age Gate, Golden Slither Rush (intro, play, results), VIP paywall, Starter Pack popup, Leaderboards (+ Home Ranks tab), Phase Complete, tutorial tips and mechanic intro cards; gameplay HUD gems / Mongoose HP and reserved banner slot; Settings language, Jungle Guide, wheel odds, privacy choices, Restore, Report a problem, Brighter nights, Battery Saver, Share diagnostics; Level Failed rotating tips; level and moves on Pause/Failed.
-- Pending: Gujarati and Hindi strings. The language setting switches the app locale and Indic fonts are wired, but the screen texts are still English; they need translation and native-speaker review.
+- 2026-11-05: Gujarati and Hindi done. All player-facing text is in lib/l10n/app_{en,gu,hi}.arb (gen-l10n, l10n.yaml); screens read context.l10n (lib/ui/l10n.dart, English fallback when no delegates). Mechanic cards, Jungle Guide and FTUE tips are translated by mechanic type / tip id; daily modifiers, weekdays, wheel prizes, store messages and report snackbars are translated in the routes (lib/features/l10n_logic.dart), so state and logs stay English. test/l10n_test.dart checks every key and placeholder exists in all three languages. All screens render at 360 dp in gu and hi without overflow (UI_SHOTS_LOCALE in test/ui_screenshots_test.dart).
+- Follow-up: native-speaker review of the Gujarati and Hindi text; canvas-painted labels (mechanic counters such as HP, Zz) stay as symbols; QA-L10N-01 on a device.
 
 ## Change Request History
 

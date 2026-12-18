@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../contracts/ui_feedback.dart';
 import '../theme/tokens.dart';
 import 'art.dart';
+import '../l10n.dart';
 
 /// Press-down feedback used by every tappable canvas element (.ss-press).
 class Pressable extends StatefulWidget {
@@ -271,7 +272,7 @@ class CoinPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Pressable(
     onTap: onTap,
-    semanticLabel: '${fmt(coins)} coins',
+    semanticLabel: context.l10n.coinsCount(fmt(coins)),
     child: Container(
       height: 36,
       padding: const EdgeInsets.only(left: 7, right: 8),

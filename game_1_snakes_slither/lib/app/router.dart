@@ -10,20 +10,20 @@ import '../contracts/view_models.dart';
 import '../data/daily_level_factory.dart';
 import '../data/level_repository.dart';
 import '../features/gameplay/gameplay_route.dart';
-import '../features/gameplay/tutorials.dart';
+import '../features/l10n_logic.dart';
 import '../features/meta/daily_route.dart';
 import '../features/meta/shop_route.dart';
 import '../features/meta/wheel_route.dart';
 import '../features/rush/rush_route.dart';
 import '../logging/app_logger.dart';
 import '../services/games_service.dart';
+import '../services/firebase_services.dart';
 import '../services/time_guard.dart';
 import '../state/ads_cubit.dart';
 import '../state/compliance_cubit.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/progress_cubit.dart';
-import '../state/rewards.dart';
 import '../state/settings_cubit.dart';
 import '../state/streak_cubit.dart';
 import '../state/tutorial_cubit.dart';
@@ -127,7 +127,7 @@ class _HomeRoute extends StatelessWidget {
         vipActive: ads.vipActive,
         dailyUnlocked: daily.unlocked,
         dailyTitle: daily.dayKey,
-        dailyModifier: daily.modifier.label,
+        dailyModifier: context.l10n.modifierName(daily.modifier),
         dailyStreak: streak.totalStreakDays,
         dailyCompleted: daily.completed,
       ),
@@ -151,7 +151,7 @@ class _HomeRoute extends StatelessWidget {
           data: starter,
           onBuy: () {
             tutorial.markSeen('starter_popup');
-            iap.buy(starter.productId);
+            iap.buy(starter.productId, source: 'starter_popup');
           },
           onClose: () => tutorial.markSeen('starter_popup'),
         ),
@@ -200,21 +200,11 @@ class _SettingsRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsCubit>();
-    final progress = context.watch<ProgressCubit>().state;
-    final repo = context.read<LevelRepository>();
     return SettingsScreen(
       settings: settings.state,
       onToggle: settings.toggle,
       onBack: () => context.go('/'),
       onLanguage: settings.setLanguage,
-      guide: [
-        for (var n = 1; n <= math.min(progress.nextLevel, repo.count); n++)
-          if (repo.introducesMechanic(n) case final type?) ?Tutorials.card(type, n),
-      ],
-      odds: [
-        for (final p in LuckyWheel.prizes)
-          WheelSegmentData(label: p.booster == null ? '${p.label} coins' : '1 ${p.label}', odds: p.odds),
-      ],
       onPrivacyChoices: () => context.read<AdsCubit>().service.showPrivacyOptions(),
       onRestorePurchases: () => context.read<IapCubit>().restore(),
       onReportProblem: () => reportProblem(context),
@@ -224,11 +214,20 @@ class _SettingsRoute extends StatelessWidget {
 
 /// Copies a short report for support. The log is added only when the
 /// player turned on "Share diagnostics".
+/// Short ID support can search for, e.g. BR-7F3K2Q (no 0/O/1/I).
+String newReportId([math.Random? random]) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final r = random ?? math.Random.secure();
+  return 'BR-${List.generate(6, (_) => chars[r.nextInt(chars.length)]).join()}';
+}
+
 Future<void> reportProblem(BuildContext context) async {
   final settings = context.read<SettingsCubit>().state;
   final progress = context.read<ProgressCubit>().state;
+  final reportId = newReportId();
   final b = StringBuffer()
     ..writeln('Snakes Slither problem report')
+    ..writeln('Report ID: $reportId')
     ..writeln('Version: 1.0.0')
     ..writeln('Platform: ${defaultTargetPlatform.name}')
     ..writeln('Highest level: ${progress.highestCleared}')
@@ -240,13 +239,17 @@ Future<void> reportProblem(BuildContext context) async {
     }
   }
   await Clipboard.setData(ClipboardData(text: b.toString()));
+  AppLogger.instance.info('support', 'I-REPORT', 'problem report', {'reportId': reportId});
+  final sent = settings.shareDiagnostics && await FirebaseServices.sendReport(reportId, b.toString());
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
-        settings.shareDiagnostics
-            ? 'Report and log copied. Paste them in a message from the store page.'
-            : 'Report copied. Turn on Share diagnostics to add the log.',
+        sent
+            ? context.l10n.reportSent(reportId)
+            : settings.shareDiagnostics
+            ? context.l10n.reportCopiedStore(reportId)
+            : context.l10n.reportCopiedNoLog(reportId),
       ),
     ),
   );

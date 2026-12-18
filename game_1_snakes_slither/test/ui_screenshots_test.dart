@@ -13,6 +13,7 @@ import 'package:snakes_slither/data/level_repository.dart';
 import 'package:snakes_slither/features/gameplay/board_geometry.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
+import 'package:snakes_slither/ui/l10n.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
 import 'package:snakes_slither/ui/screens/gameplay_screen.dart';
 import 'package:snakes_slither/ui/screens/home_screen.dart';
@@ -25,16 +26,19 @@ import 'package:snakes_slither/ui/theme/tokens.dart';
 final _out = Platform.environment['UI_SHOTS'];
 final _w = double.tryParse(Platform.environment['UI_SHOTS_WIDTH'] ?? '') ?? 390;
 
+/// UI_SHOTS_LOCALE=gu (or hi) renders the screens in that language.
+final _locale = Locale(Platform.environment['UI_SHOTS_LOCALE'] ?? 'en');
+
 void main() {
   setUpAll(() async {
     if (_out == null) return;
-    for (final f in ['Fredoka', 'Nunito']) {
+    for (final f in ['Fredoka', 'Nunito', 'BalooBhai2', 'Baloo2']) {
       final bytes = File('assets/fonts/$f.ttf').readAsBytesSync();
       await (FontLoader(f)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
   });
 
-  final repo = LevelRepository.fromJsonString(File(LevelRepository.assetPath).readAsStringSync());
+  final repo = LevelRepository.fromJsonString(File(LevelRepository.sourcePath).readAsStringSync());
   const nop = _nop;
 
   Widget board(int level, {int? hint, PreviewData? preview, bool hammer = false}) => LayoutBuilder(
@@ -283,7 +287,14 @@ void main() {
       await t.pumpWidget(
         RepaintBoundary(
           key: key,
-          child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildAppTheme(), home: e.value),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            locale: _locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: e.value,
+          ),
         ),
       );
       await t.runAsync(() async {

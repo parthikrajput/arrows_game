@@ -1,0 +1,62 @@
+name: Snakes Slither CI
+
+on:
+  push:
+    paths:
+      - 'game_1_snakes_slither/**'
+      - '.github/workflows/snakes_slither_ci.yml'
+  pull_request:
+    paths:
+      - 'game_1_snakes_slither/**'
+      - '.github/workflows/snakes_slither_ci.yml'
+
+defaults:
+  run:
+    working-directory: game_1_snakes_slither
+
+jobs:
+  # A level that is unsolvable, out of its D band or breaks a slot rule
+  # fails this job, so the PR cannot merge (branch protection: require it).
+  levels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: cd packages/puzzle_core && dart pub get
+      - name: Validate L1–L500
+        run: dart run packages/puzzle_core/bin/validate_levels.dart assets/levels/phase_1.json.gz | tee level_report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: level-report
+          path: game_1_snakes_slither/level_report.txt
+
+  engine:
+    # The generator must give the same level hash on every platform.
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: cd packages/puzzle_core && dart pub get && dart test
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - run: flutter test

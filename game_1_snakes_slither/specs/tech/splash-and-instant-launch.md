@@ -3,7 +3,7 @@ Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, ph
 # Spec: Splash and Instant Launch ("Jungle Dawn")
 
 ## Status
-Approved
+Implemented
 
 ## Type
 New Feature
@@ -148,7 +148,8 @@ All items initialized with status **"Not run"**:
 
 ## Implementation Notes
 - 2026-11-01: Done: GameApp.kt starts the engine and Dart in Application.onCreate with tier and start time args; MainActivity installs the SplashScreen API splash (splash_bg #12301F, splash_mark), holds it until Flutter's first frame (4 s cap), reportFullyDrawn, SplashExit 120 ms fade with blur on API 31+; Flutter "Jungle Dawn" intro (lib/ui/intro/jungle_dawn.dart): full / short / fade modes, tap catcher letting Play through, Back and other taps skip in ≤120 ms, jank guard (W-PERF-005), cold-start TTID check (W-PERF-004), system bar style switch.
-- Verified: flutter build apk --debug succeeds. Pending: the AVD eyelid/tongue/hat morph uses a static mark; device QA SPL-01…24.
+- Verified: flutter build apk --debug succeeds. Pending: device QA SPL-01…24.
+- 2026-11-05: Animated splash mark for API 31+ (android/app/src/main/res/drawable-v31/splash_mark.xml): eyelids open by path morph 0–200 ms, tongue flick 200–380 ms, leaf hat tilt 0° → −8° → 0° at 300–600 ms; ends on the rest pose in drawable/splash_mark.xml (API 23–30). The coil never moves. Deviation: the hat now uses the light leaf green #9CCC65 (was #43A047) so the mark stays within 6 colours after adding the red tongue; the static mark was changed to match. Tongue flicks downward (scaleY) because Pip faces the viewer. flutter build apk --debug succeeds; the animation itself still needs a look on an Android 12+ device.
 
 ## Change Request History
 

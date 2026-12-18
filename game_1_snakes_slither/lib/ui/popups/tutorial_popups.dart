@@ -9,6 +9,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 /// Grandpa Tortoise bubble at the bottom of the board. It never covers the
 /// board, so the player can do the step it describes.
@@ -50,16 +51,16 @@ class TutorialTip extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'GRANDPA TORTOISE · LEVEL ${data.level}',
+                            context.l10n.grandpaLevel(data.level),
                             style: AppText.nunito(11, color: AppColors.emerald, spacing: .5),
                           ),
                           const SizedBox(height: 2),
-                          Text(data.title, style: AppText.fredoka(19, height: 1.15)),
+                          Text(context.l10n.tip(data.id)?.$1 ?? data.title, style: AppText.fredoka(19, height: 1.15)),
                           const SizedBox(height: 4),
-                          Text(data.body, style: AppText.nunito(14, color: const Color(0xFF3B5240))),
+                          Text(context.l10n.tip(data.id)?.$2 ?? data.body, style: AppText.nunito(14, color: const Color(0xFF3B5240))),
                           if (data.showGotIt) ...[
                             const SizedBox(height: 10),
-                            GameButton(key: AppKeys.tutorialGotIt, label: 'Got it', height: 44, onTap: onGotIt),
+                            GameButton(key: AppKeys.tutorialGotIt, label: context.l10n.gotIt, height: 44, onTap: onGotIt),
                           ],
                         ],
                       ),
@@ -125,31 +126,31 @@ class MechanicIntroCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(11),
                               ),
                               child: Text(
-                                fromGuide ? 'JUNGLE GUIDE · LEVEL ${data.level}' : 'NEW! · LEVEL ${data.level}',
+                                fromGuide ? context.l10n.guideLevel(data.level) : context.l10n.newLevelBadge(data.level),
                                 style: AppText.nunito(11, color: Colors.white, spacing: .5),
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(data.name, style: AppText.fredoka(26, height: 1.1)),
+                            Text(context.l10n.mechanic(data.type)?.$1 ?? data.name, style: AppText.fredoka(26, height: 1.1)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text('"${data.rule}"', style: AppText.nunito(16, color: const Color(0xFF3B5240), height: 1.45)),
+                  Text('"${context.l10n.mechanic(data.type)?.$2 ?? data.rule}"', style: AppText.nunito(16, color: const Color(0xFF3B5240), height: 1.45)),
                   const SizedBox(height: 12),
                   _IntroLoop(type: data.type),
                   if (data.heartNote != null) ...[
                     const SizedBox(height: 8),
-                    Text(data.heartNote!, style: AppText.nunito(14, color: const Color(0xFF5B6B5F))),
+                    Text(context.l10n.heartNote(data.heartNote)!, style: AppText.nunito(14, color: const Color(0xFF5B6B5F))),
                   ],
                   const SizedBox(height: 14),
-                  GameButton(key: AppKeys.introGotIt, label: 'Got it', onTap: onGotIt),
+                  GameButton(key: AppKeys.introGotIt, label: context.l10n.gotIt, onTap: onGotIt),
                   if (!fromGuide) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'See it again in Settings › Jungle Guide',
+                      context.l10n.seeAgainGuide,
                       style: AppText.nunito(12, color: const Color(0xFF5B6B5F)),
                     ),
                   ],

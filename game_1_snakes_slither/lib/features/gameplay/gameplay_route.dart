@@ -28,7 +28,9 @@ import '../../ui/popups/tutorial_popups.dart';
 import 'board_input.dart';
 import 'bot_player.dart';
 import 'game_bloc.dart';
+import 'play_tracker.dart';
 import 'tutorials.dart';
+import '../l10n_logic.dart';
 
 /// Rotating tips on the Level Failed popup.
 const failTips = [
@@ -71,8 +73,8 @@ class GameplayRoute extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Level unavailable'),
-                TextButton(onPressed: () => context.go('/'), child: const Text('Home')),
+                Text(context.l10n.levelUnavailable),
+                TextButton(onPressed: () => context.go('/'), child: Text(context.l10n.home)),
               ],
             ),
           ),
@@ -88,7 +90,7 @@ class GameplayRoute extends StatelessWidget {
         ads: c.read<AdsCubit>(),
         hasNextLevel: isDaily ? false : repo.exists(levelNumber + 1),
         guidedTaps: !isDaily && !botMode && Tutorials.guidedTaps(level.number, c.read<TutorialCubit>().state),
-        onTrack: isDaily || botMode ? null : c.read<Analytics>().log,
+        tracker: botMode ? null : _trackerFor(c, level, isDaily: isDaily),
         savesProgress: !botMode,
       ),
       child: _GameplayView(
@@ -98,6 +100,14 @@ class GameplayRoute extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Analytics for this board; the Daily is tracked apart from numbered levels.
+PlayTracker _trackerFor(BuildContext c, Level level, {required bool isDaily}) {
+  final analytics = c.read<Analytics>();
+  if (!isDaily) return PlayTracker.level(analytics, level);
+  final d = c.read<DailyCubit>().state;
+  return PlayTracker.daily(analytics, level, dayKey: d.dayKey, modifier: d.modifier.name);
 }
 
 class _GameplayView extends StatefulWidget {
@@ -240,8 +250,8 @@ class _GameplayViewState extends State<_GameplayView> {
       } catch (_) {}
     }
     final msg = switch (s.cue) {
-      GameCue.hintNoSolution => 'No way out from here. Try Restart.',
-      GameCue.notEnoughCoins => 'Not enough coins',
+      GameCue.hintNoSolution => context.l10n.hintNoSolution,
+      GameCue.notEnoughCoins => context.l10n.notEnoughCoins,
       _ => null,
     };
     if (msg != null) {
@@ -257,10 +267,10 @@ class _GameplayViewState extends State<_GameplayView> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          content: const Text('Restart this level?'),
+          content: Text(context.l10n.restartConfirm),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Restart')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(context.l10n.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(context.l10n.restart)),
           ],
         ),
       );
@@ -288,7 +298,14 @@ class _GameplayViewState extends State<_GameplayView> {
         final tc = context.read<TutorialCubit>();
         if (!widget.isDaily && !widget.botMode) Tutorials.doneBy(s).forEach(tc.markSeen);
         if (s.status == GameStatus.won || s.status == GameStatus.failed) {
-          context.read<PerfSettings>().levelFinished(_frames.stop());
+          final perf = context.read<PerfSettings>();
+          final r = _frames.stop();
+          perf.levelFinished(r);
+          context.read<GameBloc>().tracker?.perf(
+            frames: r.frames,
+            jankRatio: r.jankRatio,
+            p95RasterUs: r.p95RasterUs,
+          );
         }
         if (s.status == GameStatus.won && s.result != null && !_winRecorded && widget.botMode) {
           _winRecorded = true;
@@ -470,12 +487,19 @@ class _GameplayViewState extends State<_GameplayView> {
           coins: wallet.coins,
         ),
         onBuySingle: () {
-          if (context.read<WalletCubit>().buyBooster(shop, pack: false)) bloc.closeMiniShop();
+          final ok = context.read<WalletCubit>().buyBooster(shop, pack: false);
+          bloc.miniShopChoice('single', canAfford: ok);
+          if (ok) bloc.closeMiniShop();
         },
         onBuyPack: () {
-          if (context.read<WalletCubit>().buyBooster(shop, pack: true)) bloc.closeMiniShop();
+          final ok = context.read<WalletCubit>().buyBooster(shop, pack: true);
+          bloc.miniShopChoice('pack', canAfford: ok);
+          if (ok) bloc.closeMiniShop();
         },
-        onClose: bloc.closeMiniShop,
+        onClose: () {
+          bloc.miniShopChoice('dismiss', canAfford: wallet.coins >= Economy.singlePrice[shop]!);
+          bloc.closeMiniShop();
+        },
       );
     }
     switch (s.status) {
@@ -509,7 +533,7 @@ class _GameplayViewState extends State<_GameplayView> {
         return LevelFailedPopup(
           level: widget.isDaily ? null : lv,
           moves: s.attempt.moves,
-          tip: failTips[(lv + s.attempt.moves) % failTips.length],
+          tip: context.l10n.failTips[(lv + s.attempt.moves) % failTips.length],
           onRetry: () => bloc.add(const Restarted()),
           onHome: () => context.go(widget.isDaily ? '/daily' : '/'),
         );
@@ -530,12 +554,12 @@ class _GameplayViewState extends State<_GameplayView> {
 
           final nextDay = streakState.currentDay >= 7 ? 1 : streakState.currentDay + 1;
           final nextReward = StreakState.ladder[(nextDay - 1).clamp(0, 6)];
-          final nextBooster = nextReward.booster != null ? ' + 1 ${boosterName(nextReward.booster!)}' : '';
-          final tomorrowRewardText = 'Tomorrow: Day $nextDay · ${nextReward.coins} coins$nextBooster';
+          final nextBooster = nextReward.booster != null ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!)) : '';
+          final tomorrowRewardText = context.l10n.tomorrowReward(nextDay, nextReward.coins, nextBooster);
 
           return DailyResultPopup(
             data: DailyResultData(
-              dayTitle: '${dailyState.dayKey} · ${dailyState.modifier.label}',
+              dayTitle: '${dailyState.dayKey} · ${context.l10n.modifierName(dailyState.modifier)}',
               stampedDate: stamped,
               stars: r.stars,
               moves: s.attempt.moves,

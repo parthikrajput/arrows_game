@@ -1,5 +1,6 @@
 // OWNER: UI agent. "Jungle Dawn" launch intro (canvas: Main.dc.html splash):
-// the dark canopy parts, dawn light washes in and the live Home appears.
+// Cinematic dawn transition: dark canopy parts, sacred golden sunbeams wash in,
+// glowing embers and volumetric god rays reveal the live Home screen.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -7,6 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
+import '../theme/tokens.dart';
+import '../l10n.dart';
 
 enum IntroMode {
   /// 1,200 ms: first install and first cold start of each day.
@@ -27,7 +31,17 @@ extension on IntroMode {
   };
 }
 
-const splashCanopy = Color(0xFF12301F);
+const splashCanopy = Color(0xFF0A2215);
+const kIntroLogo = 'assets/images/logo.webp';
+
+// Premium Theme Colors
+const _kGoldHighlight = Color(0xFFFFE082);
+const _kRoyalGold = Color(0xFFD6A83F);
+const _kEmeraldBright = Color(0xFF38B46C);
+const _kEmerald = Color(0xFF247A45);
+const _kEmeraldDeep = Color(0xFF0F3520);
+const _kJungleObsidian = Color(0xFF05160D);
+const _kIvory = Color(0xFFF4EEDC);
 
 /// Plays the intro over [child] (the live app). Home is interactive from
 /// frame one: a tap on the Play button (found by [playKey]) goes straight
@@ -38,11 +52,12 @@ class JungleDawnIntro extends StatefulWidget {
     required this.mode,
     required this.child,
     required this.playKey,
-    this.particles = 24,
+    this.particles = 28,
     this.onJank,
     this.onDone,
     this.guardJank = true,
   });
+
   final IntroMode mode;
   final Widget child;
   final Key playKey;
@@ -59,7 +74,8 @@ class JungleDawnIntro extends StatefulWidget {
   State<JungleDawnIntro> createState() => _JungleDawnIntroState();
 }
 
-class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _JungleDawnIntroState extends State<JungleDawnIntro>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.mode.length);
   late final AppLifecycleListener _life = AppLifecycleListener(onHide: skip);
   bool _done = false;
@@ -210,8 +226,10 @@ class _TapCatcher extends SingleChildRenderObjectWidget {
   const _TapCatcher({required this.passThrough, required this.onTap, super.child});
   final Rect? Function() passThrough;
   final VoidCallback onTap;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderTapCatcher(passThrough, onTap);
+
   @override
   void updateRenderObject(BuildContext context, _RenderTapCatcher r) => r
     ..passThrough = passThrough
@@ -241,16 +259,15 @@ class _RenderTapCatcher extends RenderProxyBox {
   }
 }
 
-const kIntroLogo = 'assets/images/logo.webp';
-
 double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
 double _ease(double t) => Curves.easeInOutCubic.transform(t);
 
-/// Every track of the intro at one moment. Full mode times are in ms of the
-/// 1,200 ms timeline; short mode runs the same tracks squeezed into 450 ms
-/// without rays, fireflies or bursts.
+/// Timeline track calculations.
 class _Timeline {
-  _Timeline(double ms, this.mode) : t = ms * (mode == IntroMode.short ? 1200 / 450 : 1), ms = ms;
+  _Timeline(double ms, this.mode)
+      : t = ms * (mode == IntroMode.short ? 1200 / 450 : 1),
+        ms = ms;
+
   final IntroMode mode;
   final double ms;
   final double t;
@@ -262,26 +279,30 @@ class _Timeline {
   double get dawn => fade ? (ms / 150).clamp(0.0, 1.0) : _ease(_seg(t, 480, 1100));
   double get canopyFront => _ease(_seg(t, 380, 950));
   double get canopyBack => _ease(_seg(t, 440, 1010));
-  double get rays => full ? _seg(t, 300, 1050) : 0;
-  double get sparkles => full ? _seg(t, 260, 820) : 0;
-  double get leafBurst => full ? _seg(t, 650, 950) : 0;
+  double get rays => full ? _seg(t, 240, 1050) : 0;
+  double get sparkles => full ? _seg(t, 220, 850) : 0;
+  double get leafBurst => full ? _seg(t, 600, 960) : 0;
 
   /// Logo lands (scale .72 → 1 with a small overshoot), shines, then lifts away.
   double get logoIn => Curves.easeOutBack.transform(_seg(t, 0, 420));
-  double get logoOut => Curves.easeInCubic.transform(_seg(t, 660, 920));
+  double get logoOut => Curves.easeInCubic.transform(_seg(t, 680, 940));
   double get logoOpacity => fade ? 0 : (_seg(t, 0, 160) * (1 - logoOut)).clamp(0.0, 1.0);
-  double get logoScale => (.72 + .28 * logoIn) * (1 + .12 * logoOut);
-  double get shine => _seg(t, 200, 660);
-  double get tagline => _seg(t, 340, 560) * (1 - logoOut);
+  double get logoScale => (.72 + .28 * logoIn) * (1 + .14 * logoOut);
+  double get shine => _seg(t, 180, 680);
+  double get flare => math.sin(_seg(t, 260, 620) * math.pi);
+  double get tagline => _seg(t, 320, 580) * (1 - logoOut);
+  double get progress => (ms / (mode == IntroMode.full ? 1200 : (mode == IntroMode.short ? 450 : 150))).clamp(0.0, 1.0);
 
   /// Gentle 0..1 loop for halos and fireflies.
   double get pulse => .5 + .5 * math.sin(ms / 1200 * math.pi * 2 * 1.5);
 }
 
-const _canopy = Color(0xFF12301F);
+Offset _logoCenter(Size s) => Offset(s.width / 2, s.height * .38);
+double _logoWidth(Size s) => math.min(320, s.width * .72);
 
-Offset _logoCenter(Size s) => Offset(s.width / 2, s.height * .4);
-double _logoWidth(Size s) => math.min(320, s.width * .7);
+// =============================================================================
+// LOGO & TAGLINE PRESENTATION
+// =============================================================================
 
 class _Logo extends StatelessWidget {
   const _Logo({required this.tl});
@@ -295,11 +316,13 @@ class _Logo extends StatelessWidget {
       final c = _logoCenter(size);
       final h = w * 1.133; // logo aspect (900 × 1020)
       final band = -0.4 + 1.8 * tl.shine;
+
       return Stack(
         children: [
+          // 1. Logo Asset with Dual-Layer Specular Golden Shimmer
           Positioned(
             left: c.dx - w / 2,
-            top: c.dy - h / 2 - 48 * tl.logoOut,
+            top: c.dy - h / 2 - 50 * tl.logoOut,
             width: w,
             height: h,
             child: Opacity(
@@ -311,8 +334,20 @@ class _Logo extends StatelessWidget {
                   shaderCallback: (r) => LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: const [Color(0x00FFFFFF), Color(0x8CFFF6D6), Color(0x00FFFFFF)],
-                    stops: [(band - .12).clamp(0.0, 1.0), band.clamp(0.0, 1.0), (band + .12).clamp(0.0, 1.0)],
+                    colors: const [
+                      Color(0x00FFFFFF),
+                      Color(0x55FFE8A0),
+                      Color(0xEEFFFDF0),
+                      Color(0x55FFE8A0),
+                      Color(0x00FFFFFF),
+                    ],
+                    stops: [
+                      (band - .18).clamp(0.0, 1.0),
+                      (band - .08).clamp(0.0, 1.0),
+                      band.clamp(0.0, 1.0),
+                      (band + .08).clamp(0.0, 1.0),
+                      (band + .18).clamp(0.0, 1.0),
+                    ],
                   ).createShader(r),
                   child: Image.asset(
                     kIntroLogo,
@@ -324,24 +359,137 @@ class _Logo extends StatelessWidget {
               ),
             ),
           ),
+
+          // 2. Anamorphic Horizontal Lens Flare Flash
+          if (tl.flare > 0)
+            Positioned(
+              left: c.dx - w * 0.9,
+              top: c.dy - 12 - 50 * tl.logoOut,
+              width: w * 1.8,
+              height: 24,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: (tl.flare * 0.85).clamp(0.0, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        radius: 0.8,
+                        colors: [
+                          Colors.white,
+                          _kGoldHighlight.withValues(alpha: 0.8),
+                          _kRoyalGold.withValues(alpha: 0.3),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.2, 0.5, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // 3. Cinematic Tagline & Subtitle with Gold Laurels
           if (tl.tagline > 0)
             Positioned(
-              left: 24,
-              right: 24,
-              top: c.dy + h / 2 + 4 + 10 * (1 - tl.tagline),
+              left: 20,
+              right: 20,
+              top: c.dy + h / 2 + 8 + 12 * (1 - tl.tagline),
               child: Opacity(
                 opacity: tl.tagline,
-                child: Text(
-                  'Untangle the jungle, one snake at a time',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Nunito',
-                    fontVariations: const [FontVariation.weight(800)],
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    letterSpacing: .4,
-                    color: const Color(0xFFF6E2A6),
-                    shadows: const [Shadow(color: Color(0x99000000), offset: Offset(0, 2), blurRadius: 6)],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.star, color: _kGoldHighlight, size: 13),
+                        const SizedBox(width: 8),
+                        Text(
+                          context.l10n.introTagline,
+                          textAlign: TextAlign.center,
+                          style: AppText.fredoka(
+                            15,
+                            color: _kIvory,
+                          ).copyWith(
+                            letterSpacing: 1.0,
+                            shadows: const [
+                              Shadow(color: Color(0xCC000000), offset: Offset(0, 2), blurRadius: 6),
+                              Shadow(color: Color(0x66D6A83F), offset: Offset(0, 1), blurRadius: 3),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.star, color: _kGoldHighlight, size: 13),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      context.l10n.introSub,
+                      textAlign: TextAlign.center,
+                      style: AppText.nunito(
+                        12,
+                        color: const Color(0xFFB5D8C3),
+                        spacing: 0.4,
+                      ).copyWith(
+                        shadows: const [
+                          Shadow(color: Color(0x99000000), offset: Offset(0, 1.5), blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          // 4. Modern Golden Loading Progress Capsule at Bottom
+          if (tl.logoOpacity > 0 && tl.full)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 42,
+              child: Opacity(
+                opacity: tl.logoOpacity,
+                child: Center(
+                  child: SizedBox(
+                    width: 170,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            height: 5,
+                            color: const Color(0x40000000),
+                            child: Stack(
+                              children: [
+                                FractionallySizedBox(
+                                  widthFactor: tl.progress,
+                                  child: Container(
+                                    decoration: const BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [_kEmeraldBright, _kGoldHighlight, _kRoyalGold],
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(color: Color(0x66D6A83F), blurRadius: 4),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          context.l10n.introEdition,
+                          style: AppText.nunito(
+                            9,
+                            color: const Color(0x99B5D8C3),
+                            spacing: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -352,7 +500,10 @@ class _Logo extends StatelessWidget {
   );
 }
 
-/// Night canopy, gold halo, sun rays, both foliage layers and fireflies.
+// =============================================================================
+// BACK PAINTER: Night-to-Dawn Canopy, Volumetric Rays, Sacred Halo & Fireflies
+// =============================================================================
+
 class _BackPainter extends CustomPainter {
   _BackPainter(this.tl, this.particles);
   final _Timeline tl;
@@ -364,91 +515,145 @@ class _BackPainter extends CustomPainter {
     if (dark <= 0) return;
     final rect = Offset.zero & size;
     if (tl.fade) {
-      canvas.drawRect(rect, Paint()..color = _canopy.withValues(alpha: dark));
+      canvas.drawRect(rect, Paint()..color = splashCanopy.withValues(alpha: dark));
       return;
     }
-    // Deep emerald night with a lighter heart behind the logo.
+
+    // 1. Deep Obsidian Jungle Night Base
     canvas.saveLayer(rect, Paint()..color = Color.fromRGBO(0, 0, 0, dark));
     canvas.drawRect(
       rect,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(0, -.2),
-          radius: 1.05,
-          colors: const [Color(0xFF2A6B43), Color(0xFF15402A), _canopy, Color(0xFF06160D)],
-          stops: const [0, .35, .7, 1],
+          center: const Alignment(0, -0.25),
+          radius: 1.2,
+          colors: const [
+            Color(0xFF1E5235),
+            Color(0xFF103A24),
+            _kEmeraldDeep,
+            _kJungleObsidian,
+          ],
+          stops: const [0.0, 0.35, 0.72, 1.0],
         ).createShader(rect),
     );
-    // Gold halo behind the logo.
+
+    // 2. Sacred Golden Aura & Concentric Rings behind Logo
     final c = _logoCenter(size);
-    final hr = _logoWidth(size) * (.75 + .06 * tl.pulse);
+    final hr = _logoWidth(size) * (.78 + .08 * tl.pulse);
+
+    // Multi-stop Radiant Gold Halo
     canvas.drawCircle(
       c,
       hr,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            const Color(0xFFFFE39A).withValues(alpha: .42 * tl.logoOpacity),
-            const Color(0xFFD6A83F).withValues(alpha: .12 * tl.logoOpacity),
-            const Color(0x00D6A83F),
+            _kGoldHighlight.withValues(alpha: .48 * tl.logoOpacity),
+            _kRoyalGold.withValues(alpha: .22 * tl.logoOpacity),
+            _kEmerald.withValues(alpha: .08 * tl.logoOpacity),
+            Colors.transparent,
           ],
-          stops: const [0, .55, 1],
+          stops: const [0.0, 0.42, 0.75, 1.0],
         ).createShader(Rect.fromCircle(center: c, radius: hr)),
     );
+
+    // Concentric Ornate Sacred Geometry Rings
+    if (tl.full && tl.logoOpacity > 0) {
+      final ringPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = _kGoldHighlight.withValues(alpha: 0.28 * tl.logoOpacity);
+
+      final r1 = _logoWidth(size) * 0.58;
+      canvas.drawCircle(c, r1, ringPaint);
+
+      // Cardinal Diamond Marker Pips
+      final pipPaint = Paint()..color = _kGoldHighlight.withValues(alpha: 0.45 * tl.logoOpacity);
+      for (var a = 0; a < 4; a++) {
+        final ang = a * (math.pi / 2);
+        final pipOffset = c + Offset(math.cos(ang), math.sin(ang)) * r1;
+        canvas.drawCircle(pipOffset, 2.5, pipPaint);
+      }
+    }
+
+    // 3. Volumetric Sunbeams / God Rays
     _rays(canvas, size);
+
+    // 4. Background Foliage (Parallax layer 1)
     _foliage(canvas, size, tl.canopyBack, back: true);
+
+    // 5. Ambient Luminous Fireflies & Spores
     _fireflies(canvas, size);
-    // Front leaves stay below the logo so the wordmark is never covered.
+
+    // 6. Foreground Foliage (Parallax layer 2)
     _foliage(canvas, size, tl.canopyFront, back: false);
+
     canvas.restore();
   }
 
+  /// Volumetric god rays streaming from the canopy
   void _rays(Canvas canvas, Size size) {
     final r = tl.rays;
     if (r <= 0 || r >= 1) return;
-    final a = math.sin(r * math.pi) * .35;
-    final origin = Offset(size.width * .78, -size.height * .08);
-    for (var i = 0; i < 4; i++) {
-      final ang = math.pi / 2 + .28 + i * .16 + (-.1 + .17 * r);
-      final len = size.height * 1.3;
+    final a = math.sin(r * math.pi) * 0.42;
+    final origin = Offset(size.width * 0.82, -size.height * 0.08);
+
+    for (var i = 0; i < 5; i++) {
+      final ang = math.pi / 2 + 0.22 + i * 0.15 + (-0.08 + 0.15 * r);
+      final len = size.height * 1.35;
       final dir = Offset(math.cos(ang), math.sin(ang));
       final perp = Offset(-dir.dy, dir.dx);
-      final w = 26.0 + i * 14;
+      final w = 30.0 + i * 16;
       final end = origin + dir * len;
+
       final path = Path()
         ..moveTo(origin.dx + perp.dx * 4, origin.dy + perp.dy * 4)
         ..lineTo(origin.dx - perp.dx * 4, origin.dy - perp.dy * 4)
-        ..lineTo(end.dx - perp.dx * w * 2, end.dy - perp.dy * w * 2)
-        ..lineTo(end.dx + perp.dx * w * 2, end.dy + perp.dy * w * 2)
+        ..lineTo(end.dx - perp.dx * w * 2.2, end.dy - perp.dy * w * 2.2)
+        ..lineTo(end.dx + perp.dx * w * 2.2, end.dy + perp.dy * w * 2.2)
         ..close();
+
       canvas.drawPath(
         path,
         Paint()
           ..blendMode = BlendMode.plus
           ..shader = ui.Gradient.linear(origin, end, [
-            const Color(0xFFFFF3C4).withValues(alpha: a * (i.isEven ? 1 : .7)),
-            const Color(0x00FFF3C4),
-          ]),
+            const Color(0xFFFFF6D0).withValues(alpha: a * (i.isEven ? 1.0 : 0.72)),
+            const Color(0x3348C77F).withValues(alpha: a * 0.4),
+            Colors.transparent,
+          ], [0.0, 0.45, 1.0]),
       );
     }
   }
 
+  /// Luminous fireflies and magical spore motes
   void _fireflies(Canvas canvas, Size size) {
     if (!tl.full) return;
-    final rnd = math.Random(5);
-    final n = (particles * .75).round().clamp(8, 30);
+    final rnd = math.Random(7);
+    final n = (particles * 0.85).round().clamp(10, 36);
     final glow = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
     final core = Paint();
+
     for (var i = 0; i < n; i++) {
       final bx = rnd.nextDouble() * size.width;
-      final by = size.height * (.08 + rnd.nextDouble() * .86);
+      final by = size.height * (0.06 + rnd.nextDouble() * 0.88);
       final ph = rnd.nextDouble() * math.pi * 2;
       final drift = tl.ms / 1200;
-      final p = Offset(bx + math.sin(ph + drift * 5) * 14, by - drift * (24 + rnd.nextDouble() * 30));
-      final tw = .45 + .55 * (.5 + .5 * math.sin(ph * 3 + tl.ms / 90));
-      final a = tw * _seg(tl.ms, 0, 250);
-      canvas.drawCircle(p, 9, glow..color = const Color(0xFFFFE680).withValues(alpha: .55 * a));
-      canvas.drawCircle(p, 2.2, core..color = const Color(0xFFFFFBE0).withValues(alpha: a));
+      final p = Offset(
+        bx + math.sin(ph + drift * 5) * 16,
+        by - drift * (28 + rnd.nextDouble() * 32),
+      );
+      final tw = .45 + .55 * (.5 + .5 * math.sin(ph * 3 + tl.ms / 80));
+      final a = (tw * _seg(tl.ms, 0, 240)).clamp(0.0, 1.0);
+
+      final isGold = i % 3 != 0;
+      final color = isGold ? _kGoldHighlight : _kEmeraldBright;
+
+      // Glow halo
+      canvas.drawCircle(p, 8.5, glow..color = color.withValues(alpha: 0.52 * a));
+
+      // Core bright speck
+      canvas.drawCircle(p, 2.2, core..color = Colors.white.withValues(alpha: a * 0.95));
     }
   }
 
@@ -456,7 +661,10 @@ class _BackPainter extends CustomPainter {
   bool shouldRepaint(_BackPainter o) => o.tl.ms != tl.ms;
 }
 
-/// Gold sparkle burst and the leaf burst at Play, above the logo.
+// =============================================================================
+// FRONT PAINTER: Radial Sparkle Burst, Leaf Swirl, and Dawn Light Wipe
+// =============================================================================
+
 class _FrontPainter extends CustomPainter {
   _FrontPainter(this.tl, this.particles);
   final _Timeline tl;
@@ -470,58 +678,70 @@ class _FrontPainter extends CustomPainter {
     }
   }
 
+  /// Rotating golden diamond sparkle stars
   void _sparkles(Canvas canvas, Size size) {
     final s = tl.sparkles;
     if (s <= 0 || s >= 1) return;
     final c = _logoCenter(size);
-    final rnd = math.Random(3);
-    final n = (particles * .6).round().clamp(8, 24);
-    final r0 = _logoWidth(size) * .42;
+    final rnd = math.Random(4);
+    final n = (particles * 0.65).round().clamp(10, 26);
+    final r0 = _logoWidth(size) * 0.44;
+
     for (var i = 0; i < n; i++) {
-      final ang = i / n * math.pi * 2 + rnd.nextDouble() * .4;
-      final dist = r0 + (40 + rnd.nextDouble() * 90) * Curves.easeOutCubic.transform(s);
-      final p = c + Offset(math.cos(ang), math.sin(ang) * .9) * dist;
-      final a = math.sin(s * math.pi) * (.6 + .4 * rnd.nextDouble());
-      final k = 4 + rnd.nextDouble() * 6;
+      final ang = (i / n) * math.pi * 2 + rnd.nextDouble() * 0.4;
+      final dist = r0 + (45 + rnd.nextDouble() * 95) * Curves.easeOutCubic.transform(s);
+      final p = c + Offset(math.cos(ang), math.sin(ang) * 0.92) * dist;
+      final a = (math.sin(s * math.pi) * (0.65 + 0.35 * rnd.nextDouble())).clamp(0.0, 1.0);
+      final k = 4.5 + rnd.nextDouble() * 6.5;
+
       canvas.save();
       canvas.translate(p.dx, p.dy);
-      canvas.rotate(s * 2 + i);
-      final star = Path()
-        ..moveTo(0, -k)
-        ..quadraticBezierTo(k * .14, -k * .14, k, 0)
-        ..quadraticBezierTo(k * .14, k * .14, 0, k)
-        ..quadraticBezierTo(-k * .14, k * .14, -k, 0)
-        ..quadraticBezierTo(-k * .14, -k * .14, 0, -k)
-        ..close();
+      canvas.rotate(s * 2.2 + i);
+
+      // Star halo
       canvas.drawCircle(
         Offset.zero,
-        k * 1.3,
+        k * 1.4,
         Paint()
-          ..color = const Color(0xFFFFD86B).withValues(alpha: .35 * a)
+          ..color = _kGoldHighlight.withValues(alpha: 0.40 * a)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
-      canvas.drawPath(star, Paint()..color = const Color(0xFFFFF4C8).withValues(alpha: a));
+
+      // 4-pointed diamond star
+      final star = Path()
+        ..moveTo(0, -k)
+        ..quadraticBezierTo(k * 0.12, -k * 0.12, k, 0)
+        ..quadraticBezierTo(k * 0.12, k * 0.12, 0, k)
+        ..quadraticBezierTo(-k * 0.12, k * 0.12, -k, 0)
+        ..quadraticBezierTo(-k * 0.12, -k * 0.12, 0, -k)
+        ..close();
+
+      canvas.drawPath(star, Paint()..color = const Color(0xFFFFFBE0).withValues(alpha: a));
       canvas.restore();
     }
   }
 
+  /// Swirling golden and emerald leaves bursting outwards as canopy parts
   void _leafBurst(Canvas canvas, Size size) {
     final burst = tl.leafBurst;
     if (burst <= 0 || burst >= 1) return;
-    final origin = Offset(size.width / 2, size.height * .72);
-    final rnd = math.Random(11);
+    final origin = Offset(size.width / 2, size.height * 0.68);
+    final rnd = math.Random(13);
+
     for (var i = 0; i < particles; i++) {
       final a = rnd.nextDouble() * math.pi * 2;
-      final d = (60 + rnd.nextDouble() * 90) * Curves.easeOutCubic.transform(burst);
+      final d = (60 + rnd.nextDouble() * 105) * Curves.easeOutCubic.transform(burst);
       final p = origin + Offset(math.cos(a), math.sin(a)) * d;
-      final gold = i % 4 == 0;
+      final gold = i % 3 == 0;
+      final alpha = (1.0 - burst).clamp(0.0, 1.0);
+
       canvas.save();
       canvas.translate(p.dx, p.dy);
-      canvas.rotate(a + burst * 4);
-      canvas.drawPath(
-        _leafPath(11),
-        Paint()..color = (gold ? const Color(0xFFF2C14E) : const Color(0xFF7CB342)).withValues(alpha: 1 - burst),
-      );
+      canvas.rotate(a + burst * 4.5);
+
+      final leafPaint = Paint()
+        ..color = (gold ? _kGoldHighlight : _kEmeraldBright).withValues(alpha: alpha);
+      canvas.drawPath(_leafPath(12), leafPaint);
       canvas.restore();
     }
   }
@@ -530,44 +750,53 @@ class _FrontPainter extends CustomPainter {
   bool shouldRepaint(_FrontPainter o) => o.tl.ms != tl.ms;
 }
 
-/// A leaf pointing along +x, [len] long.
+/// A curved tropical leaf shape pointing along +x, [len] long.
 Path _leafPath(double len) => Path()
   ..moveTo(-len / 2, 0)
   ..cubicTo(-len / 4, -len * .32, len / 4, -len * .32, len / 2, 0)
   ..cubicTo(len / 4, len * .32, -len / 4, len * .32, -len / 2, 0)
   ..close();
 
-/// Clusters of big jungle leaves on both edges that slide apart as [open]
+/// Clusters of rich jungle leaves on both edges that slide apart as [open]
 /// goes 0 → 1. Back leaves are lighter and move slower (parallax).
 void _foliage(Canvas canvas, Size size, double open, {required bool back}) {
   if (open >= 1) return;
-  final rnd = math.Random(back ? 21 : 42);
-  final count = back ? 9 : 11;
-  final reach = size.width * (back ? .7 : 1.15);
-  final colors = back ? const [Color(0xFF2E6B3F), Color(0xFF1B4A2B)] : const [Color(0xFF1F5A33), Color(0xFF0B2516)];
+  final rnd = math.Random(back ? 23 : 47);
+  final count = back ? 10 : 12;
+  final reach = size.width * (back ? 0.75 : 1.22);
+  final colors = back
+      ? const [Color(0xFF2A6B41), Color(0xFF164426)]
+      : const [_kEmerald, Color(0xFF0C2B19)];
+
   for (final left in [true, false]) {
     final side = left ? -1.0 : 1.0;
     canvas.save();
     canvas.translate(side * open * reach, 0);
+
     for (var i = 0; i < count; i++) {
-      final y = size.height * (i + rnd.nextDouble() * .6) / count;
-      final len = (back ? 130 : 150) + rnd.nextDouble() * (back ? 90 : 70);
-      // Leaves reach about a third of the width, so the logo stays clear.
-      final inset = size.width * (back ? .3 : .26) - len * .85;
+      final y = size.height * (i + rnd.nextDouble() * 0.6) / count;
+      final len = (back ? 135.0 : 155.0) + rnd.nextDouble() * (back ? 90.0 : 75.0);
+      final inset = size.width * (back ? 0.32 : 0.28) - len * 0.85;
       final x = left ? inset : size.width - inset;
-      final ang = (left ? 0 : math.pi) + (rnd.nextDouble() - .5) * 1.2;
+      final ang = (left ? 0.0 : math.pi) + (rnd.nextDouble() - 0.5) * 1.25;
+
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate(ang);
-      canvas.translate(len * .35, 0);
+      canvas.translate(len * 0.35, 0);
+
       final leaf = _leafPath(len);
-      final r = Rect.fromCenter(center: Offset.zero, width: len, height: len * .64);
+      final r = Rect.fromCenter(center: Offset.zero, width: len, height: len * 0.64);
+
+      // Deep realistic drop shadow
       canvas.drawPath(
-        leaf.shift(const Offset(4, 8)),
+        leaf.shift(const Offset(4, 9)),
         Paint()
-          ..color = const Color(0x66020C06)
+          ..color = const Color(0x73020C06)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
       );
+
+      // Tropical Emerald Leaf Body
       canvas.drawPath(
         leaf,
         Paint()
@@ -577,21 +806,25 @@ void _foliage(Canvas canvas, Size size, double open, {required bool back}) {
             colors: colors,
           ).createShader(r),
       );
-      // Midrib and a soft rim light from the dawn side.
+
+      // Golden Specular Rim Highlight (Dawn light catching leaf edge)
+      canvas.drawPath(
+        leaf,
+        Paint()
+          ..color = _kGoldHighlight.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+
+      // Midrib vein
       canvas.drawLine(
         Offset(-len / 2 + 6, 0),
         Offset(len / 2 - 8, 0),
         Paint()
-          ..color = const Color(0x59A8D97A)
-          ..strokeWidth = 2,
+          ..color = _kGoldHighlight.withValues(alpha: 0.45)
+          ..strokeWidth = 1.8,
       );
-      canvas.drawPath(
-        leaf,
-        Paint()
-          ..color = const Color(0x2EFFF3C4)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
+
       canvas.restore();
     }
     canvas.restore();

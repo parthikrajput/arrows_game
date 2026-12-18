@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
+import '../services/analytics.dart';
 import 'economy.dart';
 
 class WalletState extends Equatable {
@@ -65,15 +66,25 @@ class WalletCubit extends Cubit<WalletState> {
     _store.write(_key, change.nextState.toJson());
   }
 
-  void earn(int n) {
+  /// Analytics hook (coins_earn / coins_spend / not_enough_coins).
+  Track? onTrack;
+
+  /// [source] says where the coins came from (level_clear, gift, rush, …).
+  void earn(int n, {String source = 'other'}) {
     if (n <= 0) return;
     emit(state.copyWith(coins: state.coins + n));
+    onTrack?.call('coins_earn', {'source': source, 'amount': n, 'balance': state.coins});
   }
 
-  /// False (and no change) when the player can't afford it.
-  bool spend(int n) {
-    if (n > state.coins) return false;
+  /// False (and no change) when the player can't afford it. [sink] says what
+  /// the coins were for (booster, heart_refill, streak_saver).
+  bool spend(int n, {String sink = 'other', String item = ''}) {
+    if (n > state.coins) {
+      onTrack?.call('not_enough_coins', {'sink': sink, 'item': item, 'need': n, 'have': state.coins});
+      return false;
+    }
     emit(state.copyWith(coins: state.coins - n));
+    onTrack?.call('coins_spend', {'sink': sink, 'item': item, 'amount': n, 'balance': state.coins});
     return true;
   }
 
@@ -88,7 +99,7 @@ class WalletCubit extends Cubit<WalletState> {
 
   bool buyBooster(Booster b, {required bool pack}) {
     final price = (pack ? Economy.packPrice : Economy.singlePrice)[b]!;
-    if (!spend(price)) return false;
+    if (!spend(price, sink: 'booster', item: '${b.name}_${pack ? 3 : 1}')) return false;
     grantBooster(b, pack ? 3 : 1);
     return true;
   }

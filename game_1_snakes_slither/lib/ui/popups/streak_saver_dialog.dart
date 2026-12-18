@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class StreakSaverDialog extends StatelessWidget {
   const StreakSaverDialog({
@@ -31,7 +32,7 @@ class StreakSaverDialog extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 390),
             child: PopupCard(
               key: AppKeys.saverPopup,
-              badge: 'STREAK SAVER',
+              badge: context.l10n.streakSaverUpper,
               children: [
                 const SizedBox(height: 12),
                 // Leaf with flame badge
@@ -76,13 +77,13 @@ class StreakSaverDialog extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 Text(
-                  'Save your streak?',
+                  context.l10n.saveStreakTitle,
                   style: AppText.fredoka(24, color: AppColors.textPrimary),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'You missed 1 day. Keep your ${data.currentStreakDays}-day Jungle Streak alive, and today\'s clear gives the Day ${data.nextDayNumber} reward: ${data.nextDayCoins} coins${data.nextDayBoosterText}.',
+                  context.l10n.saveStreakBody(data.currentStreakDays, data.nextDayNumber, data.nextDayCoins, data.nextDayBoosterText),
                   style: AppText.nunito(14, color: AppColors.muted, weight: 700),
                   textAlign: TextAlign.center,
                 ),
@@ -92,7 +93,7 @@ class StreakSaverDialog extends StatelessWidget {
                 GameButton(
                   key: AppKeys.saverWatchAd,
                   leading: const Icon(Icons.movie_rounded, color: Colors.white, size: 22),
-                  label: 'Watch ad to save',
+                  label: context.l10n.watchAdToSave,
                   onTap: data.adAvailable ? onWatchAd : null,
                 ),
                 const SizedBox(height: 10),
@@ -102,7 +103,7 @@ class StreakSaverDialog extends StatelessWidget {
                   key: AppKeys.saverCoins,
                   tone: ButtonTone.cream,
                   leading: const ArtIcon(Art.coin, size: 20),
-                  label: 'Save for ${data.coinCost} coins',
+                  label: context.l10n.saveForCoins(data.coinCost),
                   onTap: data.canAffordCoins ? onSaveWithCoins : null,
                 ),
                 const SizedBox(height: 8),
@@ -112,13 +113,13 @@ class StreakSaverDialog extends StatelessWidget {
                   key: AppKeys.saverDecline,
                   onPressed: onDecline,
                   child: Text(
-                    'Let it reset to Day 1',
+                    context.l10n.letItReset,
                     style: AppText.nunito(14, color: AppColors.muted, weight: 800),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '1 save per 7-day cycle. The missed day\'s reward isn\'t paid.',
+                  context.l10n.saverRule,
                   style: AppText.nunito(11, color: AppColors.muted, weight: 700),
                   textAlign: TextAlign.center,
                 ),

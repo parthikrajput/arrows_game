@@ -5,6 +5,7 @@ import '../../contracts/app_keys.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class LeaderboardsScreen extends StatefulWidget {
   const LeaderboardsScreen({
@@ -36,10 +37,11 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final tabs = [
-      ('level', 'Highest Lv', widget.highestLevel, 'Highest level cleared'),
-      ('stars', 'Stars', widget.totalStars, 'Total stars, levels 1–500'),
-      ('streak', 'Streak', widget.streakDays, 'Total Daily streak days'),
+      ('level', l.highestLv, widget.highestLevel, l.highestLevelCleared),
+      ('stars', l.stars, widget.totalStars, l.totalStars),
+      ('streak', l.streak, widget.streakDays, l.totalStreakDays),
     ];
     final t = tabs[_tab];
     return Scaffold(
@@ -58,11 +60,11 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                       children: [
                         RoundButton(
                           size: 40,
-                          label: 'Back',
+                          label: l.back,
                           onTap: widget.onBack,
                           child: const LineIconView(LineIcon.back, size: 18),
                         ),
-                        Expanded(child: Text('Leaderboards', textAlign: TextAlign.center, style: AppText.fredoka(22))),
+                        Expanded(child: Text(l.leaderboards, textAlign: TextAlign.center, style: AppText.fredoka(22))),
                         const SizedBox(width: 40),
                       ],
                     ),
@@ -107,7 +109,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                         padding: const EdgeInsets.all(18),
                         child: Column(
                           children: [
-                            Text('You', style: AppText.nunito(13, color: AppColors.muted)),
+                            Text(l.you, style: AppText.nunito(13, color: AppColors.muted)),
                             const SizedBox(height: 4),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -124,14 +126,14 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                       const SizedBox(height: 16),
                       GameButton(
                         key: AppKeys.leaderboardsSignIn,
-                        label: widget.online ? 'Open Play Games ▸' : 'Leaderboards unavailable',
+                        label: widget.online ? l.openPlayGames : l.leaderboardsUnavailable,
                         onTap: widget.online ? () => widget.onOpenBoard(_tab) : null,
                       ),
                       const SizedBox(height: 10),
                       Text(
                         widget.online
-                            ? 'See how you rank against players everywhere.'
-                            : 'Your stats are saved on this device. Online ranks need Play Games or Game Center.',
+                            ? l.rankBlurb
+                            : l.offlineRanks,
                         textAlign: TextAlign.center,
                         style: AppText.nunito(13, color: AppColors.muted),
                       ),

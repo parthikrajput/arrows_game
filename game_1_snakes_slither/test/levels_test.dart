@@ -9,7 +9,7 @@ import 'package:snakes_slither/data/level_repository.dart';
 /// levels the game screen can already play also pass the app engine's check.
 void main() {
   final raws =
-      ((jsonDecode(File(LevelRepository.assetPath).readAsStringSync()) as Map)['levels'] as List)
+      ((jsonDecode(File(LevelRepository.sourcePath).readAsStringSync()) as Map)['levels'] as List)
           .cast<Map<String, dynamic>>();
 
   test('levels are numbered 1..N in order', () {

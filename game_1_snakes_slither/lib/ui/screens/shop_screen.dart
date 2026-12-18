@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';
-import '../popups/popups.dart' show boosterName;
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class ShopScreen extends StatefulWidget {
   const ShopScreen({
@@ -60,12 +60,12 @@ class _ShopScreenState extends State<ShopScreen> {
                       children: [
                         RoundButton(
                           size: 40,
-                          label: 'Back',
+                          label: context.l10n.back,
                           onTap: widget.onBack,
                           child: const LineIconView(LineIcon.back, size: 18),
                         ),
                         Expanded(
-                          child: Text('Shop', textAlign: TextAlign.center, style: AppText.fredoka(22)),
+                          child: Text(context.l10n.shop, textAlign: TextAlign.center, style: AppText.fredoka(22)),
                         ),
                         CoinPill(coins: d.coins),
                       ],
@@ -81,9 +81,9 @@ class _ShopScreenState extends State<ShopScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     children: switch (_tab) {
                       _Tab.boosters => _boosters(d),
-                      _Tab.coins => d.storeAvailable ? _coins(d) : [_unavailable('Coin packs'), _footer()],
+                      _Tab.coins => d.storeAvailable ? _coins(d) : [_unavailable(context.l10n.coinPacks), _footer()],
                       _Tab.offers =>
-                        d.storeAvailable ? _offers(d) : [_unavailable('Starter Pack and VIP No-Ads Pass'), _footer()],
+                        d.storeAvailable ? _offers(d) : [_unavailable(context.l10n.starterAndVip), _footer()],
                     },
                   ),
                 ),
@@ -132,9 +132,9 @@ class _ShopScreenState extends State<ShopScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Free +${d.freeCoinsAmount} coins', style: AppText.fredoka(17)),
+                  Text(context.l10n.freeCoins(d.freeCoinsAmount), style: AppText.fredoka(17)),
                   Text(
-                    !d.adAvailable ? 'Ad unavailable' : 'Watch an ad · ${d.freeCoinsLeft} left today',
+                    !d.adAvailable ? context.l10n.adUnavailable : context.l10n.watchAdLeftToday(d.freeCoinsLeft),
                     style: AppText.nunito(12, color: AppColors.muted),
                   ),
                 ],
@@ -143,7 +143,7 @@ class _ShopScreenState extends State<ShopScreen> {
             SizedBox(
               width: 86,
               child: GameButton(
-                label: 'Watch',
+                label: context.l10n.watch,
                 height: 36,
                 fontSize: 15,
                 shine: false,
@@ -163,7 +163,7 @@ class _ShopScreenState extends State<ShopScreen> {
       child: TextButton(
         key: AppKeys.shopRestore,
         onPressed: widget.onRestore,
-        child: Text('Restore purchases · Terms · Privacy', style: AppText.nunito(12, color: AppColors.muted)),
+        child: Text(context.l10n.shopFooter, style: AppText.nunito(12, color: AppColors.muted)),
       ),
     ),
   );
@@ -183,7 +183,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${fmt(p.coins)} coins', style: AppText.fredoka(19)),
+                    Text(context.l10n.coinsCount(fmt(p.coins)), style: AppText.fredoka(19)),
                     if (p.badge != null)
                       Container(
                         margin: const EdgeInsets.only(top: 2),
@@ -192,7 +192,11 @@ class _ShopScreenState extends State<ShopScreen> {
                           color: p.badge == 'Popular' ? AppColors.emerald : AppColors.gold,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(p.badge!, style: AppText.nunito(11, color: Colors.white)),
+                        child: Text(switch (p.badge!) {
+                          'Popular' => context.l10n.badgePopular,
+                          'Best Value' => context.l10n.badgeBestValue,
+                          final other => other,
+                        }, style: AppText.nunito(11, color: Colors.white)),
                       ),
                   ],
                 ),
@@ -231,7 +235,7 @@ class _ShopScreenState extends State<ShopScreen> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Starter Pack', style: AppText.fredoka(20))),
+                  Expanded(child: Text(context.l10n.starterPack, style: AppText.fredoka(20))),
                   Text('⏱ ${st.timeLeft}', style: AppText.nunito(13, color: AppColors.hardRed)),
                 ],
               ),
@@ -241,7 +245,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _chip(const ArtIcon(Art.coin, size: 18), '${fmt(st.coins)} coins'),
+                  _chip(const ArtIcon(Art.coin, size: 18), context.l10n.coinsCount(fmt(st.coins))),
                   for (final e in st.boosters.entries) _chip(ArtIcon(ArtIcon.booster(e.key), size: 18), '×${e.value}'),
                 ],
               ),
@@ -261,7 +265,7 @@ class _ShopScreenState extends State<ShopScreen> {
         padding: const EdgeInsets.all(14),
         child: Pressable(
           onTap: d.vipActive ? null : widget.onOpenVip,
-          semanticLabel: 'VIP No-Ads Pass',
+          semanticLabel: context.l10n.vipNoAdsPass,
           child: Row(
             children: [
               Container(
@@ -276,18 +280,18 @@ class _ShopScreenState extends State<ShopScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('VIP No-Ads Pass', style: AppText.fredoka(18)),
+                    Text(context.l10n.vipNoAdsPass, style: AppText.fredoka(18)),
                     Text(
                       d.vipActive
-                          ? 'Active · thank you!'
-                          : 'No interstitial or banner ads · rewarded ads stay optional',
+                          ? context.l10n.vipActiveThanks
+                          : context.l10n.vipBlurb,
                       style: AppText.nunito(12, color: AppColors.muted),
                     ),
                   ],
                 ),
               ),
               if (!d.vipActive && d.vipPrice != null)
-                Text('${d.vipPrice} / month', style: AppText.fredoka(15, color: const Color(0xFF7E57C2))),
+                Text(context.l10n.perMonth(d.vipPrice!), style: AppText.fredoka(15, color: const Color(0xFF7E57C2))),
             ],
           ),
         ),
@@ -324,10 +328,10 @@ class _ShopScreenState extends State<ShopScreen> {
       children: [
         const ArtIcon(Art.coin, size: 48),
         const SizedBox(height: 10),
-        Text('Store unavailable', style: AppText.fredoka(20)),
+        Text(context.l10n.storeUnavailable, style: AppText.fredoka(20)),
         const SizedBox(height: 4),
         Text(
-          '$what will appear here when the store is ready.',
+          context.l10n.storeReadyLater(what),
           textAlign: TextAlign.center,
           style: AppText.nunito(14, weight: 700, color: AppColors.muted),
         ),
@@ -358,9 +362,9 @@ class _Tabs extends StatelessWidget {
                 },
                 onTap: () => onPick(t),
                 semanticLabel: switch (t) {
-                  _Tab.boosters => 'Boosters',
-                  _Tab.coins => 'Coins',
-                  _Tab.offers => 'Offers',
+                  _Tab.boosters => context.l10n.tabBoosters,
+                  _Tab.coins => context.l10n.tabCoins,
+                  _Tab.offers => context.l10n.tabOffers,
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
@@ -380,9 +384,9 @@ class _Tabs extends StatelessWidget {
                         : null,
                   ),
                   child: Text(switch (t) {
-                    _Tab.boosters => 'Boosters',
-                    _Tab.coins => 'Coins',
-                    _Tab.offers => 'Offers',
+                    _Tab.boosters => context.l10n.tabBoosters,
+                    _Tab.coins => context.l10n.tabCoins,
+                    _Tab.offers => context.l10n.tabOffers,
                   }, style: AppText.fredoka(15, color: t == value ? Colors.white : const Color(0xFF4C6152))),
                 ),
               ),
@@ -405,8 +409,8 @@ class _Tile extends StatelessWidget {
       key: AppKeys.shopTile(t.booster.name, t.quantity),
       onTap: can ? onTap : null,
       semanticLabel: t.locked
-          ? '${boosterName(t.booster)}, unlocks at level ${t.unlockLevel}'
-          : '${t.quantity} ${boosterName(t.booster)} for ${t.price} coins',
+          ? context.l10n.boosterUnlocksAt(context.l10n.boosterName(t.booster), t.unlockLevel)
+          : context.l10n.boosterForCoins(t.quantity, context.l10n.boosterName(t.booster), t.price),
       child: Opacity(
         opacity: t.locked ? .7 : 1,
         child: CreamCard(
@@ -417,7 +421,7 @@ class _Tile extends StatelessWidget {
               ArtIcon(ArtIcon.booster(t.booster), size: 52, dim: t.locked),
               const SizedBox(height: 4),
               Text(
-                boosterName(t.booster),
+                context.l10n.boosterName(t.booster),
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: AppText.fredoka(14, height: 1.1),
@@ -429,7 +433,7 @@ class _Tile extends StatelessWidget {
                   height: 34,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(12)),
-                  child: Text('Unlocks at L${t.unlockLevel}', style: AppText.nunito(11, color: AppColors.muted)),
+                  child: Text(context.l10n.unlocksAtL(t.unlockLevel), style: AppText.nunito(11, color: AppColors.muted)),
                 )
               else
                 Container(

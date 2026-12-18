@@ -16,10 +16,10 @@ for any existing modules, models, services, or helpers that
 this feature will touch or need to integrate with.
 Note these findings as they will inform the spec.
 
-Decide which group this feature belongs to based on its purpose.
-Examples: auth, payments, notifications, dashboard, settings.
-If a matching group folder already exists in specs/, use it.
-If not, create a new subfolder with a short, clear name.
+Decide which group this feature belongs to based on its purpose,
+using the groups listed in .claude/rules/spec-groups.md
+(gameplay, economy, meta, ui, tech, audio). Create a new group
+folder only if none of them fits, and add it to that rules file.
 
 Then create a new spec at specs/[group]/$ARGUMENTS.md using
 the template in specs/TEMPLATE.md as the structure.
@@ -33,13 +33,11 @@ relevant to this feature. Skip any section that does not apply:
 
 Fill all included sections based on:
 - The requirements or notes the developer has shared
-- The product overview in CLAUDE.md
+- The product overview (PRODUCT_OVERVIEW.md, linked from CLAUDE.md)
+  and the numbers in SHARED_CORE_STANDARD.md
 - The existing modules found in the codebase scan
-- The design or theming rules file referenced in CLAUDE.md's Rules
-  section, if UI is involved. Check that section for the exact
-  filename in this repo; do not assume a fixed name like
-  design-system.md, since Phase 4 may have named or renamed it
-  differently (for example theming.md).
+- The design rules file named in CLAUDE.md's Rules section
+  (currently .claude/rules/design-system.md), if UI is involved
 
 Include all relevant existing files in the Affected Files
 and Current State sections, even if they are not being

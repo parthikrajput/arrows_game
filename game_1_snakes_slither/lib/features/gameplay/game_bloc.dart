@@ -10,6 +10,7 @@ import '../../state/economy.dart';
 import '../../state/progress_cubit.dart';
 import '../../state/rewards.dart';
 import '../../state/wallet_cubit.dart';
+import 'play_tracker.dart';
 
 enum GameStatus { playing, animating, hammerTarget, paused, secondChance, won, failed }
 
@@ -260,7 +261,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     required this._progress,
     required this._ads,
     required bool hasNextLevel,
-    this.onTrack,
+    this.tracker,
     this.guidedTaps = false,
     this.savesProgress = true,
   }) : _hasNext = hasNextLevel,
@@ -283,17 +284,32 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     on<ReviveDeclined>((e, emit) {
       if (state.status == GameStatus.secondChance) {
         emit(state.copyWith(status: GameStatus.failed));
-        onTrack?.call('level_fail', {'level': state.level.number, 'moves': state.attempt.moves});
+        tracker?.fail(state.attempt, reason: 'declined');
       }
     });
     on<DoubleCoinsRequested>(_onDouble);
     on<Paused>(_onPaused);
     on<Resumed>((e, emit) {
-      if (state.status == GameStatus.paused) emit(state.copyWith(status: state.resumeTo));
+      if (state.status != GameStatus.paused) return;
+      emit(state.copyWith(status: state.resumeTo));
+      if (state.status != GameStatus.secondChance) tracker?.resume();
     });
     on<Restarted>(_onRestarted);
     on<_MiniShopClosed>((e, emit) => emit(state.copyWith(miniShopFor: () => null)));
-    onTrack?.call('level_start', {'level': level.number});
+    tracker?.start();
+  }
+
+  /// An unfinished attempt counts as a quit when the screen closes.
+  @override
+  Future<void> close() {
+    tracker?.quit(state.attempt, reason: 'exit', onSecondChance: state.status == GameStatus.secondChance);
+    return super.close();
+  }
+
+  /// What the player picked in the "out of boosters" sheet.
+  void miniShopChoice(String choice, {required bool canAfford}) {
+    final b = state.miniShopFor;
+    if (b != null) tracker?.boosterOut(b, choice, canAfford: canAfford);
   }
 
   final WalletCubit _wallet;
@@ -304,8 +320,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   /// FTUE L1: only the next snake of the solution reacts to a tap.
   final bool guidedTaps;
 
-  /// Analytics hook (event name + parameters).
-  final void Function(String name, Map<String, Object> params)? onTrack;
+  /// Analytics for this board (null in tests and bot runs).
+  final PlayTracker? tracker;
 
   /// False for bot runs: a win then leaves progress and coins untouched, so
   /// a bot clearing a locked level can't unlock the map or pay out.
@@ -437,9 +453,9 @@ class GameBloc extends Bloc<GameEvent, GameState> {
             hintObstacleId: () => null,
           ),
         );
-        if (!canAd && !canRefill) {
-          onTrack?.call('level_fail', {'level': state.level.number, 'moves': state.attempt.moves});
-        }
+        tracker?.outOfHearts(state.attempt, adOffered: canAd, refillOffered: canRefill);
+        if (canAd) _ads.offered('revive');
+        if (!canAd && !canRefill) tracker?.fail(state.attempt, reason: 'no_options');
         return true;
       case AttemptStatus.playing:
         return false;
@@ -454,26 +470,16 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         : const ClearRecord(firstClear: false, firstThreeStar: false);
     final clear = rec.firstClear ? Economy.clearCoins(lv.tag) : 0;
     final bonus = rec.firstThreeStar ? Economy.threeStarBonus : 0;
-    _wallet.earn(clear + bonus);
+    _wallet.earn(clear + bonus, source: 'level_clear');
     // Baskets come with the first clear only, so a replay can't pay twice.
     final basket = rec.firstClear ? Rewards.basketFor(lv.number) : null;
     if (basket != null) {
-      _wallet.earn(basket.coins);
+      _wallet.earn(basket.coins, source: basket.isChest ? 'chest' : 'gift');
       basket.boosters.forEach(_wallet.grantBooster);
-      onTrack?.call(basket.isChest ? 'chest_open' : 'gift_open', {
-        'level': lv.number,
-        'coins': basket.coins,
-      });
+      tracker?.gift(chest: basket.isChest, coins: basket.coins);
     }
-    onTrack?.call('level_win', {
-      'level': lv.number,
-      'stars': stars,
-      'moves': state.attempt.moves,
-      'hearts_lost': state.attempt.heartsLost,
-    });
-    if (clear + bonus > 0) {
-      onTrack?.call('coins_earn', {'source': 'level_clear', 'amount': clear + bonus});
-    }
+    tracker?.win(state.attempt, firstClear: rec.firstClear);
+    if (clear > 0) _ads.offered('win_2x');
     emit(
       state.copyWith(
         status: GameStatus.won,
@@ -510,7 +516,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     }
     // Paid when it lands, so cancelling target mode is free.
     _wallet.consumeBooster(Booster.hammer);
-    onTrack?.call('booster_use', {'booster': 'hammer', 'level': state.level.number});
+    tracker?.booster(Booster.hammer, state.attempt);
     emit(
       state.copyWith(
         attempt: a.hammerObstacle(id, cell: at),
@@ -531,7 +537,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
       return;
     }
     _wallet.consumeBooster(Booster.hammer);
-    onTrack?.call('booster_use', {'booster': 'hammer', 'level': state.level.number});
+    tracker?.booster(Booster.hammer, state.attempt);
     emit(
       state.copyWith(
         attempt: a.hammerSnake(snakeId),
@@ -577,7 +583,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         _startHint(emit);
       case Booster.shield:
         _wallet.consumeBooster(b);
-        onTrack?.call('booster_use', {'booster': 'shield', 'level': state.level.number});
+        tracker?.booster(Booster.shield, state.attempt);
         emit(state.copyWith(attempt: state.attempt.useShield()));
       case Booster.hammer:
         // Charged when a target is picked, so cancelling is free.
@@ -618,12 +624,12 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     final t = e.target;
     if (t == null) {
       // No solution from here: tell the player, keep the Hint.
-      onTrack?.call('hint_fail', {'level': state.level.number});
+      tracker?.hintFail();
       emit(state.copyWith(hintBusy: false, cue: GameCue.hintNoSolution));
       return;
     }
     _wallet.consumeBooster(Booster.hint);
-    onTrack?.call('booster_use', {'booster': 'hint', 'level': state.level.number});
+    tracker?.booster(Booster.hint, state.attempt);
     emit(
       state.copyWith(
         attempt: state.attempt.hintUsed(),
@@ -645,7 +651,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
       return;
     }
     _progress.markAdRevive(state.level.number);
-    onTrack?.call('revive', {'level': state.level.number, 'type': 'ad'});
+    tracker?.revive('ad');
     emit(
       state.copyWith(
         attempt: state.attempt.reviveWithAd(),
@@ -657,12 +663,11 @@ class GameBloc extends Bloc<GameEvent, GameState> {
 
   void _onReviveCoins(ReviveWithCoins e, Emitter<GameState> emit) {
     if (state.status != GameStatus.secondChance || state.attempt.refillsLeft <= 0) return;
-    if (!_wallet.spend(AttemptRules.refillCost)) {
+    if (!_wallet.spend(AttemptRules.refillCost, sink: 'heart_refill')) {
       emit(state.copyWith(cue: GameCue.notEnoughCoins));
       return;
     }
-    onTrack?.call('revive', {'level': state.level.number, 'type': 'coins'});
-    onTrack?.call('coins_spend', {'sink': 'heart_refill', 'amount': AttemptRules.refillCost});
+    tracker?.revive('coins');
     emit(state.copyWith(attempt: state.attempt.refillHeart(), status: GameStatus.playing));
   }
 
@@ -672,8 +677,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     emit(state.copyWith(adBusy: true));
     final rewarded = await _ads.showRewarded('win_2x');
     if (rewarded) {
-      _wallet.earn(r.clearCoins);
-      onTrack?.call('coins_earn', {'source': 'win_2x', 'amount': r.clearCoins});
+      _wallet.earn(r.clearCoins, source: 'win_2x');
     }
     emit(
       state.copyWith(
@@ -705,9 +709,11 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     emit(
       state.copyWith(status: GameStatus.paused, resumeTo: GameStatus.playing, preview: () => null),
     );
+    tracker?.pause();
   }
 
   void _onRestarted(Restarted e, Emitter<GameState> emit) {
+    tracker?.quit(state.attempt, reason: 'restart', onSecondChance: state.status == GameStatus.secondChance);
     // New attempt; the per-level ad revive flag deliberately survives restarts.
     _hintSeq++;
     emit(
@@ -718,7 +724,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         cueSeq: state.cueSeq,
       ),
     );
-    onTrack?.call('level_start', {'level': state.level.number, 'retry': 1});
+    tracker?.start(retry: true);
   }
 }
 

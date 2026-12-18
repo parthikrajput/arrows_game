@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../../state/rewards.dart';
 import '../../state/wheel_cubit.dart';
 import '../../ui/screens/wheel_screen.dart';
+import '../l10n_logic.dart';
 
 class WheelRoute extends StatelessWidget {
   const WheelRoute({super.key});
@@ -18,7 +19,7 @@ class WheelRoute extends StatelessWidget {
       data: WheelData(
         segments: [
           for (final p in LuckyWheel.prizes)
-            WheelSegmentData(label: p.label, odds: p.odds, booster: p.booster, coins: p.coins),
+            WheelSegmentData(label: context.l10n.wheelPrize(p), odds: p.odds, booster: p.booster, coins: p.coins),
         ],
         freeAvailable: wheel.freeAvailable,
         adAvailable: wheel.adAvailable,

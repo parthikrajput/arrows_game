@@ -9,6 +9,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class WheelScreen extends StatefulWidget {
   const WheelScreen({
@@ -112,20 +113,20 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                         children: [
                           RoundButton(
                             size: 46,
-                            label: 'Back',
+                            label: context.l10n.back,
                             onTap: widget.onBack,
                             child: const LineIconView(LineIcon.back, size: 18, color: Color(0xFF4A3A25)),
                           ),
                           Expanded(
                             child: Text(
-                              'Lucky Lily Wheel',
+                              context.l10n.luckyLilyWheel,
                               textAlign: TextAlign.center,
                               style: AppText.fredoka(22, weight: 700),
                             ),
                           ),
                           RoundButton(
                             size: 46,
-                            label: 'Show prize odds',
+                            label: context.l10n.showPrizeOdds,
                             onTap: () => setState(() => _showOdds = true),
                             child: Text('i', style: AppText.fredoka(22, weight: 700, color: const Color(0xFF4A3A25))),
                           ),
@@ -152,9 +153,9 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                       height: 30,
                       child: Text(
                         d.timeLocked
-                            ? 'Your clock seems off — jungle time will return soon'
+                            ? context.l10n.clockOff
                             : prize != null
-                            ? 'You won ${prize.label}!'
+                            ? context.l10n.youWon(prize.label)
                             : '',
                         textAlign: TextAlign.center,
                         style: AppText.fredoka(
@@ -169,14 +170,14 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                       child: Column(
                         children: [
                           _SpinButton(
-                            label: d.freeUsed ? 'Free spin used today' : 'SPIN FREE',
+                            label: d.freeUsed ? context.l10n.freeSpinUsed : context.l10n.spinFree,
                             onTap: d.freeAvailable && !d.busy && _revealed ? widget.onSpinFree : null,
                           ),
                           const SizedBox(height: 12),
                           Pressable(
                             key: AppKeys.wheelSpinAd,
                             onTap: d.adAvailable && !d.busy && _revealed ? widget.onSpinAd : null,
-                            semanticLabel: 'Watch an ad to spin again',
+                            semanticLabel: context.l10n.watchAdSpinSemantic,
                             child: Opacity(
                               opacity: d.adAvailable ? 1 : .55,
                               child: Container(
@@ -198,7 +199,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                                       const SizedBox(width: 8),
                                     ],
                                     Text(
-                                      d.adUsed ? 'Come back tomorrow' : 'Watch ad · spin again (1 left)',
+                                      d.adUsed ? context.l10n.comeBackTomorrow : context.l10n.watchAdSpinAgain,
                                       style: AppText.fredoka(16),
                                     ),
                                   ],
@@ -208,7 +209,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '1 free spin a day · spins can\'t be bought',
+                            context.l10n.wheelRule,
                             style: AppText.nunito(12, weight: 700, color: const Color(0xFF5B6B5F)),
                           ),
                         ],
@@ -401,7 +402,7 @@ class _OddsSheet extends StatelessWidget {
       color: const Color(0x8C03261A),
       child: PopupCard(
         children: [
-          Text('Prize odds', style: AppText.fredoka(24, weight: 700)),
+          Text(context.l10n.prizeOdds, style: AppText.fredoka(24, weight: 700)),
           const SizedBox(height: 12),
           for (final s in segments)
             Padding(
@@ -415,12 +416,12 @@ class _OddsSheet extends StatelessWidget {
             ),
           const SizedBox(height: 10),
           Text(
-            "Slices look the same size, but these chances are the real ones. Spins can't be bought.",
+            context.l10n.wheelOddsNote,
             textAlign: TextAlign.center,
             style: AppText.nunito(12, weight: 700, color: AppColors.muted),
           ),
           const SizedBox(height: 14),
-          GameButton(label: 'Close', tone: ButtonTone.cream, height: 48, onTap: onClose),
+          GameButton(label: context.l10n.close, tone: ButtonTone.cream, height: 48, onTap: onClose),
         ],
       ),
     ),

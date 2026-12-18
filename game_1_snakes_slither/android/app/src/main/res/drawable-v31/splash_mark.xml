@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Animated splash mark (API 31+). Ends on the rest pose drawn by drawable/splash_mark.xml:
+     eyes open, tongue in, hat straight. Plays once in 600 ms; the outer coil never moves,
+     so the system can cut it at any frame. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <path android:fillColor="#7CB342"
+                android:pathData="M144,64a80,80 0,1 1,-0.1 0zM144,100a44,44 0,1 0,0.1 0z" />
+            <path android:fillColor="#9CCC65"
+                android:pathData="M144,72a72,72 0,0 1,72 72h-12a60,60 0,0 0,-60 -60z" />
+            <group
+                android:name="tongue"
+                android:pivotX="196"
+                android:pivotY="162"
+                android:scaleY="0">
+                <path android:fillColor="#E53935"
+                    android:pathData="M194,162h4v12l5,7h-3l-4,-5l-4,5h-3l5,-7z" />
+            </group>
+            <path android:fillColor="#8BC34A"
+                android:pathData="M196,106a30,30 0,1 1,-0.1 0z" />
+            <path android:fillColor="#FFFFFF"
+                android:pathData="M186,128a7,7 0,1 1,-0.1 0zM208,128a7,7 0,1 1,-0.1 0z" />
+            <path android:fillColor="#163B28"
+                android:pathData="M188,129a3.5,3.5 0,1 1,-0.1 0zM210,129a3.5,3.5 0,1 1,-0.1 0z" />
+            <path
+                android:name="lid_left"
+                android:fillColor="#8BC34A"
+                android:pathData="M178,120C178,120 194,120 194,120C194,120 178,120 178,120Z" />
+            <path
+                android:name="lid_right"
+                android:fillColor="#8BC34A"
+                android:pathData="M200,120C200,120 216,120 216,120C216,120 200,120 200,120Z" />
+            <group
+                android:name="hat"
+                android:pivotX="198"
+                android:pivotY="100">
+                <path android:fillColor="#9CCC65"
+                    android:pathData="M176,96c8,-22 32,-26 44,-14c-12,2 -26,8 -44,14z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- 0–200 ms: eyelids open (same outline, closed lid shrinks to a line at the top). -->
+    <target android:name="lid_left">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:valueFrom="M178,128C178,118 194,118 194,128C194,138 178,138 178,128Z"
+                android:valueTo="M178,120C178,120 194,120 194,120C194,120 178,120 178,120Z"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+    <target android:name="lid_right">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:valueFrom="M200,128C200,118 216,118 216,128C216,138 200,138 200,128Z"
+                android:valueTo="M200,120C200,120 216,120 216,120C216,120 200,120 200,120Z"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+
+    <!-- 200–380 ms: tongue flicks out and back. -->
+    <target android:name="tongue">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="90"
+                    android:propertyName="scaleY"
+                    android:startOffset="200"
+                    android:valueFrom="0"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="90"
+                    android:propertyName="scaleY"
+                    android:valueFrom="1"
+                    android:valueTo="0" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 300–600 ms: leaf hat tilts 0° → −8° → 0°. -->
+    <target android:name="hat">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:duration="150"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:startOffset="300"
+                    android:valueFrom="0"
+                    android:valueTo="-8" />
+                <objectAnimator
+                    android:duration="150"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="rotation"
+                    android:valueFrom="-8"
+                    android:valueTo="0" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

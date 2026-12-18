@@ -15,6 +15,7 @@ import '../screens/settings_screen.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 String boosterName(Booster b) => switch (b) {
   Booster.hint => 'Glow Firefly',
@@ -110,23 +111,23 @@ class PausePopup extends StatelessWidget {
     return _Announce(
       child: PopupCard(
         key: AppKeys.pausePopup,
-        badge: level == null ? null : 'Level $level${moves == null ? '' : ' · Moves $moves'}',
+        badge: level == null ? null : context.l10n.levelMovesBadge(level!, moves),
         children: [
-          const _Title('Paused'),
-          const _Sub('Take a breath, the snakes will wait'),
+          _Title(context.l10n.paused),
+          _Sub(context.l10n.pausedSub),
           const SizedBox(height: 20),
-          GameButton(key: AppKeys.resume, label: 'Resume', onTap: onResume),
+          GameButton(key: AppKeys.resume, label: context.l10n.resume, onTap: onResume),
           const SizedBox(height: 10),
-          GameButton(key: AppKeys.restart, label: 'Restart', tone: ButtonTone.cream, height: 50, onTap: onRestart),
+          GameButton(key: AppKeys.restart, label: context.l10n.restart, tone: ButtonTone.cream, height: 50, onTap: onRestart),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: GameButton(label: 'Map', tone: ButtonTone.cream, height: 50, onTap: onMap),
+                child: GameButton(label: context.l10n.map, tone: ButtonTone.cream, height: 50, onTap: onMap),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: GameButton(label: 'Home', tone: ButtonTone.cream, height: 50, onTap: onHome),
+                child: GameButton(label: context.l10n.home, tone: ButtonTone.cream, height: 50, onTap: onHome),
               ),
             ],
           ),
@@ -136,14 +137,14 @@ class PausePopup extends StatelessWidget {
             runSpacing: 10,
             alignment: WrapAlignment.center,
             children: [
-              round(SettingKey.sound, settingsIcon(SettingKey.sound), settings.sound, 'Sound'),
-              round(SettingKey.music, settingsIcon(SettingKey.music), settings.music, 'Music'),
-              round(SettingKey.haptics, settingsIcon(SettingKey.haptics), settings.haptics, 'Haptics'),
+              round(SettingKey.sound, settingsIcon(SettingKey.sound), settings.sound, context.l10n.sound),
+              round(SettingKey.music, settingsIcon(SettingKey.music), settings.music, context.l10n.music),
+              round(SettingKey.haptics, settingsIcon(SettingKey.haptics), settings.haptics, context.l10n.haptics),
               round(
                 SettingKey.colourBlind,
                 settingsIcon(SettingKey.colourBlind),
                 settings.colourBlind,
-                'Colour-blind mode',
+                context.l10n.colourBlind,
               ),
             ],
           ),
@@ -167,39 +168,39 @@ class SettingsList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SectionLabel('GAME'),
+        SectionLabel(context.l10n.sectionGame),
         CreamCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           child: Column(
             children: [
-              row('Sound', SettingKey.sound, settings.sound, first: true),
-              row('Music', SettingKey.music, settings.music),
-              row('Haptics', SettingKey.haptics, settings.haptics),
+              row(context.l10n.sound, SettingKey.sound, settings.sound, first: true),
+              row(context.l10n.music, SettingKey.music, settings.music),
+              row(context.l10n.haptics, SettingKey.haptics, settings.haptics),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        const SectionLabel('COMFORT'),
+        SectionLabel(context.l10n.sectionComfort),
         CreamCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           child: Column(
             children: [
-              row('Colour-blind mode', SettingKey.colourBlind, settings.colourBlind, first: true),
-              row('Reduce motion', SettingKey.reducedMotion, settings.reducedMotion),
-              row('Brighter nights', SettingKey.brightNights, settings.brightNights),
-              row('Battery Saver', SettingKey.batterySaver, settings.batterySaver),
+              row(context.l10n.colourBlind, SettingKey.colourBlind, settings.colourBlind, first: true),
+              row(context.l10n.reduceMotion, SettingKey.reducedMotion, settings.reducedMotion),
+              row(context.l10n.brighterNights, SettingKey.brightNights, settings.brightNights),
+              row(context.l10n.batterySaver, SettingKey.batterySaver, settings.batterySaver),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        const SectionLabel('PRIVACY'),
+        SectionLabel(context.l10n.sectionPrivacy),
         CreamCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: row('Share diagnostics', SettingKey.shareDiagnostics, settings.shareDiagnostics, first: true),
+          child: row(context.l10n.shareDiagnostics, SettingKey.shareDiagnostics, settings.shareDiagnostics, first: true),
         ),
         const SizedBox(height: 12),
         Text(
-          'Progress is saved on this device only. Uninstalling the app removes it; purchases come back with Restore purchases.',
+          context.l10n.localSaveNote,
           textAlign: TextAlign.center,
           style: AppText.nunito(13, color: AppColors.muted),
         ),
@@ -268,10 +269,10 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
         key: AppKeys.secondChancePopup,
         padding: const EdgeInsets.fromLTRB(18, 22, 18, 14),
         children: [
-          const _Title('Pip needs a berry!', size: 26),
+          _Title(context.l10n.pipNeedsBerry, size: 26),
           const SizedBox(height: 14),
           Semantics(
-            label: '$_left seconds left',
+            label: context.l10n.secondsLeft(_left),
             child: SizedBox(
               width: 112,
               height: 112,
@@ -299,10 +300,10 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
             fontSize: 18,
             leading: const LineIconView(LineIcon.video, size: 22, color: Colors.white),
             label: d.adUsedForLevel
-                ? 'Used for this level'
+                ? context.l10n.usedForLevel
                 : d.adAvailable
-                ? 'Watch ad · +1 heart'
-                : 'Ad unavailable',
+                ? context.l10n.watchAdHeart
+                : context.l10n.adUnavailable,
             onTap: d.canWatchAd && !widget.paused ? widget.onWatchAd : null,
           ),
           const SizedBox(height: 12),
@@ -311,16 +312,16 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
           Pressable(
             key: AppKeys.noThanks,
             onTap: widget.onDecline,
-            semanticLabel: 'No thanks',
+            semanticLabel: context.l10n.noThanks,
             child: SizedBox(
               height: 44,
               child: Center(
-                child: Text('No thanks', style: AppText.nunito(15, color: const Color(0xFF5B6B5F))),
+                child: Text(context.l10n.noThanks, style: AppText.nunito(15, color: const Color(0xFF5B6B5F))),
               ),
             ),
           ),
           Text(
-            'The board stays as it is. Using a revive or refill gives 1 star.',
+            context.l10n.reviveNote,
             textAlign: TextAlign.center,
             style: AppText.nunito(12, weight: 700, color: const Color(0xFF5B6B5F)),
           ),
@@ -339,7 +340,7 @@ class _RefillButton extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(
     key: AppKeys.refill,
     onTap: enabled ? onTap : null,
-    semanticLabel: 'Heart Berry Refill for ${data.refillCost} coins, ${data.refillsLeft} left',
+    semanticLabel: context.l10n.refillSemantic(data.refillCost, data.refillsLeft),
     child: Opacity(
       opacity: enabled ? 1 : .5,
       child: Container(
@@ -357,14 +358,14 @@ class _RefillButton extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                '${data.refillCost} · Heart Berry Refill',
+                context.l10n.refillButton(data.refillCost),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppText.fredoka(17),
               ),
             ),
             const SizedBox(width: 6),
-            Text('(${data.refillsLeft} left)', style: AppText.nunito(13, color: const Color(0xFF5B6B5F))),
+            Text(context.l10n.leftCount(data.refillsLeft), style: AppText.nunito(13, color: const Color(0xFF5B6B5F))),
           ],
         ),
       ),
@@ -418,14 +419,14 @@ class LevelFailedPopup extends StatelessWidget {
   Widget build(BuildContext context) => _Announce(
     child: PopupCard(
       key: AppKeys.failedPopup,
-      badge: level == null ? null : 'Level $level${moves == null ? '' : ' · Moves $moves'}',
+      badge: level == null ? null : context.l10n.levelMovesBadge(level!, moves),
       children: [
-        const _Title('Level Failed!'),
+        _Title(context.l10n.levelFailed),
         const SizedBox(height: 6),
         Image.asset('assets/images/pip_sad.png', height: 110, semanticLabel: 'Sad Pip'),
         const SizedBox(height: 4),
-        Text("Don't give up!", style: AppText.fredoka(20)),
-        const _Sub('Out of heart berries. The board resets with 3 hearts.'),
+        Text(context.l10n.dontGiveUp, style: AppText.fredoka(20)),
+        _Sub(context.l10n.outOfBerries),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -433,9 +434,9 @@ class LevelFailedPopup extends StatelessWidget {
           child: Text(tip, textAlign: TextAlign.center, style: AppText.nunito(13, color: AppColors.muted)),
         ),
         const SizedBox(height: 18),
-        GameButton(key: AppKeys.retry, label: 'Retry', onTap: onRetry),
+        GameButton(key: AppKeys.retry, label: context.l10n.retry, onTap: onRetry),
         const SizedBox(height: 10),
-        GameButton(label: 'Home', tone: ButtonTone.cream, height: 50, onTap: onHome),
+        GameButton(label: context.l10n.home, tone: ButtonTone.cream, height: 50, onTap: onHome),
       ],
     ),
   );
@@ -480,12 +481,12 @@ class LevelCompletePopup extends StatelessWidget {
         const Positioned.fill(child: IgnorePointer(child: Confetti())),
         PopupCard(
           key: AppKeys.completePopup,
-          badge: 'LEVEL ${data.level}',
+          badge: context.l10n.levelNUpper(data.level),
           children: [
-            const _Title('Level Complete!'),
+            _Title(context.l10n.levelComplete),
             const SizedBox(height: 14),
             Semantics(
-              label: '${data.stars} of 3 stars',
+              label: context.l10n.starsOfThree(data.stars),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -518,9 +519,9 @@ class LevelCompletePopup extends StatelessWidget {
                     style: AppText.nunito(14, color: AppColors.muted),
                     children: [
                       TextSpan(text: '+${data.clearCoins} '),
-                      TextSpan(text: 'coins', style: AppText.nunito(14)),
+                      TextSpan(text: context.l10n.coinsWord, style: AppText.nunito(14)),
                       TextSpan(text: '   +${data.starBonus} '),
-                      TextSpan(text: '3-star bonus', style: AppText.nunito(14)),
+                      TextSpan(text: context.l10n.threeStarBonus, style: AppText.nunito(14)),
                     ],
                   ),
                 ),
@@ -533,7 +534,7 @@ class LevelCompletePopup extends StatelessWidget {
                 height: 50,
                 fontSize: 18,
                 leading: const LineIconView(LineIcon.video, size: 22, color: AppColors.goldText),
-                label: 'Claim 2X · ${data.clearCoins * 2} coins',
+                label: context.l10n.claim2x(data.clearCoins * 2),
                 onTap: adBusy ? null : onDouble,
               ),
             ],
@@ -541,13 +542,13 @@ class LevelCompletePopup extends StatelessWidget {
             if (data.hasNext) ...[
               GameButton(
                 key: AppKeys.next,
-                label: 'Next',
+                label: context.l10n.next,
                 leading: const LineIconView(LineIcon.play, color: Colors.white),
                 onTap: onNext,
               ),
               const SizedBox(height: 10),
             ],
-            GameButton(label: 'Map', tone: ButtonTone.cream, height: 50, onTap: onMap),
+            GameButton(label: context.l10n.map, tone: ButtonTone.cream, height: 50, onTap: onMap),
           ],
         ),
       ],
@@ -646,7 +647,7 @@ class MiniShopSheet extends StatelessWidget {
       return Expanded(
         child: Pressable(
           onTap: ok ? onTap : null,
-          semanticLabel: '$qty ${boosterName(data.booster)} for $price coins',
+          semanticLabel: context.l10n.boosterForCoins(qty, context.l10n.boosterName(data.booster), price),
           child: Opacity(
             opacity: ok ? 1 : .55,
             child: CreamCard(
@@ -710,7 +711,7 @@ class MiniShopSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: Text('Out of ${boosterName(data.booster)}', style: AppText.fredoka(22))),
+                      Expanded(child: Text(context.l10n.outOfBooster(context.l10n.boosterName(data.booster)), style: AppText.fredoka(22))),
                       CoinPill(coins: data.coins),
                     ],
                   ),
@@ -723,7 +724,7 @@ class MiniShopSheet extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  GameButton(label: 'Close', tone: ButtonTone.cream, height: 48, onTap: onClose),
+                  GameButton(label: context.l10n.close, tone: ButtonTone.cream, height: 48, onTap: onClose),
                 ],
               ),
             ),
@@ -768,9 +769,9 @@ class _GiftBasketPopupState extends State<GiftBasketPopup> {
         if (_open) const Positioned.fill(child: IgnorePointer(child: Confetti())),
         PopupCard(
           key: AppKeys.giftBasket,
-          badge: 'LEVEL ${d.level}',
+          badge: context.l10n.levelNUpper(d.level),
           children: [
-            _Title(d.isChest ? 'Jungle Treasure Chest!' : 'Jungle Gift Basket!', size: 26),
+            _Title(d.isChest ? context.l10n.treasureChest : context.l10n.giftBasket, size: 26),
             const SizedBox(height: 12),
             AnimatedSwitcher(
               duration: AppMotion.popupIn,
@@ -786,20 +787,20 @@ class _GiftBasketPopupState extends State<GiftBasketPopup> {
                   : Pressable(
                       key: const ValueKey('closed'),
                       onTap: _reveal,
-                      semanticLabel: 'Tap to open',
+                      semanticLabel: context.l10n.tapToOpen,
                       child: Column(
                         children: [
                           Bob(
                             period: const Duration(milliseconds: 1600),
                             child: ArtIcon(Art.gift, size: d.isChest ? 132 : 112),
                           ),
-                          Text('Tap to open', style: AppText.nunito(14, color: AppColors.muted)),
+                          Text(context.l10n.tapToOpen, style: AppText.nunito(14, color: AppColors.muted)),
                         ],
                       ),
                     ),
             ),
             const SizedBox(height: 18),
-            GameButton(key: AppKeys.giftCollect, label: 'Collect', onTap: widget.onCollect),
+            GameButton(key: AppKeys.giftCollect, label: context.l10n.collect, onTap: widget.onCollect),
           ],
         ),
       ],

@@ -21,6 +21,8 @@ Each task adds levels to the end of `assets/levels/phase_1.json`.
 
 **Status (2026-11-01): LV1–LV13 approved and complete, all 500 levels in the file, ✗ 0.** L41–L500 were built with [tools/levelgen](../tools/levelgen/README.md): every solution was played in its rules simulator (0 bonks, 0 boosters) and the block's new mechanic is used in every level. L41–L60 were rebuilt (stated D did not match the checker; in L52–L60 no lane passed the Flower Gate). All 500 levels verified under full rules. Open engine questions: CHANGE_REQUESTS.md, "Levels → logic".
 
+**Packing (2026-11-05):** the app ships assets/levels/phase_1.json.gz. After any hand edit of phase_1.json or phase_1_alt.json run `dart run tools/pack_levels.dart` (tools/levelgen does it for you); a test fails while the two differ.
+
 **What ✓ and ⏳ mean.** Right now the engine can play clean boards and Garden Rock. For those levels the checker plays the solution and confirms the whole level (✓). For later mechanics it checks everything it can without playing: format, sizes, counts, ids, slot and tag, mechanic rules, references, par, and the D band (⏳). When the logic agent adds a mechanic to the engine, those drafts get the full check automatically. If one turns out unsolvable or its D is off, it shows ✗ and goes back to Antigravity to fix.
 
 ---

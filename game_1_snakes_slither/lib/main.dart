@@ -8,6 +8,8 @@ import 'app/app.dart';
 import 'data/level_repository.dart';
 import 'data/save_store.dart';
 import 'logging/app_logger.dart';
+import 'services/firebase_services.dart';
+import 'services/remote_config.dart';
 import 'services/perf/perf.dart';
 
 /// [args] come from the Android host, which starts Dart before the activity
@@ -48,8 +50,10 @@ Future<void> main(List<String> args) async {
   final perf = PerfSettings(store, detected: launch.tier);
   PaintingBinding.instance.imageCache.maximumSizeBytes =
       QualityProfile.of(perf.tier).imageCacheMb * 1024 * 1024;
-  final levels = await LevelRepository.loadAsset();
-  runApp(SnakesSlitherApp(store: store, levels: levels, perf: perf));
+  // Economy numbers and level swaps fetched on the previous launch.
+  FirebaseServices.applyCachedConfig(store);
+  final levels = await LevelRepository.loadAsset(overrides: RemoteValues.levelOverrides);
+  runApp(SnakesSlitherApp(store: store, levels: levels, perf: perf, startServices: true));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     LaunchInfo.reportFirstFrame();
     launch.checkColdStart(perf.tier);

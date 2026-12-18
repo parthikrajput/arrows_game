@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class DailyScreen extends StatelessWidget {
   const DailyScreen({
@@ -36,7 +37,7 @@ class DailyScreen extends StatelessWidget {
                   child: Row(
                     children: [
                       RoundButton(
-                        label: 'Back',
+                        label: context.l10n.back,
                         onTap: onBack,
                         child: const LineIconView(LineIcon.back, size: 20),
                       ),
@@ -54,7 +55,7 @@ class DailyScreen extends StatelessWidget {
                             const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF9A5B00)),
                             const SizedBox(width: 6),
                             Text(
-                              data.timeLeft.isNotEmpty ? data.timeLeft : 'Today',
+                              data.timeLeft.isNotEmpty ? data.timeLeft : context.l10n.today,
                               style: AppText.nunito(13, color: const Color(0xFF9A5B00), weight: 800),
                             ),
                           ],
@@ -91,13 +92,13 @@ class DailyScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Daily Jungle Puzzle',
+                          context.l10n.dailyJunglePuzzle,
                           style: AppText.fredoka(28, color: AppColors.textPrimary, weight: 700),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${data.dayTitle} · ${data.modifierLabel} · Reward +${data.clearCoinsReward} coins',
+                          context.l10n.dailySubtitle(data.dayTitle, data.modifierLabel, data.clearCoinsReward),
                           style: AppText.nunito(15, color: AppColors.muted, weight: 700),
                           textAlign: TextAlign.center,
                         ),
@@ -113,7 +114,7 @@ class DailyScreen extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      'Jungle Streak',
+                                      context.l10n.jungleStreak,
                                       style: AppText.fredoka(18, color: AppColors.textPrimary),
                                     ),
                                   ),
@@ -124,7 +125,7 @@ class DailyScreen extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
-                                      '🔥 ${data.currentStreakDays} days',
+                                      context.l10n.streakDays(data.currentStreakDays),
                                       style: AppText.nunito(13, color: const Color(0xFFC2410C), weight: 800),
                                     ),
                                   ),
@@ -156,13 +157,13 @@ class DailyScreen extends StatelessWidget {
                               child: Pressable(
                                 key: AppKeys.dailySaver,
                                 onTap: data.saverAvailable ? onOpenSaver : null,
-                                semanticLabel: 'Streak Saver, ${data.saverStatus}',
+                                semanticLabel: context.l10n.saverSemantic(data.saverStatus),
                                 child: CreamCard(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Streak Saver',
+                                        context.l10n.streakSaver,
                                         style: AppText.nunito(12, color: AppColors.muted, weight: 800),
                                       ),
                                       const SizedBox(height: 4),
@@ -185,7 +186,7 @@ class DailyScreen extends StatelessWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Cycle trophy',
+                                        context.l10n.cycleTrophy,
                                         style: AppText.nunito(12, color: AppColors.muted, weight: 800),
                                       ),
                                       const SizedBox(height: 4),
@@ -211,7 +212,7 @@ class DailyScreen extends StatelessWidget {
                     key: AppKeys.dailyPlay,
                     height: 58,
                     fontSize: 20,
-                    label: data.completedToday ? 'Completed ✓' : '▶ Play today',
+                    label: data.completedToday ? context.l10n.completedCheck : context.l10n.playToday,
                     onTap: data.completedToday ? null : onPlay,
                   ),
                 ),
@@ -245,7 +246,7 @@ class _DayStep extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'D$dayIndex',
+          context.l10n.dayShort(dayIndex),
           style: AppText.nunito(11, color: AppColors.muted, weight: 800),
         ),
         const SizedBox(height: 4),

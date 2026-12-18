@@ -5,6 +5,7 @@ import '../../contracts/app_keys.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class PhaseCompleteScreen extends StatelessWidget {
   const PhaseCompleteScreen({
@@ -36,7 +37,7 @@ class PhaseCompleteScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: AppColors.forest, borderRadius: BorderRadius.circular(15)),
-                  child: Text('PHASE 1 COMPLETE · LEVEL 500', style: AppText.nunito(12, color: Colors.white, spacing: .6)),
+                  child: Text(context.l10n.phaseCompleteBadge, style: AppText.nunito(12, color: Colors.white, spacing: .6)),
                 ),
                 const SizedBox(height: 18),
                 Bob(child: Image.asset('assets/images/pip_hero.png', height: 180, excludeFromSemantics: true)),
@@ -50,12 +51,12 @@ class PhaseCompleteScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(22),
                       boxShadow: const [BoxShadow(color: AppColors.goldLip, offset: Offset(0, 4))],
                     ),
-                    child: Text('Garden Hero!', style: AppText.fredoka(28, color: const Color(0xFF5A3A00))),
+                    child: Text(context.l10n.gardenHero, style: AppText.fredoka(28, color: const Color(0xFF5A3A00))),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'You freed every snake in Phase 1, all 500 levels. The Mongoose King tipped his hat and left the garden.',
+                  context.l10n.phaseCompleteBody,
                   textAlign: TextAlign.center,
                   style: AppText.nunito(16, color: const Color(0xFF3B5240)),
                 ),
@@ -80,12 +81,12 @@ class PhaseCompleteScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.cardBorder),
                   ),
-                  child: Text('Phase 2 coming soon', textAlign: TextAlign.center, style: AppText.fredoka(18, color: AppColors.forest)),
+                  child: Text(context.l10n.phase2Soon, textAlign: TextAlign.center, style: AppText.fredoka(18, color: AppColors.forest)),
                 ),
                 const SizedBox(height: 18),
-                GameButton(key: AppKeys.phaseReplay, label: 'Replay for 3 stars', onTap: onReplay),
+                GameButton(key: AppKeys.phaseReplay, label: context.l10n.replayFor3Stars, onTap: onReplay),
                 const SizedBox(height: 10),
-                GameButton(key: AppKeys.phaseHome, label: 'Home', tone: ButtonTone.cream, onTap: onHome),
+                GameButton(key: AppKeys.phaseHome, label: context.l10n.home, tone: ButtonTone.cream, onTap: onHome),
               ],
             ),
           ),

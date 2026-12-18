@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../contracts/app_keys.dart';
 import '../theme/tokens.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 /// Neutral birth-year picker: nothing is pre-selected and no year is
 /// suggested, so the player has no hint which answer "unlocks" more.
@@ -37,10 +38,10 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
             padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
             child: Column(
               children: [
-                Text('When were you born?', textAlign: TextAlign.center, style: AppText.fredoka(28)),
+                Text(context.l10n.whenBorn, textAlign: TextAlign.center, style: AppText.fredoka(28)),
                 const SizedBox(height: 8),
                 Text(
-                  'This helps us keep the game right for your age.',
+                  context.l10n.ageGateSub,
                   textAlign: TextAlign.center,
                   style: AppText.nunito(16, color: AppColors.muted),
                 ),
@@ -82,17 +83,17 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  _year == null ? 'Scroll to pick your birth year' : 'Born in $_year',
+                  _year == null ? context.l10n.pickBirthYear : context.l10n.bornIn(_year!),
                   style: AppText.nunito(14, color: AppColors.muted),
                 ),
                 const SizedBox(height: 16),
                 GameButton(
                   key: AppKeys.ageGateContinue,
-                  label: 'Continue',
+                  label: context.l10n.continueLabel,
                   onTap: _year == null ? null : () => widget.onSubmit(_year!),
                 ),
                 const SizedBox(height: 8),
-                Text('Privacy Policy · Terms', style: AppText.nunito(12, color: AppColors.muted)),
+                Text(context.l10n.privacyTerms, style: AppText.nunito(12, color: AppColors.muted)),
               ],
             ),
           ),

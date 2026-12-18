@@ -4,6 +4,7 @@ import 'package:puzzle_core/puzzle_core.dart';
 import 'package:puzzle_core/slither_engine.dart' as se;
 
 import '../../contracts/view_models.dart';
+import '../../services/remote_config.dart';
 import '../../services/time_guard.dart';
 import '../../state/wallet_cubit.dart';
 
@@ -12,19 +13,16 @@ enum RushPhase { intro, countdown, playing, done }
 /// Numbers of the Golden Slither Rush bonus round.
 class RushRules {
   const RushRules._();
-  static const seconds = 30;
-  static const coinsPerSnake = 10;
-  static const fullClearBonus = 100;
+  static int get seconds => RemoteValues.i('rush_seconds');
+  static int get coinsPerSnake => RemoteValues.i('rush_coins_per_snake');
+  static int get fullClearBonus => RemoteValues.i('rush_full_clear_bonus');
   static const countdownSeconds = 3;
 
   /// Snakes per tier: T1 20, T2 22, T3 25, T4 28, T5 30.
-  static int snakesFor(int level) => switch (level) {
-    <= 100 => 20,
-    <= 200 => 22,
-    <= 300 => 25,
-    <= 400 => 28,
-    _ => 30,
-  };
+  static int snakesFor(int level) {
+    final t = RemoteValues.list('rush_snakes_by_tier');
+    return t[((level - 1) ~/ 100).clamp(0, t.length - 1)];
+  }
 
   /// Smallest square board that fits the snakes with room to slither.
   static int sizeFor(int snakes) => switch (snakes) {
@@ -73,18 +71,18 @@ class RushRules {
 }
 
 class RushState extends Equatable {
-  const RushState({
+  RushState({
     required this.level,
     required this.phase,
     required this.board,
     required this.total,
     this.cleared = 0,
-    this.msLeft = RushRules.seconds * 1000,
+    int? msLeft,
     this.countdown = RushRules.countdownSeconds,
     this.motion,
     this.paid = 0,
     this.skipped = false,
-  });
+  }) : msLeft = msLeft ?? RushRules.seconds * 1000;
   final int level;
   final RushPhase phase;
   final BoardState board;
@@ -214,15 +212,15 @@ class RushCubit extends Cubit<RushState> {
 
   void _finish({required int msLeft, bool skipped = false}) {
     final pay = state.coins + (state.fullClear ? RushRules.fullClearBonus : 0);
-    if (pay > 0) wallet.earn(pay);
+    if (pay > 0) wallet.earn(pay, source: 'rush');
     onTrack?.call('rush_end', {
       'level': state.level,
       'cleared': state.cleared,
       'total': state.total,
       'coins': pay,
-      'skipped': skipped ? 1 : 0,
+      'full_clear': state.fullClear,
+      'skipped': skipped,
     });
-    if (pay > 0) onTrack?.call('coins_earn', {'source': 'rush', 'amount': pay});
     emit(state.copyWith(phase: RushPhase.done, msLeft: msLeft, paid: pay, skipped: skipped, motion: () => null));
   }
 }

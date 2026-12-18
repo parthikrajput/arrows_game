@@ -1,6 +1,8 @@
+import 'dart:io' show Directory;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import '../l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
@@ -14,6 +16,9 @@ import '../logging/tap_logger.dart';
 import '../services/ads_service.dart';
 import '../services/analytics.dart';
 import '../services/audio_service.dart';
+import '../services/firebase_services.dart';
+import '../logging/log_file_sink.dart';
+import 'package:path_provider/path_provider.dart';
 import '../services/games_service.dart';
 import '../services/perf/perf.dart';
 import '../services/store_service.dart';
@@ -48,6 +53,7 @@ class SnakesSlitherApp extends StatefulWidget {
     this.verifier,
     this.games,
     this.perf,
+    this.startServices = false,
   });
   final SaveStore store;
   final LevelRepository levels;
@@ -66,6 +72,9 @@ class SnakesSlitherApp extends StatefulWidget {
   final GamesService? games;
   final PerfSettings? perf;
 
+  /// Log file and Firebase (the real app only; tests leave them off).
+  final bool startServices;
+
   @override
   State<SnakesSlitherApp> createState() => _SnakesSlitherAppState();
 }
@@ -73,7 +82,18 @@ class SnakesSlitherApp extends StatefulWidget {
 class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   final GoRouter _router = buildRouter();
   late final AudioService _audio = widget.audio ?? (AudioService()..init());
-  late final Analytics _analytics = widget.analytics ?? Analytics();
+  late final Analytics _analytics = widget.analytics ?? Analytics(store: widget.store);
+
+  // Consent inputs: "Share diagnostics" (Settings) and the age gate.
+  bool _diagnostics = true;
+  late bool _ageGateDone = ComplianceCubit(widget.store).state.ageGateDone;
+
+  /// Analytics waits for the age gate; with diagnostics off nothing leaves.
+  void _applyConsent() {
+    final on = _diagnostics && _ageGateDone;
+    if (_ageGateDone || !_diagnostics) _analytics.setCollection(enabled: on);
+    FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: on);
+  }
   late final GamesService _games =
       widget.games ?? (PlatformGamesService.configured ? PlatformGamesService() : LocalGamesService());
 
@@ -118,10 +138,30 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     // Silent sign-in and the ad SDK wait until Home is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _games.signIn();
+      if (widget.startServices) _startServices();
       final c = ComplianceCubit(widget.store).state;
       if (c.ageGateDone) startAds(underAge: c.underAge);
     });
   }
+
+  /// Log file and Firebase start after Home is on screen, never before it.
+  Future<void> _startServices() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      AppLogger.instance.attachSink(LogFileSink(directory: Directory('${dir.path}/logs')));
+    } catch (_) {}
+    AppLogger.instance.attachSink(AnalyticsErrorSink(_analytics));
+    _analytics.setUserProperty('device_tier', _perf.tier.name);
+    await FirebaseServices.start(
+      store: widget.store,
+      analytics: _analytics,
+      diagnostics: _diagnostics,
+      analyticsOn: _diagnostics && _ageGateDone,
+    );
+  }
+
+  /// Clock moved back (anti-cheat lock), in whole hours.
+  void _onTimeTravel(Duration back) => _analytics.log('time_lock', {'delta_h': back.inHours});
 
   /// After the intro: tell the player if the save had to be restored.
   void _onIntroDone() {
@@ -134,9 +174,14 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   /// Consent, then ads. Runs once, after the age gate.
   void startAds({required bool underAge}) {
+    _ageGateDone = true;
     _analytics.setChildDirected(underAge);
+    _analytics.setUserProperty('audience', underAge ? 'child' : 'general');
+    _applyConsent();
     _adsService.start(childDirected: underAge);
   }
+
+  bool _consentApplied = false;
 
   int _totalStars(ProgressState p) => p.bestStars.entries.where((e) => e.key <= 500).fold(0, (a, e) => a + e.value);
 
@@ -144,6 +189,12 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     _audio.soundEnabled = s.sound;
     _audio.musicEnabled = s.music;
     _audio.haptics.enabled = s.haptics;
+    _analytics.setUserProperty('language', s.language);
+    if (_diagnostics != s.shareDiagnostics || !_consentApplied) {
+      _diagnostics = s.shareDiagnostics;
+      _consentApplied = true;
+      _applyConsent();
+    }
   }
 
   @override
@@ -167,18 +218,22 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         create: (_) => widget.storeService ?? (useFakeStore ? FakeStoreService() : PlatformStoreService()),
       ),
       RepositoryProvider<AdsService>(create: (_) => _adsService),
-      RepositoryProvider(create: (_) => TimeGuard(widget.store, widget.clock ?? SystemClock())),
+      RepositoryProvider(
+        create: (_) => TimeGuard(widget.store, widget.clock ?? SystemClock(), onTimeTravel: _onTimeTravel),
+      ),
     ],
     child: MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => ProgressCubit(widget.store)),
-        BlocProvider(create: (_) => WalletCubit(widget.store)),
+        BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
         BlocProvider(create: (_) => SettingsCubit(widget.store)),
         BlocProvider(create: (_) => ComplianceCubit(widget.store)),
         BlocProvider(
           create: (_) => TutorialCubit(widget.store)..onStep = (s) => _analytics.log('ftue_step', {'step': s}),
         ),
-        BlocProvider(create: (c) => AdsCubit(widget.store, c.read<AdsService>(), c.read<TimeGuard>())),
+        BlocProvider(
+          create: (c) => AdsCubit(widget.store, c.read<AdsService>(), c.read<TimeGuard>())..onTrack = _analytics.log,
+        ),
         BlocProvider(
           create: (c) => ShopCubit(
             widget.store,
@@ -195,7 +250,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
             c.read<WalletCubit>(),
             c.read<ProgressCubit>(),
             c.read<AdsCubit>(),
-          ),
+          )..onTrack = _analytics.log,
         ),
         BlocProvider(
           lazy: false,
@@ -216,7 +271,9 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
           },
         ),
         BlocProvider(
-          create: (c) => StreakCubit(widget.store, c.read<TimeGuard>(), c.read<WalletCubit>(), c.read<AdsCubit>()),
+          create: (c) =>
+              StreakCubit(widget.store, c.read<TimeGuard>(), c.read<WalletCubit>(), c.read<AdsCubit>())
+                ..onTrack = _analytics.log,
         ),
         BlocProvider(
           create: (c) => DailyCubit(
@@ -232,7 +289,18 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         listeners: [
           BlocListener<ComplianceCubit, ComplianceState>(
             listenWhen: (a, b) => !a.ageGateDone && b.ageGateDone,
-            listener: (_, c) => startAds(underAge: c.underAge),
+            listener: (_, c) {
+              _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
+              startAds(underAge: c.underAge);
+            },
+          ),
+          BlocListener<IapCubit, IapState>(
+            listenWhen: (a, b) => a.granted.isEmpty != b.granted.isEmpty,
+            listener: (_, i) => _analytics.setUserProperty('payer', i.granted.isEmpty ? 'no' : 'yes'),
+          ),
+          BlocListener<AdsCubit, AdsState>(
+            listenWhen: (a, b) => a.vipActiveUntil != b.vipActiveUntil,
+            listener: (c, _) => _analytics.setUserProperty('vip', c.read<AdsCubit>().vipActive ? 'yes' : 'no'),
           ),
           BlocListener<SettingsCubit, SettingsData>(
             // Saved settings apply from the first frame, then on every change.
@@ -242,6 +310,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
           BlocListener<ProgressCubit, ProgressState>(
             listenWhen: (a, b) => a.highestCleared != b.highestCleared || a.bestStars != b.bestStars,
             listener: (_, p) {
+              _analytics.setUserProperty('level_band', Analytics.levelBand(p.highestCleared));
               _games.submit(Board.highestLevel, p.highestCleared);
               _games.submit(Board.totalStars, _totalStars(p));
             },
@@ -264,8 +333,8 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
                   theme: buildAppTheme(),
                   routerConfig: _router,
                   locale: Locale(settings.language),
-                  supportedLocales: const [Locale('en'), Locale('gu'), Locale('hi')],
-                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  localizationsDelegates: AppLocalizations.localizationsDelegates,
                   builder: (context, child) => JungleDawnIntro(
                     mode: _intro,
                     playKey: AppKeys.homePlay,

@@ -8,6 +8,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 const biomes = [
   (name: "Pip's Backyard", from: 1, to: 10, icon: '🏡'),
@@ -85,7 +86,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
           children: [
             const Icon(Icons.rocket_launch_rounded, color: AppColors.emerald),
             const SizedBox(width: 8),
-            Text('Jump to Level', style: AppText.fredoka(20)),
+            Text(context.l10n.jumpToLevel, style: AppText.fredoka(20)),
           ],
         ),
         content: Column(
@@ -97,7 +98,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
               keyboardType: TextInputType.number,
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Enter level 1–${widget.nodes.length}',
+                hintText: context.l10n.enterLevel(widget.nodes.length),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
@@ -113,7 +114,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.l10n.cancel)),
           FilledButton(
             onPressed: () {
               final val = int.tryParse(controller.text);
@@ -124,7 +125,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                 setState(() => _selected = targetIndex);
               }
             },
-            child: const Text('Go'),
+            child: Text(context.l10n.go),
           ),
         ],
       ),
@@ -200,14 +201,14 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                         children: [
                           RoundButton(
                             size: 40,
-                            label: 'Back',
+                            label: context.l10n.back,
                             onTap: widget.onBack,
                             child: const LineIconView(LineIcon.back, size: 18),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              focus == null ? 'Level Map' : biomeFor(focus.number),
+                              focus == null ? context.l10n.levelMap : context.l10n.biome(biomeFor(focus.number)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.fredoka(20, color: Colors.white).copyWith(
@@ -217,7 +218,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                           ),
                           RoundButton(
                             size: 36,
-                            label: 'Search level',
+                            label: context.l10n.searchLevel,
                             onTap: _showJumpDialog,
                             child: const Icon(Icons.search_rounded, size: 18, color: Colors.white),
                           ),
@@ -242,7 +243,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      _botsMode ? '🤖 Bots ON' : '🤖 Bots',
+                                      _botsMode ? context.l10n.botsOn : context.l10n.bots,
                                       style: AppText.nunito(12, weight: 800, color: Colors.white),
                                     ),
                                   ],
@@ -299,7 +300,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${b.icon} ${b.name}',
+                                  '${b.icon} ${context.l10n.biome(b.name)}',
                                   style: AppText.nunito(11, weight: 700, color: Colors.white),
                                 ),
                               ],
@@ -320,7 +321,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
               child: RoundButton(
                 key: AppKeys.mapJumpToCurrent,
                 size: 48,
-                label: 'Jump to current level',
+                label: context.l10n.jumpToCurrent,
                 // Straight jump: animating across hundreds of nodes would drop frames.
                 onTap: () {
                   setState(() => _selected = null);
@@ -402,12 +403,12 @@ class _MapRow extends StatelessWidget {
               key: AppKeys.mapNode(node.number),
               onTap: onTap,
               semanticLabel:
-                  'Level ${node.number}${node.isHard ? ', hard' : ''}, ${switch (node.state) {
-                    NodeState.locked => botsMode ? 'bots mode' : 'locked',
-                    NodeState.current => 'current',
-                    NodeState.cleared => '${node.stars} stars',
+                  '${context.l10n.levelN(node.number)}${node.isHard ? ', ${context.l10n.hardLower}' : ''}, ${switch (node.state) {
+                    NodeState.locked => botsMode ? context.l10n.botsModeLower : context.l10n.lockedLower,
+                    NodeState.current => context.l10n.currentLower,
+                    NodeState.cleared => context.l10n.nStars(node.stars),
                   }}',
-              child: CustomPaint(painter: _NodePainter(node, r, selected, botsMode: botsMode)),
+              child: CustomPaint(painter: _NodePainter(node, r, selected, botsMode: botsMode, hardLabel: context.l10n.hard)),
             ),
           ),
           if (current)
@@ -427,7 +428,7 @@ class _MapRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: Colors.white, width: 1.5),
                 ),
-                child: Text('NEW!', style: AppText.nunito(10, color: Colors.white, spacing: .4)),
+                child: Text(context.l10n.newBadge, style: AppText.nunito(10, color: Colors.white, spacing: .4)),
               ),
             ),
           if (node.number % 10 == 0 && node.state != NodeState.cleared)
@@ -489,8 +490,9 @@ class _PathPainter extends CustomPainter {
 }
 
 class _NodePainter extends CustomPainter {
-  _NodePainter(this.n, this.r, this.selected, {this.botsMode = false});
+  _NodePainter(this.n, this.r, this.selected, {this.botsMode = false, this.hardLabel = 'HARD'});
   final LevelNodeData n;
+  final String hardLabel;
   final double r;
   final bool selected;
   final bool botsMode;
@@ -590,7 +592,7 @@ class _NodePainter extends CustomPainter {
     if (n.isHard) {
       final label = TextPainter(
         text: TextSpan(
-          text: 'HARD',
+          text: hardLabel,
           style: AppText.nunito(9, color: Colors.white, spacing: .5),
         ),
         textDirection: TextDirection.ltr,
@@ -622,7 +624,7 @@ class _NodePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NodePainter o) => o.n != n || o.selected != selected || o.botsMode != botsMode;
+  bool shouldRepaint(_NodePainter o) => o.n != n || o.selected != selected || o.botsMode != botsMode || o.hardLabel != hardLabel;
 }
 
 class _Pin extends StatelessWidget {
@@ -666,8 +668,9 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final best = node.state == NodeState.cleared ? 'best ${node.stars} of 3 stars' : 'new level';
-    final movesDesc = node.parMoves > 0 ? '${node.parMoves} moves par' : 'no timer';
+    final l = context.l10n;
+    final best = node.state == NodeState.cleared ? l.bestStars(node.stars) : l.newLevel;
+    final movesDesc = node.parMoves > 0 ? l.movesParShort(node.parMoves) : l.noTimer;
     return CreamCard(
       radius: 24,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
@@ -683,7 +686,7 @@ class _LevelCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text('Level ${node.number}', style: AppText.fredoka(24, weight: 700)),
+                        Text(l.levelN(node.number), style: AppText.fredoka(24, weight: 700)),
                         if (botsMode) ...[
                           const SizedBox(width: 8),
                           Container(
@@ -693,7 +696,7 @@ class _LevelCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              '🤖 BOTS MODE',
+                              l.botsModeUpper,
                               style: AppText.nunito(10, weight: 800, color: Colors.white, spacing: .5),
                             ),
                           ),
@@ -702,7 +705,7 @@ class _LevelCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${biomeFor(node.number)} · $best',
+                      '${l.biome(biomeFor(node.number))} · $best',
                       style: AppText.nunito(14, weight: 700, color: AppColors.muted),
                     ),
                   ],
@@ -714,7 +717,7 @@ class _LevelCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: AppColors.hardRed, borderRadius: BorderRadius.circular(15)),
-                  child: Text('HARD', style: AppText.nunito(13, color: Colors.white, spacing: .5)),
+                  child: Text(l.hard, style: AppText.nunito(13, color: Colors.white, spacing: .5)),
                 ),
             ],
           ),
@@ -722,7 +725,7 @@ class _LevelCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('3 hearts · $movesDesc · tap snakes out', style: AppText.nunito(13, color: AppColors.muted)),
+                child: Text(l.levelStartInfo(movesDesc), style: AppText.nunito(13, color: AppColors.muted)),
               ),
               if (node.difficulty > 0) ...[
                 const SizedBox(width: 8),
@@ -759,7 +762,7 @@ class _LevelCard extends StatelessWidget {
                 if (onPlay != null) ...[
                   Expanded(
                     child: GameButton(
-                      label: node.state == NodeState.cleared ? 'Replay' : 'Play',
+                      label: node.state == NodeState.cleared ? l.replay : l.play,
                       onTap: onPlay!,
                       fontSize: 20,
                     ),
@@ -769,7 +772,7 @@ class _LevelCard extends StatelessWidget {
                 Expanded(
                   child: GameButton(
                     key: AppKeys.mapBotPlay,
-                    label: '🤖 Bot Auto-Play',
+                    label: l.botAutoPlay,
                     onTap: onBotPlay!,
                     fontSize: 16,
                   ),
@@ -777,7 +780,7 @@ class _LevelCard extends StatelessWidget {
               ],
             )
           else if (onPlay != null)
-            GameButton(label: node.state == NodeState.cleared ? 'Replay' : 'Play', onTap: onPlay!, fontSize: 22),
+            GameButton(label: node.state == NodeState.cleared ? l.replay : l.play, onTap: onPlay!, fontSize: 22),
         ],
       ),
     );

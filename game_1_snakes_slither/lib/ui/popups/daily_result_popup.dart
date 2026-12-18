@@ -6,6 +6,7 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../l10n.dart';
 
 class DailyResultPopup extends StatelessWidget {
   const DailyResultPopup({
@@ -27,11 +28,11 @@ class DailyResultPopup extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 390),
             child: PopupCard(
               key: AppKeys.dailyResultPopup,
-              badge: data.dayTitle.isNotEmpty ? data.dayTitle : 'DAILY CLEARED',
+              badge: data.dayTitle.isNotEmpty ? data.dayTitle : context.l10n.dailyCleared,
               children: [
                 const SizedBox(height: 12),
                 Text(
-                  'Daily Jungle Puzzle\ncleared!',
+                  context.l10n.dailyClearedTitle,
                   style: AppText.fredoka(26, color: AppColors.textPrimary, height: 1.15),
                   textAlign: TextAlign.center,
                 ),
@@ -77,7 +78,7 @@ class DailyResultPopup extends StatelessWidget {
                           border: Border.all(color: Colors.white, width: 2),
                         ),
                         child: Text(
-                          data.stampedDate.isNotEmpty ? 'Stamped ${data.stampedDate}' : 'Stamped',
+                          data.stampedDate.isNotEmpty ? context.l10n.stampedOn(data.stampedDate) : context.l10n.stamped,
                           style: AppText.nunito(11, color: Colors.white, weight: 800),
                         ),
                       ),
@@ -102,7 +103,7 @@ class DailyResultPopup extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${data.moves} moves · par ${data.parMoves}',
+                  context.l10n.movesPar(data.moves, data.parMoves),
                   style: AppText.nunito(13, color: AppColors.muted, weight: 800),
                 ),
                 const SizedBox(height: 16),
@@ -116,9 +117,9 @@ class DailyResultPopup extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: Text('Daily clear', style: AppText.nunito(15, weight: 800)),
+                            child: Text(context.l10n.dailyClear, style: AppText.nunito(15, weight: 800)),
                           ),
-                          Text('+${data.clearCoins} coins', style: AppText.fredoka(16, color: AppColors.emerald)),
+                          Text(context.l10n.plusCoins(data.clearCoins), style: AppText.fredoka(16, color: AppColors.emerald)),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -131,7 +132,7 @@ class DailyResultPopup extends StatelessWidget {
                                 const Text('🔥 ', style: TextStyle(fontSize: 16)),
                                 Expanded(
                                   child: Text(
-                                    'Jungle Streak · Day ${data.streakDay}',
+                                    context.l10n.streakDayN(data.streakDay),
                                     style: AppText.nunito(15, weight: 800),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -139,7 +140,7 @@ class DailyResultPopup extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Text('+${data.streakCoins} coins', style: AppText.fredoka(16, color: AppColors.emerald)),
+                          Text(context.l10n.plusCoins(data.streakCoins), style: AppText.fredoka(16, color: AppColors.emerald)),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -187,13 +188,13 @@ class DailyResultPopup extends StatelessWidget {
                 // Collect Button
                 GameButton(
                   key: AppKeys.dailyResultCollect,
-                  label: 'Collect',
+                  label: context.l10n.collect,
                   onTap: onCollect,
                 ),
                 if (data.nextDailyTimeLeft.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Next Daily in ${data.nextDailyTimeLeft}',
+                    context.l10n.nextDailyIn(data.nextDailyTimeLeft),
                     style: AppText.nunito(12, color: AppColors.muted, weight: 700),
                   ),
                 ],

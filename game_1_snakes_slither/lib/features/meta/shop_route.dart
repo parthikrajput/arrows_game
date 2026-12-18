@@ -11,6 +11,7 @@ import '../../state/shop_cubit.dart';
 import '../../state/wallet_cubit.dart';
 import '../../ui/screens/shop_screen.dart';
 import '../../ui/screens/vip_screen.dart';
+import '../l10n_logic.dart';
 
 String hms(Duration d) =>
     '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -29,8 +30,21 @@ StarterOfferData? starterOffer(IapCubit iap) {
   );
 }
 
-class ShopRoute extends StatelessWidget {
+class ShopRoute extends StatefulWidget {
   const ShopRoute({super.key});
+
+  @override
+  State<ShopRoute> createState() => _ShopRouteState();
+}
+
+class _ShopRouteState extends State<ShopRoute> {
+  @override
+  void initState() {
+    super.initState();
+    // Once per visit: the free-coins ad button counts as an ad offer.
+    final shop = context.read<ShopCubit>();
+    if (shop.freeCoinsLeftToday > 0) context.read<AdsCubit>().offered('shop_free_coins');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,21 +87,21 @@ class ShopRoute extends StatelessWidget {
         starter: starterOffer(iap),
         vipPrice: prices[StoreIds.vipMonthly],
         purchaseBusy: iap.state.busy,
-        message: iap.state.message,
+        message: context.l10n.storeMessage(iap.state.message),
       ),
       onBuy: (t) {
         final r = shop.buyBooster(t.booster, pack: t.quantity == 3);
         final msg = switch (r) {
           BuyResult.ok => null,
-          BuyResult.locked => 'Unlocks at L${t.unlockLevel}',
-          BuyResult.notEnoughCoins => 'Not enough coins',
+          BuyResult.locked => context.l10n.unlocksAtL(t.unlockLevel),
+          BuyResult.notEnoughCoins => context.l10n.notEnoughCoins,
         };
         if (msg != null) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
         }
       },
       onFreeCoins: shop.watchForFreeCoins,
-      onBuyProduct: iap.buy,
+      onBuyProduct: (id) => iap.buy(id, source: 'shop'),
       onRestore: iap.restore,
       onOpenVip: () => context.push('/vip'),
       onBack: () => context.canPop() ? context.pop() : context.go('/'),
@@ -106,8 +120,8 @@ class VipRoute extends StatelessWidget {
       price: iap.state.prices[StoreIds.vipMonthly],
       active: ads.vipActive,
       busy: iap.state.busy != null,
-      message: iap.state.message,
-      onSubscribe: () => iap.buy(StoreIds.vipMonthly),
+      message: context.l10n.storeMessage(iap.state.message),
+      onSubscribe: () => iap.buy(StoreIds.vipMonthly, source: 'vip'),
       onRestore: iap.restore,
       onBack: () => context.canPop() ? context.pop() : context.go('/shop'),
     );

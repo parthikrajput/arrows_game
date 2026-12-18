@@ -3,7 +3,7 @@ Source docs: ../../PERFORMANCE_OPTIMIZATION.md, phase_1/07_FRONTEND_IMPLEMENTATI
 # Spec: Performance Optimization and Device Budgets
 
 ## Status
-Approved
+Implemented
 
 ## Type
 New Feature
@@ -130,7 +130,8 @@ All items initialized with status **"Not run"**:
 
 ## Implementation Notes
 - 2026-11-01: Done: device tier from the Android host (RAM / isLowRamDevice), saved and demoted after 3 levels over 5% jank; FrameMonitor (W-PERF-001, p95 raster); quality profiles (particles 30/80/150, shake 0/4/6 dp, image cache 48/96/160 MB) with Battery Saver forcing Low; RepaintBoundary around the board; cached static layers (background and resting board recorded once as ui.Picture); level file parsed on an isolate; Hint search on an isolate; memory pressure clears the image cache (W-PERF-003).
-- Pending: on-device measurements PERF-01…PERF-26 (Redmi 9A, mid tier, 120 Hz); drawRawAtlas batching for snake segments was not done (snakes are paths, cached when still).
+- Pending: on-device measurements PERF-01…PERF-26 (Redmi 9A, mid tier, 120 Hz); nothing else in code.
+- 2026-11-05: Caterpillar segments are batched: one cached sprite per colour (body + feet regions) and one canvas.drawRawAtlas call per caterpillar, reusing Float32List transform buffers (lib/ui/board/board_canvas.dart, _SegmentAtlas). Before, each segment was 6 draws. Rendering is unchanged (shine stays top-left, feet rotate with the segment). Deviation: smooth snakes stay as one stroked path each; they have no separate segments to batch, so a sprite version would change the canvas look. They are still cached in the resting picture when still, so only the moving snake is redrawn per frame.
 
 ## Change Request History
 

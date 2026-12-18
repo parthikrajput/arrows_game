@@ -6,15 +6,18 @@ import '../../contracts/view_models.dart';
 import '../../services/time_guard.dart';
 import '../../state/ads_cubit.dart';
 import '../../state/daily_cubit.dart';
+import '../../state/economy.dart';
 import '../../state/streak_cubit.dart';
 import '../../state/wallet_cubit.dart';
 import '../../ui/popups/popups.dart';
 import '../../ui/screens/daily_screen.dart';
+import '../l10n_logic.dart';
 
 class DailyRoute extends StatelessWidget {
   const DailyRoute({super.key});
 
-  static String dayTitle(DateTime date, DailyModifier modifier) {
+  static String dayTitle(DateTime date, DailyModifier modifier, [AppLocalizations? l]) {
+    if (l != null) return '${l.weekdayName(date.weekday)} · ${l.modifierName(modifier)}';
     const days = [
       'Monday',
       'Tuesday',
@@ -55,9 +58,10 @@ class DailyRoute extends StatelessWidget {
     final s = streak.state;
     final nextReward = StreakState.ladder[(s.currentDay - 1).clamp(0, 6)];
     final boosterText = nextReward.booster != null
-        ? ' + 1 ${boosterName(nextReward.booster!)}'
+        ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!))
         : '';
 
+    ads.offered('streak_saver');
     showDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -67,7 +71,7 @@ class DailyRoute extends StatelessWidget {
           nextDayNumber: s.currentDay,
           nextDayCoins: nextReward.coins,
           nextDayBoosterText: boosterText,
-          canAffordCoins: wallet.state.coins >= 200,
+          canAffordCoins: wallet.state.coins >= Economy.streakSaverCoins,
           adAvailable: ads.rewardedReady,
         ),
         onWatchAd: () async {
@@ -75,7 +79,7 @@ class DailyRoute extends StatelessWidget {
           if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not play rewarded ad.')),
+              SnackBar(content: Text(context.l10n.adFailed)),
             );
           }
         },
@@ -84,7 +88,7 @@ class DailyRoute extends StatelessWidget {
           if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
           if (!ok && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Not enough coins.')),
+              SnackBar(content: Text(context.l10n.notEnoughCoins)),
             );
           }
         },
@@ -111,15 +115,15 @@ class DailyRoute extends StatelessWidget {
     final saverOffer = sState.hasSaverOffer;
     final saverUsed = sState.cycleSaverUsed;
     final saverStatus = saverOffer
-        ? 'Offer waiting · Tap'
+        ? context.l10n.saverOfferTap
         : saverUsed
-            ? 'Used this cycle'
-            : 'Available · 1/cycle';
+            ? context.l10n.saverUsedCycle
+            : context.l10n.saverAvailable;
 
     final data = DailyData(
-      dayTitle: dayTitle(now, dState.modifier),
-      modifierLabel: dState.modifier.label,
-      modifierDescription: dState.modifier.description,
+      dayTitle: dayTitle(now, dState.modifier, context.l10n),
+      modifierLabel: context.l10n.modifierName(dState.modifier),
+      modifierDescription: context.l10n.modifierDescription(dState.modifier),
       currentStreakDays: sState.totalStreakDays,
       currentCycleDay: sState.currentDay,
       clearCoinsReward: 100,

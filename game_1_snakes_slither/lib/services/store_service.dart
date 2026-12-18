@@ -24,11 +24,15 @@ class StoreIds {
 }
 
 class StoreProduct {
-  const StoreProduct({required this.id, required this.price});
+  const StoreProduct({required this.id, required this.price, this.rawPrice = 0, this.currency = ''});
   final String id;
 
   /// Localised price from the store (₹49 …).
   final String price;
+
+  /// Price as a number and its ISO currency, for revenue analytics.
+  final double rawPrice;
+  final String currency;
 }
 
 enum StorePurchaseStatus { pending, purchased, restored, error, canceled }
@@ -84,7 +88,10 @@ class PlatformStoreService implements StoreService {
     for (final d in r.productDetails) {
       _details[d.id] = d;
     }
-    return [for (final d in r.productDetails) StoreProduct(id: d.id, price: d.price)];
+    return [
+      for (final d in r.productDetails)
+        StoreProduct(id: d.id, price: d.price, rawPrice: d.rawPrice, currency: d.currencyCode),
+    ];
   }
 
   @override
@@ -198,6 +205,15 @@ class FakeStoreService implements StoreService {
   final owned = <String>{};
   var _n = 0;
 
+  static const rawPrices = {
+    StoreIds.coinsS: 49.0,
+    StoreIds.coinsM: 149.0,
+    StoreIds.coinsL: 299.0,
+    StoreIds.coinsXl: 699.0,
+    StoreIds.starterPack: 79.0,
+    StoreIds.vipMonthly: 20.0,
+  };
+
   static const prices = {
     StoreIds.coinsS: '₹49',
     StoreIds.coinsM: '₹149',
@@ -213,7 +229,7 @@ class FakeStoreService implements StoreService {
   @override
   Future<List<StoreProduct>> products(Set<String> ids) async => [
     for (final id in ids)
-      if (prices.containsKey(id)) StoreProduct(id: id, price: prices[id]!),
+      if (prices.containsKey(id)) StoreProduct(id: id, price: prices[id]!, rawPrice: rawPrices[id]!, currency: 'INR'),
   ];
 
   @override

@@ -5,6 +5,7 @@
 //    spans x*10 .. x*10+10 exactly like geometry.rectOf),
 //  - onMotionDone(motion.id) called exactly once per motion.
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../../contracts/view_models.dart';
 import '../../features/gameplay/board_geometry.dart';
 import '../theme/tokens.dart';
 import 'mechanic_art.dart';
+import '../l10n.dart';
 
 class BoardCanvas extends StatefulWidget {
   const BoardCanvas({super.key, required this.data, required this.geometry, required this.onMotionDone});
@@ -85,7 +87,7 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Garden board with ${widget.data.board.snakes.length} snakes',
+    label: context.l10n.boardLabel(widget.data.board.snakes.length),
     child: AnimatedBuilder(
       animation: Listenable.merge([_c, _idle]),
       builder: (_, _) => CustomPaint(
@@ -125,6 +127,96 @@ class _StaticLayers {
     final rec = ui.PictureRecorder();
     paint(Canvas(rec));
     return rec.endRecording();
+  }
+}
+
+/// Caterpillar segments drawn from one cached sprite per colour, so a whole
+/// caterpillar is a single drawRawAtlas call instead of six draws per segment.
+/// The sprite holds two regions: the body (shine stays top-left, never
+/// rotated) and the feet for a segment heading +x (rotated per segment).
+class _SegmentAtlas {
+  static const _ppu = 12.0; // sprite pixels per board unit: crisp up to ~120 px cells
+  static const _half = 5.0; // half the region size, in board units
+  static final _images = <int, ui.Image>{};
+  static var _xf = Float32List(0);
+  static var _rects = Float32List(0);
+
+  static void draw(Canvas canvas, SnakePalette pal, RadialGradient grad, List<Offset> pts, Offset dir) {
+    final n = pts.length - 1;
+    if (n <= 0) return;
+    final img = _images[Object.hash(pal.light, pal.body, pal.dark)] ??= _build(pal, grad);
+    if (_xf.length < n * 8) {
+      _xf = Float32List(n * 8);
+      _rects = Float32List(n * 8);
+    }
+    const side = _half * 2 * _ppu;
+    var k = 0;
+    // Tail to head, feet before body, the same order as drawing each one.
+    for (var i = n; i >= 1; i--) {
+      final p = pts[i];
+      var dv = pts[i - 1] - p;
+      dv = dv.distance < 1e-6 ? dir : dv / dv.distance;
+      for (final feet in [true, false]) {
+        final t = RSTransform.fromComponents(
+          rotation: feet ? math.atan2(dv.dy, dv.dx) : 0,
+          scale: 1 / _ppu,
+          anchorX: side / 2,
+          anchorY: side / 2,
+          translateX: p.dx,
+          translateY: p.dy,
+        );
+        _xf
+          ..[k] = t.scos
+          ..[k + 1] = t.ssin
+          ..[k + 2] = t.tx
+          ..[k + 3] = t.ty;
+        final left = feet ? side : 0.0;
+        _rects
+          ..[k] = left
+          ..[k + 1] = 0
+          ..[k + 2] = left + side
+          ..[k + 3] = side;
+        k += 4;
+      }
+    }
+    canvas.drawRawAtlas(
+      img,
+      Float32List.sublistView(_xf, 0, k),
+      Float32List.sublistView(_rects, 0, k),
+      null,
+      null,
+      null,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  static ui.Image _build(SnakePalette pal, RadialGradient grad) {
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..scale(_ppu);
+    const body = Offset(_half, _half);
+    c.drawCircle(body, 4.15, Paint()..shader = grad.createShader(Rect.fromCircle(center: body, radius: 4.15)));
+    c.drawCircle(
+      body,
+      4.15,
+      Paint()
+        ..color = pal.dark
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .6,
+    );
+    c.drawOval(
+      Rect.fromCenter(center: body + const Offset(-1.3, -1.7), width: 3, height: 1.8),
+      Paint()
+        ..color = const Color(0x99FFFFFF)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
+    );
+    const feet = Offset(_half * 3, _half);
+    final foot = Paint()..color = pal.dark;
+    c.drawCircle(feet + const Offset(0, 3.9), .75, foot);
+    c.drawCircle(feet - const Offset(0, 3.9), .75, foot);
+    final pic = rec.endRecording();
+    final img = pic.toImageSync((_half * 4 * _ppu).ceil(), (_half * 2 * _ppu).ceil());
+    pic.dispose();
+    return img;
   }
 }
 
@@ -679,25 +771,7 @@ class BoardPainter extends CustomPainter {
       stops: const [0, .48, 1],
     );
     if (s.skin == SnakeSkin.caterpillar) {
-      for (var i = pts.length - 1; i >= 1; i--) {
-        final p = pts[i];
-        final prev = pts[i - 1];
-        var dv = prev - p;
-        dv = dv.distance < 1e-6 ? dir : dv / dv.distance;
-        final perp = Offset(-dv.dy, dv.dx);
-        final feet = Paint()..color = pal.dark;
-        canvas.drawCircle(p + perp * 3.9, .75, feet);
-        canvas.drawCircle(p - perp * 3.9, .75, feet);
-        final r = Rect.fromCircle(center: p, radius: 4.15);
-        canvas.drawCircle(p, 4.15, Paint()..shader = grad.createShader(r));
-        canvas.drawCircle(p, 4.15, _stroke(pal.dark, .6));
-        canvas.drawOval(
-          Rect.fromCenter(center: p + const Offset(-1.3, -1.7), width: 3, height: 1.8),
-          Paint()
-            ..color = const Color(0x99FFFFFF)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-        );
-      }
+      _SegmentAtlas.draw(canvas, pal, grad, pts, dir);
     } else {
       final pattern = d.colourBlind ? math.min(1.0, pal.patternOpacity + .15) : pal.patternOpacity;
       canvas.drawPath(path, _stroke(pal.dark, 8));

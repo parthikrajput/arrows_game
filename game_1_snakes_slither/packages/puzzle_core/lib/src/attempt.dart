@@ -11,8 +11,9 @@ class AttemptRules {
   static const startHearts = 3;
   static const maxHearts = 3;
   static const shieldChargesPerUse = 2;
-  static const refillCost = 120;
-  static const maxRefillsPerAttempt = 2;
+  // Not const: the app sets these from Remote Config at startup.
+  static int refillCost = 120;
+  static int maxRefillsPerAttempt = 2;
   static const boosterCap = {Booster.hint: 3, Booster.shield: 1, Booster.hammer: 2};
 
   /// On-device Hint search budget.

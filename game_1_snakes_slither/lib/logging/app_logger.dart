@@ -53,11 +53,20 @@ class AppLogger {
 
   static const int _ringBufferCapacity = 300;
   final DoubleLinkedQueue<LogEntry> _ringBuffer = DoubleLinkedQueue<LogEntry>();
-  LogSink? _sink;
+  final List<LogSink> _sinks = [];
   LogLevel minLevel = kReleaseMode ? LogLevel.info : LogLevel.debug;
 
+  /// Adds an output (file, Crashlytics). The ring buffer always records.
   void attachSink(LogSink sink) {
-    _sink = sink;
+    if (!_sinks.contains(sink)) _sinks.add(sink);
+  }
+
+  void detachSink(LogSink sink) => _sinks.remove(sink);
+
+  Future<void> flush() async {
+    for (final s in _sinks) {
+      await s.flush();
+    }
   }
 
   void log({
@@ -87,7 +96,13 @@ class AppLogger {
       debugPrint('[${entry.level.name.toUpperCase()}][${entry.code}] ${entry.message}');
     }
 
-    _sink?.write(entry);
+    for (final s in _sinks) {
+      try {
+        s.write(entry);
+      } catch (_) {
+        // A broken output must never break the game.
+      }
+    }
   }
 
   void trace(String category, String code, String message, [Map<String, dynamic>? data]) {

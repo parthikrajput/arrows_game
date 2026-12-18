@@ -1,5 +1,7 @@
 import 'package:puzzle_core/puzzle_core.dart';
 
+import '../services/remote_config.dart';
+
 /// Jungle Gift Basket (every 10th level) and the L500 Jungle Treasure Chest.
 class GiftBasket {
   const GiftBasket({required this.level, required this.coins, required this.boosters});
@@ -19,22 +21,15 @@ class Rewards {
   /// Null for levels without a basket.
   static GiftBasket? basketFor(int level) {
     if (level == phaseFinale) {
-      return const GiftBasket(
+      return GiftBasket(
         level: phaseFinale,
-        coins: 1000,
-        boosters: {Booster.hint: 2, Booster.shield: 2, Booster.hammer: 2},
+        coins: RemoteValues.i('chest_coins'),
+        boosters: const {Booster.hint: 2, Booster.shield: 2, Booster.hammer: 2},
       );
     }
     if (level <= 0 || level % 10 != 0 || level > 490) return null;
-    final coins = level <= 100
-        ? 150
-        : level <= 200
-        ? 180
-        : level <= 300
-        ? 210
-        : level <= 400
-        ? 250
-        : 300;
+    final tiers = RemoteValues.list('gift_coins_tiers');
+    final coins = tiers[((level - 1) ~/ 100).clamp(0, tiers.length - 1)];
     // L10 Hint, L20 Hammer, L30 Shield, then repeat.
     final booster = switch ((level ~/ 10) % 3) {
       1 => Booster.hint,
