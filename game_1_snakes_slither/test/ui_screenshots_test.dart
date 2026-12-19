@@ -11,15 +11,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snakes_slither/contracts/view_models.dart';
 import 'package:snakes_slither/data/level_repository.dart';
 import 'package:snakes_slither/features/gameplay/board_geometry.dart';
+import 'package:snakes_slither/models/leaderboard_entry.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
+import 'package:snakes_slither/ui/screens/daily_screen.dart';
 import 'package:snakes_slither/ui/screens/gameplay_screen.dart';
 import 'package:snakes_slither/ui/screens/home_screen.dart';
+import 'package:snakes_slither/ui/screens/leaderboards_screen.dart';
 import 'package:snakes_slither/ui/screens/level_map_screen.dart';
+import 'package:snakes_slither/ui/screens/phase_complete_screen.dart';
+import 'package:snakes_slither/ui/screens/rush_screen.dart';
 import 'package:snakes_slither/ui/screens/settings_screen.dart';
 import 'package:snakes_slither/ui/screens/shop_screen.dart';
+import 'package:snakes_slither/ui/screens/vip_screen.dart';
 import 'package:snakes_slither/ui/screens/wheel_screen.dart';
 import 'package:snakes_slither/ui/theme/tokens.dart';
 
@@ -273,6 +279,66 @@ void main() {
       onBack: nop,
     ),
     'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop),
+    'daily': DailyScreen(
+      data: const DailyData(
+        dayTitle: 'Day 3',
+        modifierLabel: 'Speedy Snakes',
+        modifierDescription: 'Snakes slide 30% faster today!',
+        currentStreakDays: 5,
+        currentCycleDay: 3,
+        completedToday: false,
+        saverAvailable: true,
+        saverStatus: 'Ready',
+        trophyTierLabel: 'Gold',
+        timeLeft: '12h 30m',
+        ladderCoins: [50, 75, 100, 125, 150, 200, 300],
+      ),
+      onPlay: nop,
+      onBack: nop,
+      onOpenSaver: nop,
+    ),
+    'leaderboards': LeaderboardsScreen(
+      highestLevel: 37,
+      totalStars: 98,
+      streakDays: 5,
+      online: true,
+      onOpenBoard: (_) {},
+      onBack: nop,
+      entries: [
+        const LeaderboardEntry(uid: '1', playerName: 'Aarav', snakeColor: 'green', highestLevel: 245, totalStars: 680, streakDays: 28),
+        const LeaderboardEntry(uid: '2', playerName: 'Priya', snakeColor: 'red', highestLevel: 210, totalStars: 590, streakDays: 21),
+        const LeaderboardEntry(uid: '3', playerName: 'Kabir', snakeColor: 'purple', highestLevel: 188, totalStars: 520, streakDays: 18),
+        for (var i = 4; i <= 50; i++)
+          LeaderboardEntry(
+            uid: '$i',
+            playerName: i == 18 ? 'You' : 'Explorer $i',
+            snakeColor: LeaderboardEntry.validSnakeColors[i % LeaderboardEntry.validSnakeColors.length],
+            highestLevel: (180 - i * 3).clamp(1, 500),
+            totalStars: (500 - i * 8).clamp(3, 1500),
+            streakDays: (30 - (i ~/ 2)).clamp(1, 100),
+            isCurrentUser: i == 18,
+          ),
+      ],
+      currentUserRank: 18,
+    ),
+    'phase_complete': PhaseCompleteScreen(stars: 1420, maxStars: 1500, onReplay: nop, onHome: nop),
+    'rush': RushScreen(
+      data: const RushData(
+        afterLevel: 10,
+        total: 12,
+        cleared: 5,
+        coins: 1250,
+        msLeft: 18500,
+        seconds: 30,
+        countdown: 0,
+        playing: true,
+        perSnake: 15,
+        fullClearBonus: 100,
+      ),
+      board: board(12),
+      onSkip: nop,
+    ),
+    'vip': VipScreen(price: '₹199', active: false, busy: false, onSubscribe: nop, onRestore: nop, onBack: nop),
   };
 
   for (final e in shots.entries) {

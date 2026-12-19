@@ -11,12 +11,12 @@ import '../widgets/common.dart';
 import '../l10n.dart';
 
 const biomes = [
-  (name: "Pip's Backyard", from: 1, to: 10, icon: '🏡'),
-  (name: 'Garden Meadow', from: 11, to: 100, icon: '🌿'),
-  (name: 'Bamboo Grove', from: 101, to: 200, icon: '🎋'),
-  (name: 'Mango Orchard', from: 201, to: 300, icon: '🥭'),
-  (name: 'Misty Swamp', from: 301, to: 400, icon: '🌫️'),
-  (name: 'Moonlit Jungle', from: 401, to: 500, icon: '🌙'),
+  (name: "Pip's Backyard", from: 1, to: 10, icon: 'ðŸ¡'),
+  (name: 'Garden Meadow', from: 11, to: 100, icon: 'ðŸŒ¿'),
+  (name: 'Bamboo Grove', from: 101, to: 200, icon: 'ðŸŽ‹'),
+  (name: 'Mango Orchard', from: 201, to: 300, icon: 'ðŸ¥­'),
+  (name: 'Misty Swamp', from: 301, to: 400, icon: 'ðŸŒ«ï¸'),
+  (name: 'Moonlit Jungle', from: 401, to: 500, icon: 'ðŸŒ™'),
 ];
 
 String biomeFor(int level) => switch (level) {
@@ -36,8 +36,6 @@ class LevelMapScreen extends StatefulWidget {
     required this.nodes,
     required this.onLevelTap,
     required this.onBack,
-    this.onBotPlay,
-    this.initialBotsMode = false,
   });
 
   /// Level 1 first.
@@ -47,10 +45,6 @@ class LevelMapScreen extends StatefulWidget {
   final void Function(int level) onLevelTap;
   final VoidCallback onBack;
 
-  /// Starts the auto-player on any node; null hides Bots mode.
-  final void Function(int level)? onBotPlay;
-  final bool initialBotsMode;
-
   @override
   State<LevelMapScreen> createState() => _LevelMapScreenState();
 }
@@ -58,21 +52,44 @@ class LevelMapScreen extends StatefulWidget {
 class _LevelMapScreenState extends State<LevelMapScreen> {
   late final ScrollController _scroll;
   int? _selected;
-  late bool _botsMode = widget.initialBotsMode;
+  /// 0 = near current level (hidden), 1 = scrolled up past current (show down arrow), -1 = scrolled down below current (show up arrow).
+  int _arrowDir = 0;
 
   int get _currentIndex {
     final i = widget.nodes.indexWhere((n) => n.state == NodeState.current);
     return i >= 0 ? i : math.max(0, widget.nodes.length - 1);
   }
 
+  double get _targetOffset => math.max(0.0, (_currentIndex - 2) * _rowH);
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final delta = _scroll.offset - _targetOffset;
+    final next = delta > _rowH * 1.8 ? 1 : (delta < -_rowH * 1.8 ? -1 : 0);
+    if (next != _arrowDir && mounted) setState(() => _arrowDir = next);
+  }
+
+  void _scrollToCurrentSmooth() {
+    if (!_scroll.hasClients) return;
+    final dist = (_scroll.offset - _targetOffset).abs();
+    final ms = (350 + dist * 0.15).clamp(350, 900).round();
+    setState(() => _selected = null);
+    _scroll.animateTo(
+      _targetOffset,
+      duration: Duration(milliseconds: ms),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    _scroll = ScrollController(initialScrollOffset: math.max(0, (_currentIndex - 2) * _rowH));
+    _scroll = ScrollController(initialScrollOffset: _targetOffset)..addListener(_onScroll);
   }
 
   @override
   void dispose() {
+    _scroll.removeListener(_onScroll);
     _scroll.dispose();
     super.dispose();
   }
@@ -155,7 +172,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
               child: ListView.builder(
                 controller: _scroll,
                 reverse: true,
-                padding: const EdgeInsets.only(top: 175, bottom: 230),
+                padding: const EdgeInsets.only(top: 110, bottom: 90),
                 itemCount: nodes.length,
                 itemExtent: _rowH,
                 itemBuilder: (_, i) => _MapRow(
@@ -163,10 +180,7 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                   node: nodes[i],
                   last: i == nodes.length - 1,
                   selected: focus?.number == nodes[i].number,
-                  botsMode: _botsMode,
-                  onTap: (nodes[i].state == NodeState.locked && !_botsMode)
-                      ? null
-                      : () => setState(() => _selected = i),
+                  onTap: nodes[i].state == NodeState.locked ? null : () => widget.onLevelTap(nodes[i].number),
                 ),
               ),
             ),
@@ -220,37 +234,9 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                             size: 36,
                             label: context.l10n.searchLevel,
                             onTap: _showJumpDialog,
-                            child: const Icon(Icons.search_rounded, size: 18, color: Colors.white),
+                            child: const _SearchIcon(),
                           ),
                           const SizedBox(width: 6),
-                          if (widget.onBotPlay != null)
-                            GestureDetector(
-                              key: AppKeys.mapBotsToggle,
-                              onTap: () => setState(() => _botsMode = !_botsMode),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                height: 36,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  color: _botsMode ? const Color(0xFF00838F) : const Color(0x8C04341E),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: _botsMode ? const Color(0xFF80DEEA) : const Color(0x2EFFFFFF),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      _botsMode ? context.l10n.botsOn : context.l10n.bots,
-                                      style: AppText.nunito(12, weight: 800, color: Colors.white),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (widget.onBotPlay != null) const SizedBox(width: 6),
                           Container(
                             height: 36,
                             padding: const EdgeInsets.only(left: 7, right: 10),
@@ -271,84 +257,21 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: 34,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: biomes.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 6),
-                      itemBuilder: (ctx, i) {
-                        final b = biomes[i];
-                        final isCurrent = focus != null && focus.number >= b.from && focus.number <= b.to;
-                        return GestureDetector(
-                          onTap: () {
-                            final targetIndex = b.from - 1;
-                            _scroll.jumpTo(math.max(0, (targetIndex - 2) * _rowH));
-                            setState(() => _selected = targetIndex);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: isCurrent ? AppColors.emerald : const Color(0xB304341E),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: isCurrent ? Colors.white : const Color(0x29FFFFFF), width: 1.2),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${b.icon} ${context.l10n.biome(b.name)}',
-                                  style: AppText.nunito(11, weight: 700, color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
-          Positioned(
-            right: 16,
-            bottom: 196,
-            child: SafeArea(
-              child: RoundButton(
-                key: AppKeys.mapJumpToCurrent,
-                size: 48,
-                label: context.l10n.jumpToCurrent,
-                // Straight jump: animating across hundreds of nodes would drop frames.
-                onTap: () {
-                  setState(() => _selected = null);
-                  _scroll.jumpTo(math.max(0, (_currentIndex - 2) * _rowH));
-                },
-                child: const LineIconView(LineIcon.map, size: 22),
-              ),
-            ),
-          ),
-          if (focus != null)
+          if (_arrowDir != 0)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
+              right: 16,
+              bottom: 24,
               child: SafeArea(
-                top: false,
-                minimum: const EdgeInsets.only(bottom: 14),
-                child: CenteredColumn(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: _LevelCard(
-                      node: focus,
-                      botsMode: _botsMode,
-                      onPlay: focus.state == NodeState.locked ? null : () => widget.onLevelTap(focus.number),
-                      onBotPlay: widget.onBotPlay != null ? () => widget.onBotPlay!(focus.number) : null,
-                    ),
-                  ),
+                child: RoundButton(
+                  key: AppKeys.mapJumpToCurrent,
+                  size: 48,
+                  label: context.l10n.jumpToCurrent,
+                  onTap: _scrollToCurrentSmooth,
+                  child: _DirArrowIcon(down: _arrowDir > 0),
                 ),
               ),
             ),
@@ -368,14 +291,12 @@ class _MapRow extends StatelessWidget {
     required this.last,
     required this.selected,
     required this.onTap,
-    this.botsMode = false,
   });
   final int index;
   final LevelNodeData node;
   final bool last;
   final bool selected;
   final VoidCallback? onTap;
-  final bool botsMode;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -392,7 +313,7 @@ class _MapRow extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: _PathPainter(index, last, botsMode || node.state != NodeState.locked)),
+            child: CustomPaint(painter: _PathPainter(index, last, node.state != NodeState.locked)),
           ),
           Positioned(
             left: cx - 40,
@@ -404,18 +325,18 @@ class _MapRow extends StatelessWidget {
               onTap: onTap,
               semanticLabel:
                   '${context.l10n.levelN(node.number)}${node.isHard ? ', ${context.l10n.hardLower}' : ''}, ${switch (node.state) {
-                    NodeState.locked => botsMode ? context.l10n.botsModeLower : context.l10n.lockedLower,
+                    NodeState.locked => context.l10n.lockedLower,
                     NodeState.current => context.l10n.currentLower,
                     NodeState.cleared => context.l10n.nStars(node.stars),
                   }}',
-              child: CustomPaint(painter: _NodePainter(node, r, selected, botsMode: botsMode, hardLabel: context.l10n.hard)),
+              child: CustomPaint(painter: _NodePainter(node, r, selected, hardLabel: context.l10n.hard)),
             ),
           ),
           if (current)
             Positioned(
-              left: cx - 14,
-              top: _rowH / 2 - r - 40,
-              child: const Bob(period: Duration(milliseconds: 1400), distance: 8, child: _Pin()),
+              left: cx - 22,
+              top: _rowH / 2 - r - 44,
+              child: const _SnakeMarker(),
             ),
           if (node.isIntro && node.state != NodeState.cleared)
             Positioned(
@@ -490,12 +411,11 @@ class _PathPainter extends CustomPainter {
 }
 
 class _NodePainter extends CustomPainter {
-  _NodePainter(this.n, this.r, this.selected, {this.botsMode = false, this.hardLabel = 'HARD'});
+  _NodePainter(this.n, this.r, this.selected, {this.hardLabel = 'HARD'});
   final LevelNodeData n;
   final String hardLabel;
   final double r;
   final bool selected;
-  final bool botsMode;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -511,18 +431,11 @@ class _NodePainter extends CustomPainter {
         const [Color(0xFF4FD08A), AppColors.emerald, AppColors.forest],
         Colors.white,
       ),
-      NodeState.locked =>
-        botsMode
-            ? (
-                const Color(0xFF00838F),
-                const [Color(0xFFE0F7FA), Color(0xFF80DEEA), Color(0xFF00ACC1)],
-                const Color(0xFF006064),
-              )
-            : (
-                const Color(0xFF6E746C),
-                const [Color(0xFFF4F2EA), Color(0xFFC9C8BE), Color(0xFF9DA197)],
-                const Color(0xFF4E554E),
-              ),
+      NodeState.locked => (
+        const Color(0xFF6E746C),
+        const [Color(0xFFF4F2EA), Color(0xFFC9C8BE), Color(0xFF9DA197)],
+        const Color(0xFF4E554E),
+      ),
     };
     if (selected && n.state != NodeState.current) {
       canvas.drawCircle(c, r + 8, Paint()..color = const Color(0x73A8D94F));
@@ -624,165 +537,126 @@ class _NodePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NodePainter o) => o.n != n || o.selected != selected || o.botsMode != botsMode || o.hardLabel != hardLabel;
+  bool shouldRepaint(_NodePainter o) => o.n != n || o.selected != selected || o.hardLabel != hardLabel;
 }
 
-class _Pin extends StatelessWidget {
-  const _Pin();
+class _SnakeMarker extends StatefulWidget {
+  const _SnakeMarker();
+
   @override
-  Widget build(BuildContext context) => SizedBox(width: 28, height: 34, child: CustomPaint(painter: _PinPainter()));
+  State<_SnakeMarker> createState() => _SnakeMarkerState();
 }
 
-class _PinPainter extends CustomPainter {
+class _SnakeMarkerState extends State<_SnakeMarker> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.translate(14, 17);
-    final p = Path()
-      ..moveTo(0, 14)
-      ..cubicTo(-14, 0, -14, -16, 0, -16)
-      ..cubicTo(14, -16, 14, 0, 0, 14)
-      ..close();
-    canvas.drawPath(p, Paint()..color = AppColors.red);
-    canvas.drawPath(
-      p,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
-    );
-    canvas.drawCircle(const Offset(0, -4), 5, Paint()..color = Colors.white);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat(reverse: true);
+    }
   }
 
   @override
-  bool shouldRepaint(_PinPainter o) => false;
-}
-
-class _LevelCard extends StatelessWidget {
-  const _LevelCard({required this.node, required this.onPlay, this.onBotPlay, this.botsMode = false});
-  final LevelNodeData node;
-
-  /// Null on a locked node (only the bot can open it).
-  final VoidCallback? onPlay;
-  final VoidCallback? onBotPlay;
-  final bool botsMode;
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    final best = node.state == NodeState.cleared ? l.bestStars(node.stars) : l.newLevel;
-    final movesDesc = node.parMoves > 0 ? l.movesParShort(node.parMoves) : l.noTimer;
-    return CreamCard(
-      radius: 24,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(l.levelN(node.number), style: AppText.fredoka(24, weight: 700)),
-                        if (botsMode) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF00838F),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              l.botsModeUpper,
-                              style: AppText.nunito(10, weight: 800, color: Colors.white, spacing: .5),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${l.biome(biomeFor(node.number))} · $best',
-                      style: AppText.nunito(14, weight: 700, color: AppColors.muted),
-                    ),
-                  ],
-                ),
-              ),
-              if (node.isHard)
-                Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.hardRed, borderRadius: BorderRadius.circular(15)),
-                  child: Text(l.hard, style: AppText.nunito(13, color: Colors.white, spacing: .5)),
-                ),
-            ],
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, child) {
+        final t = _ctrl.value;
+        final bob = math.sin(t * math.pi) * -6.0;
+        final sway = math.sin(t * math.pi * 2) * 0.08;
+        final pulse = 1.0 + math.sin(t * math.pi) * 0.05;
+        return Transform.translate(
+          offset: Offset(0, bob),
+          child: Transform.rotate(
+            angle: sway,
+            child: Transform.scale(scale: pulse, child: child),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(l.levelStartInfo(movesDesc), style: AppText.nunito(13, color: AppColors.muted)),
-              ),
-              if (node.difficulty > 0) ...[
-                const SizedBox(width: 8),
-                Text(
-                  'D ${node.difficulty.toStringAsFixed(1)}',
-                  style: AppText.nunito(12, weight: 700, color: AppColors.muted),
-                ),
-              ],
-            ],
-          ),
-          if (node.mechanics.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final m in node.mechanics)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1F2E7D32),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0x332E7D32)),
-                    ),
-                    child: Text(m, style: AppText.nunito(11, weight: 700, color: const Color(0xFF1B5E20))),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 14),
-          if (botsMode && onBotPlay != null)
-            Row(
-              children: [
-                if (onPlay != null) ...[
-                  Expanded(
-                    child: GameButton(
-                      label: node.state == NodeState.cleared ? l.replay : l.play,
-                      onTap: onPlay!,
-                      fontSize: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: GameButton(
-                    key: AppKeys.mapBotPlay,
-                    label: l.botAutoPlay,
-                    onTap: onBotPlay!,
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            )
-          else if (onPlay != null)
-            GameButton(label: node.state == NodeState.cleared ? l.replay : l.play, onTap: onPlay!, fontSize: 22),
-        ],
+        );
+      },
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Image.asset('assets/images/pip_hero.png', fit: BoxFit.contain),
       ),
     );
   }
+}
+
+class _SearchIcon extends StatelessWidget {
+  const _SearchIcon();
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 18, height: 18, child: CustomPaint(painter: _SearchPainter()));
+}
+
+class _SearchPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = AppColors.forest
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(const Offset(7.5, 7.5), 5.2, p);
+    canvas.drawLine(const Offset(11.5, 11.5), const Offset(16, 16), p);
+  }
+
+  @override
+  bool shouldRepaint(_SearchPainter o) => false;
+}
+
+class _DirArrowIcon extends StatelessWidget {
+  const _DirArrowIcon({required this.down});
+  final bool down;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 22, height: 22, child: CustomPaint(painter: _DirArrowPainter(down)));
+}
+
+class _DirArrowPainter extends CustomPainter {
+  _DirArrowPainter(this.down);
+  final bool down;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = AppColors.forest
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final w = size.width;
+    final h = size.height;
+    final path = Path();
+    if (down) {
+      path
+        ..moveTo(w * 0.5, h * 0.2)
+        ..lineTo(w * 0.5, h * 0.78)
+        ..moveTo(w * 0.24, h * 0.54)
+        ..lineTo(w * 0.5, h * 0.8)
+        ..lineTo(w * 0.76, h * 0.54);
+    } else {
+      path
+        ..moveTo(w * 0.5, h * 0.8)
+        ..lineTo(w * 0.5, h * 0.22)
+        ..moveTo(w * 0.24, h * 0.46)
+        ..lineTo(w * 0.5, h * 0.2)
+        ..lineTo(w * 0.76, h * 0.46);
+    }
+    canvas.drawPath(path, p);
+  }
+
+  @override
+  bool shouldRepaint(_DirArrowPainter o) => o.down != down;
 }

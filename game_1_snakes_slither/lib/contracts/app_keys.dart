@@ -6,9 +6,6 @@ class AppKeys {
   const AppKeys._();
   // Home
   static const homeScreen = Key('home.screen');
-  static const ageGateScreen = Key('age.screen');
-  static const ageGateWheel = Key('age.wheel');
-  static const ageGateContinue = Key('age.continue');
   static const homePlay = Key('home.play');
   static const homeMap = Key('home.map');
   static const homeSettings = Key('home.settings');
@@ -24,9 +21,6 @@ class AppKeys {
   static const mapScreen = Key('map.screen');
   static const mapJumpToCurrent = Key('map.jump');
   static Key mapNode(int level) => Key('map.node.$level');
-  static const mapBotsToggle = Key('map.bots');
-  static const mapBotPlay = Key('map.botPlay');
-  static const botChip = Key('game.botChip');
   // Gameplay
   static const gameplayScreen = Key('game.screen');
   static const pauseButton = Key('game.pause');

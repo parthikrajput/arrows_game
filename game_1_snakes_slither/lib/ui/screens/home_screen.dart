@@ -12,8 +12,6 @@ import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../l10n.dart';
 
-/// Phase 1 has 500 levels; the Levels card shows progress against it.
-const _phaseLevels = 500;
 const _dailyUnlockLevel = 15;
 
 /// Color Theme Constants (Premium Green + Royal Gold)
@@ -189,7 +187,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cleared = data.allCleared ? _phaseLevels : (data.nextLevel - 1).clamp(0, _phaseLevels);
     return Scaffold(
       key: AppKeys.homeScreen,
       body: _JungleGamingBackground(
@@ -215,7 +212,7 @@ class HomeScreen extends StatelessWidget {
 
                           // 3. PLAY BUTTON: 3D Emerald & Royal Gold button (Improvements #3, #10, #11, #12)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+                            padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
                             child: _GlowPulse(
                               enabled: !data.allCleared,
                               child: _PremiumPlayButton(
@@ -226,49 +223,80 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-
-                          // 4. LEVELS & DAILY CHALLENGE CARDS: Frosted glass & gold highlights (Improvements #5, #9, #10, #11, #13)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                            child: _HomeCardsRow(
-                              cleared: cleared,
-                              data: data,
-                              onOpenMap: onOpenMap,
-                              onOpenDaily: onOpenDaily,
-                            ),
-                          ),
                         ],
                       ),
 
-                      // 5. FREE GIFT / INVITE SHORTCUT (Improvement #14)
+                      // 5. LEFT SHORTCUTS: Free Gift / Invite, Map, Ranks
                       Positioned(
                         left: 16,
                         top: 66,
                         child: _InviteButton(onTap: () => _showReferralDialog(context)),
                       ),
+                      Positioned(
+                        left: 16,
+                        top: 158,
+                        child: _SideShortcutButton(
+                          key: AppKeys.homeMap,
+                          icon: LineIcon.map,
+                          label: context.l10n.map,
+                          onTap: onOpenMap,
+                        ),
+                      ),
+                      if (onOpenLeaderboards != null)
+                        Positioned(
+                          left: 16,
+                          top: 244,
+                          child: _SideShortcutButton(
+                            key: AppKeys.homeRanks,
+                            icon: LineIcon.ranks,
+                            label: context.l10n.ranks,
+                            onTap: onOpenLeaderboards!,
+                          ),
+                        ),
 
-                      // 6. LUCKY LILY WHEEL BUTTON (Improvements #8, #13)
+                      // 6. RIGHT SHORTCUTS: Lucky Lily Wheel, Shop, Daily Puzzle
                       if (data.wheelUnlocked)
                         Positioned(
                           right: 16,
                           top: 66,
                           child: _WheelButton(ready: data.freeSpinReady, onTap: onOpenWheel),
                         ),
+                      Positioned(
+                        right: 16,
+                        top: data.wheelUnlocked ? 168 : 66,
+                        child: _SideShortcutButton(
+                          key: AppKeys.homeShop,
+                          icon: LineIcon.shop,
+                          label: context.l10n.shop,
+                          onTap: onOpenShop,
+                        ),
+                      ),
+                      Positioned(
+                        right: 16,
+                        top: data.wheelUnlocked ? 256 : 154,
+                        child: data.dailyUnlocked
+                            ? _SideShortcutButton(
+                                key: AppKeys.homeDaily,
+                                customIcon: const ArtIcon(Art.star, size: 28),
+                                label: 'Daily',
+                                hasNotification: !data.dailyCompleted,
+                                onTap: onOpenDaily,
+                              )
+                            : _SideShortcutButton(
+                                icon: LineIcon.lock,
+                                label: data.nextLevel <= _dailyUnlockLevel
+                                    ? 'L$_dailyUnlockLevel'
+                                    : 'Daily',
+                                locked: true,
+                              ),
+                      ),
                     ],
                   ),
                 ),
               ),
             ),
 
-            // 7. BOTTOM NAVIGATION (Improvements #6, #10, #11)
-            _BottomNav(
-              onShop: onOpenShop,
-              onMap: onOpenMap,
-              onSettings: onOpenSettings,
-              onRanks: onOpenLeaderboards,
-            ),
-
-            // 8. AD BANNER CONTAINER: Seamless jungle aesthetic (Improvement #15)
+            // 7. AD BANNER CONTAINER: Seamless jungle aesthetic (Improvement #15)
             if (bannerHeight > 0)
               Container(
                 height: bannerHeight,
@@ -591,49 +619,33 @@ class _MascotHeroStageState extends State<_MascotHeroStage> with TickerProviderS
     return LayoutBuilder(
       builder: (_, box) {
         final stageWidth = (box.maxHeight * 0.90).clamp(140.0, 310.0);
-        final platformWidth = stageWidth * 0.92;
-        final platformHeight = platformWidth * 0.26;
 
         return Center(
           child: SizedBox(
             width: stageWidth,
             height: box.maxHeight,
             child: Stack(
-              alignment: Alignment.bottomCenter,
+              alignment: Alignment.center,
               children: [
                 // 1. Ambient Golden-Emerald Radiant Aura behind Character
-                Positioned(
-                  bottom: platformHeight * 0.75,
-                  child: Container(
-                    width: stageWidth * 0.95,
-                    height: stageWidth * 0.95,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          Color(0x66D6A83F),
-                          Color(0x38247A45),
-                          Colors.transparent,
-                        ],
-                        stops: [0.0, 0.48, 0.85],
-                      ),
+                Container(
+                  width: stageWidth * 0.95,
+                  height: stageWidth * 0.95,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Color(0x66D6A83F),
+                        Color(0x38247A45),
+                        Colors.transparent,
+                      ],
+                      stops: [0.0, 0.48, 0.85],
                     ),
                   ),
                 ),
 
-                // 2. 3D Royal Gold Pedestal & Platform
-                Positioned(
-                  bottom: 12,
-                  child: _RoyalGoldPlatform(
-                    width: platformWidth,
-                    height: platformHeight,
-                  ),
-                ),
-
-                // 3. Interactive 3D Mascot Character (Pip)
-                Positioned(
-                  bottom: platformHeight * 0.38,
-                  child: AnimatedBuilder(
+                // 2. Interactive 3D Mascot Character (Pip only, no platform)
+                AnimatedBuilder(
                     animation: Listenable.merge([_idleController, _tapBounceController]),
                     builder: (ctx, child) {
                       final t = _idleController.value;
@@ -662,8 +674,8 @@ class _MascotHeroStageState extends State<_MascotHeroStage> with TickerProviderS
                         alignment: Alignment.center,
                         children: [
                           Image.asset(
-                            'assets/images/pip_platform.png',
-                            width: stageWidth * 0.90,
+                            'assets/images/pip_hero.png',
+                            width: stageWidth * 0.85,
                             semanticLabel: context.l10n.pipPlatform,
                           ),
                           // Subtle 3D volumetric scale light highlight
@@ -687,7 +699,6 @@ class _MascotHeroStageState extends State<_MascotHeroStage> with TickerProviderS
                         ],
                       ),
                     ),
-                  ),
                 ),
               ],
             ),
@@ -951,42 +962,18 @@ class _PremiumPlayButton extends StatelessWidget {
                     const SizedBox(width: 14),
                   ],
                   Flexible(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          allCleared ? context.l10n.moreLevelsSoon : context.l10n.playNow,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.fredoka(
-                            allCleared ? 20 : 22,
-                            color: _kIvory,
-                          ).copyWith(
-                            shadows: const [
-                              Shadow(color: Color(0x99000000), offset: Offset(0, 2), blurRadius: 4),
-                            ],
-                          ),
-                        ),
-                        if (!allCleared)
-                          Container(
-                            margin: const EdgeInsets.only(top: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0x3D000000),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: _kRoyalGold.withValues(alpha: 0.6), width: 1),
-                            ),
-                            child: Text(
-                              context.l10n.levelNUpper(nextLevel),
-                              style: AppText.nunito(
-                                11,
-                                color: _kGoldHighlight,
-                                spacing: 0.8,
-                              ),
-                            ),
-                          ),
-                      ],
+                    child: Text(
+                      allCleared ? context.l10n.moreLevelsSoon : context.l10n.playNow,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.fredoka(
+                        allCleared ? 20 : 24,
+                        color: _kIvory,
+                      ).copyWith(
+                        shadows: const [
+                          Shadow(color: Color(0x99000000), offset: Offset(0, 2), blurRadius: 4),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -1022,17 +1009,6 @@ class _HomeTopBar extends StatelessWidget {
         children: [
           // Profile Avatar Pill (Improvement #7)
           _ProfileAvatarPill(level: data.nextLevel),
-
-          const SizedBox(width: 8),
-
-          // Settings Button (Round emerald glass)
-          RoundButton(
-            key: AppKeys.homeSettings,
-            label: context.l10n.settings,
-            onTap: onOpenSettings,
-            size: 40,
-            child: const LineIconView(LineIcon.gear, size: 22, color: _kEmeraldBright),
-          ),
 
           const Spacer(),
 
@@ -1073,6 +1049,17 @@ class _HomeTopBar extends StatelessWidget {
               ],
             ),
             child: CoinPill(coins: data.coins, onTap: onOpenShop, dark: true),
+          ),
+
+          const SizedBox(width: 8),
+
+          // Settings Button (Round emerald glass)
+          RoundButton(
+            key: AppKeys.homeSettings,
+            label: context.l10n.settings,
+            onTap: onOpenSettings,
+            size: 40,
+            child: const LineIconView(LineIcon.gear, size: 22, color: _kEmeraldBright),
           ),
         ],
       ),
@@ -1179,9 +1166,18 @@ class _InviteButton extends StatelessWidget {
                           BoxShadow(color: Color(0x66000000), offset: Offset(0, 2), blurRadius: 4),
                         ],
                       ),
-                      child: Text(
-                        '+200 🪙',
-                        style: AppText.fredoka(10, color: _kJungleObsidian),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '+200 ',
+                              style: AppText.fredoka(10, color: _kJungleObsidian),
+                            ),
+                            const ArtIcon(Art.coin, size: 11),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1189,251 +1185,6 @@ class _InviteButton extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// =============================================================================
-// IMPROVEMENT #5: Levels & Daily Challenge Cards (Frosted Glass & Gold Highlights)
-// =============================================================================
-
-class _HomeCardsRow extends StatelessWidget {
-  const _HomeCardsRow({
-    required this.cleared,
-    required this.data,
-    required this.onOpenMap,
-    required this.onOpenDaily,
-  });
-
-  final int cleared;
-  final HomeData data;
-  final VoidCallback onOpenMap;
-  final VoidCallback? onOpenDaily;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Levels Card
-        Expanded(
-          child: Pressable(
-            key: AppKeys.homeMap,
-            onTap: onOpenMap,
-            semanticLabel: context.l10n.levelsSemantic(cleared, _phaseLevels),
-            child: _GlassGamingCard(
-              icon: const LineIconView(LineIcon.map, color: _kIvory),
-              iconBg: _kEmerald,
-              title: context.l10n.levels,
-              left: '$cleared / $_phaseLevels',
-              right: '${(cleared * 100 / _phaseLevels).floor()}%',
-              progress: cleared / _phaseLevels,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-
-        // Daily Challenge Card
-        Expanded(
-          child: data.dailyUnlocked
-              ? Pressable(
-                  key: AppKeys.homeDaily,
-                  onTap: onOpenDaily,
-                  semanticLabel: context.l10n.dailyPuzzleSemantic(data.dailyModifier),
-                  child: _GlassGamingCard(
-                    icon: const ArtIcon(Art.star, size: 20),
-                    iconBg: _kRoyalGold,
-                    title: context.l10n.dailyPuzzle,
-                    left: data.dailyCompleted
-                        ? context.l10n.completedCheck
-                        : (data.dailyModifier.isNotEmpty ? data.dailyModifier : context.l10n.todaysPuzzle),
-                    right: data.dailyStreak > 0 ? '🔥 ${data.dailyStreak}' : '+100 🪙',
-                    progress: data.dailyCompleted ? 1.0 : 0.0,
-                    gold: true,
-                    hasNotification: !data.dailyCompleted,
-                  ),
-                )
-              : _GlassGamingCard(
-                  icon: const LineIconView(LineIcon.lock, size: 20, color: _kGoldHighlight),
-                  iconBg: const Color(0xFF5E430B),
-                  title: context.l10n.dailyPuzzle,
-                  left: data.nextLevel <= _dailyUnlockLevel ? context.l10n.unlocksAtL(_dailyUnlockLevel) : context.l10n.comingSoon,
-                  right: '',
-                  progress: 0,
-                  gold: true,
-                  dim: true,
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Frosted Glass Gaming Card with Royal Gold Highlights
-class _GlassGamingCard extends StatelessWidget {
-  const _GlassGamingCard({
-    required this.icon,
-    required this.iconBg,
-    required this.title,
-    required this.left,
-    required this.right,
-    required this.progress,
-    this.gold = false,
-    this.dim = false,
-    this.hasNotification = false,
-  });
-
-  final Widget icon;
-  final Color iconBg;
-  final String title;
-  final String left;
-  final String right;
-  final double progress;
-  final bool gold;
-  final bool dim;
-  final bool hasNotification;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: dim ? 0.72 : 1.0,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xDD143C28),
-              Color(0xEE0A2316),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: gold ? _kRoyalGold : const Color(0x66247A45),
-            width: 1.5,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x55000000),
-              offset: Offset(0, 8),
-              blurRadius: 16,
-            ),
-          ],
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: iconBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _kGoldHighlight.withValues(alpha: 0.6), width: 1),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x40000000), offset: Offset(0, 2), blurRadius: 4),
-                        ],
-                      ),
-                      child: icon,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.fredoka(16, color: _kIvory, height: 1.1),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        left,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.nunito(12, color: _kMintText),
-                      ),
-                    ),
-                    Text(right, style: AppText.fredoka(12, color: gold ? _kGoldHighlight : _kIvory)),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _GoldProgressBar(value: progress, gold: gold),
-              ],
-            ),
-
-            // Notification Pip
-            if (hasNotification)
-              Positioned(
-                right: -4,
-                top: -4,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF5252),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x80FF5252), blurRadius: 6),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Progress bar with Royal Gold gradient
-class _GoldProgressBar extends StatelessWidget {
-  const _GoldProgressBar({required this.value, this.gold = false});
-  final double value;
-  final bool gold;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: SizedBox(
-        height: 7,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: ColoredBox(color: Color(0x4D000000)),
-            ),
-            FractionallySizedBox(
-              widthFactor: value.clamp(0.04, 1.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: gold
-                        ? [_kGoldHighlight, _kRoyalGold, _kGoldLip]
-                        : [_kEmeraldBright, _kEmerald],
-                  ),
-                  borderRadius: BorderRadius.circular(4),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x66FFFFFF), offset: Offset(0, 1), blurRadius: 2),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -1535,106 +1286,103 @@ class _WheelButton extends StatelessWidget {
 // IMPROVEMENT #6: Bottom Navigation Bar (Deep Jungle & Glowing Active Indicator)
 // =============================================================================
 
-class _BottomNav extends StatelessWidget {
-  const _BottomNav({
-    required this.onShop,
-    required this.onMap,
-    required this.onSettings,
-    this.onRanks,
+/// Floating side shortcut button (Map, Shop, Daily, Ranks) matching the Invite/Wheel cards.
+class _SideShortcutButton extends StatelessWidget {
+  const _SideShortcutButton({
+    super.key,
+    this.icon,
+    this.customIcon,
+    required this.label,
+    this.onTap,
+    this.locked = false,
+    this.hasNotification = false,
   });
 
-  final VoidCallback onShop;
-  final VoidCallback onMap;
-  final VoidCallback onSettings;
-  final VoidCallback? onRanks;
+  final LineIcon? icon;
+  final Widget? customIcon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool locked;
+  final bool hasNotification;
 
   @override
   Widget build(BuildContext context) {
-    Widget item(LineIcon icon, String label, VoidCallback? onTap, {bool active = false, Key? key}) => Expanded(
-      child: Pressable(
-        key: key,
-        onTap: onTap ?? () {},
-        semanticLabel: label,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: active ? const Color(0x40247A45) : null,
-                  borderRadius: BorderRadius.circular(16),
-                  border: active ? Border.all(color: _kRoyalGold.withValues(alpha: 0.8), width: 1.5) : null,
-                  boxShadow: active
-                      ? const [
-                          BoxShadow(color: Color(0x40D6A83F), blurRadius: 8, offset: Offset(0, 1)),
-                        ]
-                      : null,
+    final content = SizedBox(
+      width: 66,
+      child: Opacity(
+        opacity: locked ? 0.72 : 1.0,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: [
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: const RadialGradient(
+                      colors: [Color(0xFF1B4E34), Color(0xFF0C2417)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _kRoyalGold, width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x66000000), offset: Offset(0, 8), blurRadius: 18),
+                      BoxShadow(color: Color(0x40D6A83F), offset: Offset(0, 2), blurRadius: 8),
+                    ],
+                  ),
+                  child: customIcon ?? LineIconView(icon!, size: 28, color: _kGoldHighlight),
                 ),
-                child: LineIconView(
-                  icon,
-                  size: 24,
-                  color: active ? _kGoldHighlight : const Color(0xFF7EA18C),
+                Transform.translate(
+                  offset: const Offset(0, -9),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [_kGoldHighlight, _kRoyalGold],
+                      ),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: Colors.white, width: 1),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x40000000), offset: Offset(0, 2), blurRadius: 4),
+                      ],
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.fredoka(10, color: _kJungleObsidian),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (hasNotification)
+              Positioned(
+                right: -2,
+                top: -4,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF5252),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x80FF5252), blurRadius: 6),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: active
-                      ? AppText.fredoka(11, color: _kIvory)
-                      : AppText.nunito(11, color: const Color(0xFF7EA18C)),
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
 
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF0F2B1C),
-            Color(0xFF07190F),
-          ],
-        ),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(
-          top: BorderSide(color: Color(0x66D6A83F), width: 1.5),
-        ),
-        boxShadow: [
-          BoxShadow(color: Color(0x99000000), offset: Offset(0, -8), blurRadius: 24),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.only(bottom: 8),
-        child: SizedBox(
-          height: 66,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                item(LineIcon.home, context.l10n.home, null, active: true),
-                item(LineIcon.shop, context.l10n.shop, onShop, key: AppKeys.homeShop),
-                if (onRanks != null) item(LineIcon.ranks, context.l10n.ranks, onRanks, key: AppKeys.homeRanks),
-                item(LineIcon.map, context.l10n.map, onMap),
-                item(LineIcon.settings, context.l10n.settings, onSettings),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    if (onTap == null) return content;
+    return Pressable(onTap: onTap, semanticLabel: label, child: content);
   }
 }
 

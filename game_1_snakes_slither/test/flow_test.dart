@@ -11,7 +11,6 @@ import 'package:snakes_slither/data/save_store.dart';
 import 'package:snakes_slither/features/gameplay/game_bloc.dart';
 import 'package:snakes_slither/services/ads_service.dart';
 import 'package:snakes_slither/services/audio_service.dart';
-import 'package:snakes_slither/state/compliance_cubit.dart';
 import 'package:snakes_slither/state/progress_cubit.dart';
 import 'package:snakes_slither/state/tutorial_cubit.dart';
 import 'package:snakes_slither/state/wallet_cubit.dart';
@@ -255,22 +254,6 @@ void main() {
     expect(find.byKey(AppKeys.rushResultsDialog), findsOneWidget);
     await go(t, AppKeys.rushResultsContinue);
     expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 26);
-  });
-
-  testWidgets('first launch: neutral age gate, nothing pre-selected, then Home', (t) async {
-    // Real disk I/O must run outside the test's fake clock.
-    await t.runAsync(() => store.write('compliance', {'ageGateDone': false}));
-    await boot(t);
-    expect(find.byKey(AppKeys.ageGateScreen), findsOneWidget);
-    expect(find.byKey(AppKeys.homeScreen), findsNothing);
-    await t.tap(find.byKey(AppKeys.ageGateContinue));
-    await t.pumpAndSettle();
-    expect(find.byKey(AppKeys.ageGateScreen), findsOneWidget, reason: 'no year picked yet');
-    await t.drag(find.byKey(AppKeys.ageGateWheel), const Offset(0, -260));
-    await t.pumpAndSettle();
-    await go(t, AppKeys.ageGateContinue);
-    expect(find.byKey(AppKeys.homeScreen), findsOneWidget);
-    expect(read<ComplianceCubit>(t, AppKeys.homeScreen).state.ageGateDone, isTrue);
   });
 
   testWidgets('Leaderboards show local stats from Home › Ranks', (t) async {

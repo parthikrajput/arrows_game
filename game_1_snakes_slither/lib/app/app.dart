@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,7 @@ import '../services/ads_service.dart';
 import '../services/analytics.dart';
 import '../services/audio_service.dart';
 import '../services/firebase_services.dart';
+import '../services/leaderboard_service.dart';
 import '../logging/log_file_sink.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/games_service.dart';
@@ -25,7 +27,6 @@ import '../services/store_service.dart';
 import '../services/time_guard.dart';
 import '../state/ads_cubit.dart';
 import '../services/admob_service.dart';
-import '../state/compliance_cubit.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/progress_cubit.dart';
@@ -84,15 +85,12 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   late final AudioService _audio = widget.audio ?? (AudioService()..init());
   late final Analytics _analytics = widget.analytics ?? Analytics(store: widget.store);
 
-  // Consent inputs: "Share diagnostics" (Settings) and the age gate.
+  // Consent input: "Share diagnostics" (Settings).
   bool _diagnostics = true;
-  late bool _ageGateDone = ComplianceCubit(widget.store).state.ageGateDone;
 
-  /// Analytics waits for the age gate; with diagnostics off nothing leaves.
   void _applyConsent() {
-    final on = _diagnostics && _ageGateDone;
-    if (_ageGateDone || !_diagnostics) _analytics.setCollection(enabled: on);
-    FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: on);
+    _analytics.setCollection(enabled: _diagnostics);
+    FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: _diagnostics);
   }
   late final GamesService _games =
       widget.games ?? (PlatformGamesService.configured ? PlatformGamesService() : LocalGamesService());
@@ -139,8 +137,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _games.signIn();
       if (widget.startServices) _startServices();
-      final c = ComplianceCubit(widget.store).state;
-      if (c.ageGateDone) startAds(underAge: c.underAge);
+      startAds(underAge: false);
     });
   }
 
@@ -156,7 +153,30 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       store: widget.store,
       analytics: _analytics,
       diagnostics: _diagnostics,
-      analyticsOn: _diagnostics && _ageGateDone,
+      analyticsOn: _diagnostics,
+    );
+    if (LeaderboardService.isSupported) {
+      final p = ProgressCubit(widget.store).state;
+      final streakDays = widget.store.read('streak')?['totalStreakDays'] as int? ?? 0;
+      unawaited(
+        LeaderboardService.syncEntry(
+          playerName: 'Jungle Explorer',
+          snakeColor: 'green',
+          highestLevel: p.highestCleared,
+          totalStars: _totalStars(p),
+          streakDays: streakDays,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncLeaderboard(ProgressState p, StreakState s) {
+    return LeaderboardService.syncEntry(
+      playerName: 'Jungle Explorer',
+      snakeColor: 'green',
+      highestLevel: p.highestCleared,
+      totalStars: _totalStars(p),
+      streakDays: s.totalStreakDays,
     );
   }
 
@@ -172,9 +192,8 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         ?.showSnackBar(const SnackBar(content: Text('Your progress was restored from a backup.')));
   }
 
-  /// Consent, then ads. Runs once, after the age gate.
+  /// Consent, then ads. Runs once after Home is on screen.
   void startAds({required bool underAge}) {
-    _ageGateDone = true;
     _analytics.setChildDirected(underAge);
     _analytics.setUserProperty('audience', underAge ? 'child' : 'general');
     _applyConsent();
@@ -227,7 +246,6 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         BlocProvider(create: (_) => ProgressCubit(widget.store)),
         BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
         BlocProvider(create: (_) => SettingsCubit(widget.store)),
-        BlocProvider(create: (_) => ComplianceCubit(widget.store)),
         BlocProvider(
           create: (_) => TutorialCubit(widget.store)..onStep = (s) => _analytics.log('ftue_step', {'step': s}),
         ),
@@ -287,13 +305,6 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       ],
       child: MultiBlocListener(
         listeners: [
-          BlocListener<ComplianceCubit, ComplianceState>(
-            listenWhen: (a, b) => !a.ageGateDone && b.ageGateDone,
-            listener: (_, c) {
-              _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
-              startAds(underAge: c.underAge);
-            },
-          ),
           BlocListener<IapCubit, IapState>(
             listenWhen: (a, b) => a.granted.isEmpty != b.granted.isEmpty,
             listener: (_, i) => _analytics.setUserProperty('payer', i.granted.isEmpty ? 'no' : 'yes'),
@@ -309,15 +320,19 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
           ),
           BlocListener<ProgressCubit, ProgressState>(
             listenWhen: (a, b) => a.highestCleared != b.highestCleared || a.bestStars != b.bestStars,
-            listener: (_, p) {
+            listener: (c, p) {
               _analytics.setUserProperty('level_band', Analytics.levelBand(p.highestCleared));
               _games.submit(Board.highestLevel, p.highestCleared);
               _games.submit(Board.totalStars, _totalStars(p));
+              unawaited(_syncLeaderboard(p, c.read<StreakCubit>().state));
             },
           ),
           BlocListener<StreakCubit, StreakState>(
             listenWhen: (a, b) => a.totalStreakDays != b.totalStreakDays,
-            listener: (_, s) => _games.submit(Board.streakDays, s.totalStreakDays),
+            listener: (c, s) {
+              _games.submit(Board.streakDays, s.totalStreakDays);
+              unawaited(_syncLeaderboard(c.read<ProgressCubit>().state, s));
+            },
           ),
         ],
         child: _InitialSync(

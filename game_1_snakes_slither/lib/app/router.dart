@@ -20,7 +20,6 @@ import '../services/games_service.dart';
 import '../services/firebase_services.dart';
 import '../services/time_guard.dart';
 import '../state/ads_cubit.dart';
-import '../state/compliance_cubit.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/progress_cubit.dart';
@@ -29,7 +28,6 @@ import '../state/streak_cubit.dart';
 import '../state/tutorial_cubit.dart';
 import '../state/wallet_cubit.dart';
 import '../state/wheel_cubit.dart';
-import '../ui/screens/age_gate_screen.dart';
 import '../ui/screens/home_screen.dart';
 import '../ui/screens/leaderboards_screen.dart';
 import '../ui/screens/level_map_screen.dart';
@@ -39,24 +37,7 @@ import '../ui/screens/vip_screen.dart';
 import '../ui/theme/tokens.dart';
 
 GoRouter buildRouter() => GoRouter(
-  // First launch answers the neutral age question before anything else.
-  redirect: (c, st) {
-    final done = c.read<ComplianceCubit>().state.ageGateDone;
-    if (!done && st.matchedLocation != '/age') return '/age';
-    if (done && st.matchedLocation == '/age') return '/';
-    return null;
-  },
   routes: [
-    GoRoute(
-      path: '/age',
-      builder: (c, _) => AgeGateScreen(
-        currentYear: c.read<TimeGuard>().clock.now().year,
-        onSubmit: (y) {
-          c.read<ComplianceCubit>().submitBirthYear(y, currentYear: c.read<TimeGuard>().clock.now().year);
-          c.go('/');
-        },
-      ),
-    ),
     GoRoute(path: '/', builder: (c, _) => const _HomeRoute()),
     GoRoute(path: '/map', builder: (c, _) => const _MapRoute()),
     GoRoute(path: '/settings', builder: (c, _) => const _SettingsRoute()),
@@ -94,7 +75,6 @@ GoRouter buildRouter() => GoRouter(
       path: '/play/:n',
       builder: (c, st) => GameplayRoute(
         levelNumber: int.tryParse(st.pathParameters['n']!) ?? 0,
-        botMode: !kReleaseMode && st.uri.queryParameters['bot'] == 'true',
       ),
     ),
   ],
@@ -187,8 +167,6 @@ class _MapRoute extends StatelessWidget {
       onLevelTap: (n) {
         if (p.isUnlocked(n)) context.go('/play/$n');
       },
-      // A test tool: release builds don't offer it.
-      onBotPlay: kReleaseMode ? null : (n) => context.go('/play/$n?bot=true'),
       onBack: () => context.go('/'),
     );
   }

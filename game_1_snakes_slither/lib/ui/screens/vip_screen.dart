@@ -59,12 +59,17 @@ class VipScreen extends StatelessWidget {
                       child: Container(
                         width: 84,
                         height: 84,
+                        alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _vip,
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF9575CD), _vip],
+                          ),
                           borderRadius: BorderRadius.circular(26),
                           boxShadow: const [BoxShadow(color: Color(0x557E57C2), offset: Offset(0, 8), blurRadius: 18)],
                         ),
-                        child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 48),
+                        child: const _VipCrownIcon(),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -88,7 +93,7 @@ class VipScreen extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.check_circle_rounded, color: AppColors.emerald, size: 22),
+                                  const _CheckCircleIcon(),
                                   const SizedBox(width: 10),
                                   Expanded(child: Text(p, style: AppText.nunito(15))),
                                 ],
@@ -99,7 +104,13 @@ class VipScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     if (price != null)
-                      Text(context.l10n.perMonth(price!), textAlign: TextAlign.center, style: AppText.fredoka(26, color: _vip)),
+                      Text(
+                        context.l10n.perMonth(
+                          price!.replaceFirst(RegExp(r'\s*/\s*(mo|month)\s*$', caseSensitive: false), ''),
+                        ),
+                        textAlign: TextAlign.center,
+                        style: AppText.fredoka(26, color: _vip),
+                      ),
                     const SizedBox(height: 6),
                     Text(
                       context.l10n.vipRenewal,
@@ -179,4 +190,68 @@ class StarterPackPopup extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _VipCrownIcon extends StatelessWidget {
+  const _VipCrownIcon();
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 46, height: 46, child: CustomPaint(painter: _VipCrownPainter()));
+}
+
+class _VipCrownPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final crown = Path()
+      ..moveTo(w * 0.14, h * 0.72)
+      ..lineTo(w * 0.10, h * 0.34)
+      ..lineTo(w * 0.32, h * 0.50)
+      ..lineTo(w * 0.50, h * 0.22)
+      ..lineTo(w * 0.68, h * 0.50)
+      ..lineTo(w * 0.90, h * 0.34)
+      ..lineTo(w * 0.86, h * 0.72)
+      ..close();
+    canvas.drawPath(crown, Paint()..color = const Color(0xFFFFE082));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, h * 0.74, w * 0.72, h * 0.10), const Radius.circular(3)),
+      Paint()..color = Colors.white,
+    );
+    for (final pt in [Offset(w * 0.10, h * 0.31), Offset(w * 0.50, h * 0.19), Offset(w * 0.90, h * 0.31)]) {
+      canvas.drawCircle(pt, 3.2, Paint()..color = Colors.white);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_VipCrownPainter o) => false;
+}
+
+class _CheckCircleIcon extends StatelessWidget {
+  const _CheckCircleIcon();
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 22, height: 22, child: CustomPaint(painter: _CheckCirclePainter()));
+}
+
+class _CheckCirclePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    canvas.drawCircle(c, size.width / 2, Paint()..color = AppColors.emerald);
+    final tick = Path()
+      ..moveTo(size.width * 0.27, size.height * 0.52)
+      ..lineTo(size.width * 0.44, size.height * 0.68)
+      ..lineTo(size.width * 0.74, size.height * 0.34);
+    canvas.drawPath(
+      tick,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CheckCirclePainter o) => false;
 }
