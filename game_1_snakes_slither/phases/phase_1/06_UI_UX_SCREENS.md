@@ -123,6 +123,8 @@ Navigation summary: Splash → Age gate/Consent (first run) → Home ↔ Level M
 ---
 
 ### 5.1 Splash (Launch Intro)
+> **2026-12-20:** new look, new times and no logo at the start: `specs/tech/splash-and-instant-launch.md`. Where the text below differs, that spec wins.
+
 **No loading screen.** Tap icon ⇒ system splash (`splashCanopy` + animated Pip mark) ⇒ Home's first frame ⇒ "Jungle Dawn" intro plays on top of a live, tappable Home. Full spec, timelines and Kotlin/Flutter code: [SPLASH_AND_INSTANT_LAUNCH §7](../../SPLASH_AND_INSTANT_LAUNCH.md#7-game-1--snakes-slither-jungle-dawn).
 - **Modes:** full 1,200 ms (first cold start of the day) · short 450 ms · 150 ms fade (reduce motion). Tap anywhere skips; tap on Play starts the level.
 - **States:** save corrupt ⇒ backup restored before the first frame, message after the intro. Large save migrations run after the intro.

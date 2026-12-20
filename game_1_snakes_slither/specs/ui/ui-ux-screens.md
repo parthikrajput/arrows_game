@@ -76,7 +76,7 @@ Rebuild every Phase 1 screen and popup in the "Light Moss and Natural Stone" loo
 ### 4. Screens
 
 #### 4.1 Splash
-Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. Paper background, gold medallion with Pip waking up, game name, loading bar, the word "LOADING...". No tagline and no other decoration.
+Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It starts as plain paper, without a logo. Then the gold medal with Pip waking up, the game name letter by letter, the loading bar and the word "LOADING...". At the end Pip moves to his stone on Home and the bar becomes PLAY NOW. No tagline and no other decoration.
 
 #### 4.2 Age Gate and consent (No picture)
 - Paper background. One `StoneCard` in the centre, 338 wide. Title "When were you born?" in `popupTitle`, flourish, year wheel, main button "Continue".

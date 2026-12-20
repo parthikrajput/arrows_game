@@ -75,7 +75,7 @@ A new mechanic uses an effect from this list first. A new effect is added only w
 ### 4. Screen effects
 | Place | Effect |
 |---|---|
-| Splash | See `specs/tech/splash-and-instant-launch.md`. No particles |
+| Splash | See `specs/tech/splash-and-instant-launch.md` section 5: one light on the ring, one on the name, a warm glow and 4 sparkles. No other particles |
 | Home, popups with Pip | 4 small gold sparkles, 2.6 s loop |
 | Map, current level | Green glow, 2.4 s loop |
 | Hard level and Rush board | Gold-orange glow, 2.4 s loop, between 70% and 100% |

@@ -3,19 +3,19 @@ Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, ph
 # Spec: Splash and Instant Launch ("Paper Garden" intro)
 
 ## Status
-Approved
+Draft
 
 ## Type
 Improvement
 
 ## Goal
-Keep the instant start (Home ready in 600 ms or less on a mid-tier phone) and give the launch the new light look: paper background, gold medallion, Pip waking up, game name and a gold loading bar.
+Keep the instant start (Home ready in 600 ms or less on a mid-tier phone) and give the launch the new light look: clean paper, a gold medal that appears, Pip lifting his head, the game name arriving letter by letter, and Pip moving from the medal to his stone on Home.
 
 ## Current State
 - Instant start is built: early engine start, system splash, first frame is Home, tap catcher, jank guard.
-- The launch still uses the old dark "Jungle Dawn" look: dark green `#12301F`, leaves that open, sun rays, letters that pop in, a tagline.
-- The new Splash is approved: `design/moss_stone/screens/splash.webp`.
-- The shared launch standard says no loading screen may make the player wait. The approved Splash has a loading bar. Section 5 keeps both: the bar is part of the animation and never adds waiting time.
+- The app has the first paper Splash: a flat Pip mark (Android splash and Flutter frame 0), then medallion, Pip, name and loading bar in 1,200 ms, then a fade to Home.
+- The new animation is drawn on the design canvas: boards "Splash" and "Splash steps" at https://claude.ai/artifact/7NBDLfze8faA8swLcQkuDw. The flat mark at the start was removed there on request.
+- The shared launch standard says no loading screen may make the player wait. Section 5 keeps that: Home can be tapped from the first frame and the bar never adds waiting time.
 
 ## Proposed Change
 Implement the native startup components, early engine initialization, and the "Paper Garden" intro:
@@ -37,7 +37,7 @@ Implement the native startup components, early engine initialization, and the "P
 - **Dependencies:** `androidx.core:core-splashscreen:1.0.1`.
 - **System Theme:**
   - `windowSplashScreenBackground`: `@color/splash_bg` (`#FFF3F1E9`, `paper`).
-  - `windowSplashScreenAnimatedIcon`: `@drawable/splash_mark` (vector on API 23–30, AVD on API 31+). Duration <= 700 ms.
+  - `windowSplashScreenAnimatedIcon`: `@drawable/splash_empty`, a fully transparent vector. Android 12 and later shows the app icon when nothing is set, so an empty picture is needed.
   - `postSplashScreenTheme`: `@style/Theme.Game.Normal` with identical window background color.
 - **Early Engine Boot (`GameApp.kt`):**
   - Flutter engine is spawned in `Application.onCreate` before `MainActivity` creation.
@@ -47,16 +47,13 @@ Implement the native startup components, early engine initialization, and the "P
   - Calls `installSplashScreen()`. Holds system splash via `setKeepOnScreenCondition` until Flutter reports `flutterUiShown == true` (or safety cap of 4,000 ms triggers `W-PERF-004`).
   - Calls `reportFullyDrawn()` when the first Flutter frame renders.
 - **Invisible Handoff (`SplashExit.kt`):**
-  - On API 31+, fades out system splash over 120 ms while applying a 12 px GPU blur to the native icon, smoothly dissolving into Flutter frame 0.
+  - On API 31+, fades out system splash over 120 ms. Both sides are the same plain paper colour, so nothing is seen. No blur is needed.
 
-### 3. Native Animated Vector Drawable (AVD)
-- Canvas: 288x288 dp viewport, artwork contained within the central 192 dp circle.
-- Picture: Pip's coil and head in flat emerald (`#1F8050`, `#0D5634`), cream belly (`#F8F5EA`), amber eyes (`#D99A1C`), inside a gold ring (`#C9973F`). At most 6 colours. No hat. The outer shape does not move.
-- Timeline (<= 600 ms):
-  - 0–200 ms: Eyelids open via path morph.
-  - 200–380 ms: Tongue flicks out and back.
-  - 300–600 ms: A soft light passes once along the gold ring.
-- The rest pose (eyes open, tongue in) has the same place and size as the medallion in Flutter frame 0. Android always puts the system splash mark in the centre of the screen, so frame 0 shows the medallion in the centre too. It then moves up to its final place.
+### 3. System splash picture
+- The system splash shows only the paper colour `#F3F1E9`. No logo, no icon, no moving mark.
+- `drawable/splash_empty.xml`: 288 × 288 dp vector with one transparent path.
+- `drawable/splash_mark.xml` and `drawable-v31/splash_mark.xml` are deleted.
+- iOS launch screen: the same plain paper colour, no picture.
 
 ### 4. Flutter Startup Pipeline (`main()`)
 1. **Pre-`runApp` (strictly <= 50 ms):**
@@ -67,57 +64,73 @@ Implement the native startup components, early engine initialization, and the "P
    - Resolve `IntroPlan` and execute `runApp(GameApp(intro: intro))`.
 2. **Deferred Work Post-Frame 1:**
    - *Stage A (Light, post-frame callback):* Attach Crashlytics to buffered errors; activate cached Remote Config values; listen to IAP purchase stream; record `StartupTrace`.
-   - *Stage B (Heavy, runs after intro completes or at 1,500 ms):* UMP consent update; MobileAds initialization and ad preload; Remote Config background fetch (applies next session); Home audio and music preload; silent `games_services` sign-in; next-level data prefetch.
+   - *Stage B (Heavy, runs after intro completes or at 2,800 ms, so heavy work never starts during the intro):* UMP consent update; MobileAds initialization and ad preload; Remote Config background fetch (applies next session); Home audio and music preload; silent `games_services` sign-in; next-level data prefetch.
 
 ### 5. Intro: "Paper Garden"
 The class keeps its name (`JungleDawnIntro`) so the routes and tests do not change.
 
-**Layout (390 × 844 dp)**
+**Layout at 1,900 ms (390 × 844 dp)**
 | Part | Place | Details |
 |---|---|---|
-| Paper | full screen | `paper` colour + paper picture + corner ferns |
-| Medallion | 300 × 259 at (45, 148) | Gold ring with laurel leaves |
-| Pip | 197 × 217 at (96, 150) | `rise` clip: wakes and lifts his head |
-| Game name | 270 × 97 at (60, 436) | Picture. Spoken label "Snakes Slither" |
+| Paper | full screen | `paper` colour + paper picture + corner leaves |
+| Medal | 300 × 259 at (45, 148) | Two pictures: ring, and laurel leaves |
+| Pip | 197 × 217 at (96.5, 150) | Wakes and lifts his head |
+| Game name | 270 × 97 at (60, 436) | 12 letter pictures. Spoken label "Snakes Slither" once |
 | Loading bar | 184 × 15 at (103, 762) | Track `#5E431A` to `#86642D`, fill `kProgress`, corner 8 |
 | "LOADING..." | centred, y 785 | Serif 13 / 18, `bronze`, translated |
 
-No tagline, no leaves in front, no sun rays, no other decoration.
+No tagline, no flat logo, no leaves in front, no sun rays.
 
 **Modes**
 | Mode | When | Length |
 |---|---|---|
-| Full | First start ever, and first cold start of each day | 1,200 ms |
+| Full | First start ever, and first cold start of each day | 2,620 ms |
 | Short | Other cold starts on the same day | 450 ms |
 | Fade | Reduce Motion | 150 ms |
 
-**Full mode timeline**
+**Full mode timeline** (times in ms; "pop" = goes a little past the end and comes back)
 | Track | Time | What happens |
 |---|---|---|
-| `medal` | 0–250 ms | Medallion moves from the screen centre up to its final place and grows to full size; the flat mark fades into the picture in the first 120 ms |
-| `rise` | 0–900 ms | Pip lifts his head (the clip is played faster to fit) |
-| `title` | 150–500 ms | Game name fades in and moves up 8 dp |
-| `bar` | 100–1,000 ms | The bar fills from 0 to 100% |
-| `dots` | 100–1,000 ms | Dots after "LOADING" change every 300 ms |
-| `leave` | 1,000–1,200 ms | Medallion, name and bar fade; Home's Pip, tiles and PLAY NOW fade in on the same paper |
+| `paper` | 0–260 | Starts as plain paper. A paper layer over the medal fades out |
+| `medal` | 40–560 | Medal and Pip together: size 80% to 100%, up 34 dp, pop |
+| `laurel` | 380–860 | Laurel leaves grow from bottom to top |
+| `rise` | 250–1,250 | Pip lifts his head, 20 frames |
+| `ringLight` | 520–1,240 | A light runs once round the gold ring |
+| `snake` | 620–1,260 | S N A K E: each letter fades in, moves up 26 dp, size 80% to 100%, pop, 340 ms each, 75 ms apart |
+| `slither` | 960–1,512 | S L I T H E R: each letter comes from 9 dp left and goes up 7 dp, down 4 dp, then rests, like a snake; 300 ms each, 42 ms apart |
+| `glow` | 1,000–1,300 | Warm gold glow behind the medal grows, then stays at 55% |
+| `sparkle` | 1,180–1,970 | 4 gold sparkles, one after another, 430 ms each |
+| `shine` | 1,340–1,860 | One light passes over the name from left to right |
+| `bar` | 180–420 in, 380–1,950 fill | Bar fades in and fills: 4% to 62% at 1,200, then to 100% |
+| `dots` | 180–2,000 | Dots after "LOADING" blink, 900 ms loop |
+| `leave` | 2,000–2,260 | Medal grows to 107% and fades; name moves up 14 dp and fades |
+| `pipHome` | 2,000–2,480 | The same Pip moves from the medal to his place on Home: 197 × 217 at (96.5, 150) to 270 × 297.5 at (59.8, 307) |
+| `stone` | 2,050–2,460 | Home's stone, ferns and glow come up 36 dp |
+| `button` | 1,990–2,330, label 2,200–2,400 | Loading bar grows into the PLAY NOW button (244 × 66 at (73, 718)), then its words fade in |
+| `top` | 2,120–2,420 | Level and coin pills come down 18 dp |
+| `tiles` | 2,160–2,620 | Left tiles come from the left, right tiles from the right, 40 dp, 70 ms apart, 320 ms each |
 
-- **Short:** medallion and name are already in place, the bar fills in 300 ms, then the 150 ms change to Home. Pip shows his still picture.
-- **Fade:** still picture, then a 150 ms change to Home. No moving bar.
-- One light haptic when PLAY NOW appears. No sound is needed.
+- **Short:** medal, laurel, name and still Pip are already in place, the bar fills in 300 ms, then a 150 ms fade to Home.
+- **Fade:** the still picture, then a 150 ms change to Home. No moving parts.
+- One light haptic when PLAY NOW is ready. No sound is needed.
+- Only transforms and opacity move. The ring light, the shine and the glow are ready-made pictures or gradients with a mask, with no blur while moving.
+- Low tier and Battery Saver: Pip's still picture, and no `ringLight`, `sparkle` or `glow`. All other times stay the same.
 
-**Pictures for frame 0:** decoding of `paper`, `medallion`, `still_rise` and `title` starts right after `runApp`. Frame 0 uses the flat paper colour and the flat mark (drawn in code), so it never waits for a picture. Each picture fades in when it is ready.
+**Pip is one picture all the way.** The intro draws Pip on top, and Home's own Pip and stone stay hidden until the intro ends. At the end both are in the same place, so the change cannot be seen. After that Home's `idle` clip starts from its first frame.
+
+**Pictures for frame 0:** frame 0 is the plain paper colour, so it never waits for a picture. Decoding of the paper, ring, laurel, rise frames and letters starts right after `runApp`. If the ring is not ready at 40 ms, the medal starts when it is ready, but never later than 300 ms; after that the intro runs in Short mode.
 
 **The loading bar**
 - It follows the animation clock only. It does not measure real loading.
 - Home is already built and can be tapped under it. The bar never makes the intro longer. If loading is slow, the system splash stays, not the bar.
-- If the intro is skipped, the bar jumps to full and fades.
+- If the intro is skipped, everything goes to its end place on Home within 120 ms.
 
 **First run:** the same full intro, then the Age Gate card comes up from the bottom in place of Home's buttons.
 
 ### 6. Interactive Tap Catcher & Skip Mechanics
 - `IntroTapCatcher` covers the viewport while the intro runs:
   - Any tap during the intro calls `intro.skip()`, accelerating the animation to its conclusion within 120 ms.
-  - If a tap lands within the **final bounding rectangle** of the Play button, it immediately registers and launches the next level without losing the user's action.
+  - If a tap lands within the **final bounding rectangle** of the Play button (also while only the loading bar is shown there), it immediately registers and launches the next level without losing the user's action.
   - Android Back button during intro accelerates to end state rather than exiting the application.
 
 ### 7. Jank Guard
@@ -129,20 +142,20 @@ All items initialized with status **"Not run"**:
 - SPL-01: Cold start from launcher displays system splash immediately with zero white/black flashes.
 - SPL-02: Cold start TTID measured within budgets across low, mid, and high reference devices.
 - SPL-03: Warm and hot starts restore Home in <= 300 ms without replaying intro.
-- SPL-04: In frame 0 the medallion is within 1 dp and 2% size of the system splash mark, on the same paper colour.
-- SPL-05: Native splash handoff executes 120 ms fade with GPU blur on API 31+.
+- SPL-04: From the first pixel to 40 ms only plain paper is seen: no app icon, no flat logo, on Android 8, 11, 12 and 14, with the same paper colour on both sides.
+- SPL-05: Native splash handoff fades in 120 ms with no visible change on API 31+.
 - SPL-06: The full intro follows the timeline and ends exactly on the Home layout.
 - SPL-07: Second cold start of the day plays the 450 ms short intro with Pip's still picture.
-- SPL-08: Tapping Play button at 100 ms, 300 ms, or 600 ms launches the level without lost taps.
+- SPL-08: Tapping Play button at 100 ms, 600 ms, 1,500 ms, or 2,200 ms launches the level without lost taps.
 - SPL-09: Tapping elsewhere or pressing Back skips intro in <= 120 ms without exiting app.
 - SPL-10: First run ends intro on Age Gate; UMP consent form displays only after Age Gate submission.
 - SPL-11: OS "Remove animations" or in-game Reduce Motion triggers 150 ms fade mode.
 - SPL-12: Airplane mode cold start matches online launch timings.
 - SPL-13: Logcat verifies Remote Config fetch, ads, audio, and leaderboards defer past frame 1.
-- SPL-14: Low-tier intro achieves 60 fps with jank < 1%; if the `rise` clip cannot keep up, the still picture is used.
+- SPL-14: Low-tier intro achieves 60 fps with jank < 1%, with Pip's still picture.
 - SPL-15: 120 Hz displays render intro at 120 fps with identical total duration.
 - SPL-16: Simulated startup delay triggers jank guard skip and logs `W-PERF-005`.
-- SPL-17: Backgrounding app at 300 ms and resuming immediately jumps to Home end state.
+- SPL-17: Backgrounding app at 300 ms or 2,200 ms and resuming immediately jumps to Home end state.
 - SPL-18: Rotating or resizing during intro completes intro and relayouts Home.
 - SPL-19: Corrupt save file restores backup and displays notification after intro completes.
 - SPL-20: Exceptions thrown in first 200 ms are buffered and transmitted to Crashlytics.
@@ -152,29 +165,47 @@ All items initialized with status **"Not run"**:
 - SPL-24: The intro and its pictures are removed after it ends.
 - SPL-25: With the loading bar on, time to a usable Home is the same as with it off (within 20 ms).
 - SPL-26: A phone in dark mode shows the same light splash, with no dark flash.
+- SPL-27: When the intro ends, Pip, the stone and PLAY NOW do not jump by even 1 dp.
+- SPL-28: A screen reader says "Snakes Slither" once, not letter by letter.
+- SPL-29: The layout and the move to Home are right at 360, 390 and 430 dp width and on a tablet.
 
 ## Affected Files
 - `android/app/src/main/res/values/` colours and splash theme (`splash_bg`, dark status bar icons), and `values-night` if present (same light values)
-- `android/app/src/main/res/drawable/splash_mark.xml`, `drawable-v31/splash_mark.xml`
-- `ios/Runner/Base.lproj/LaunchScreen.storyboard`
-- `lib/ui/intro/jungle_dawn.dart`
+- `android/app/src/main/res/drawable/splash_empty.xml` (new); `drawable/splash_mark.xml` and `drawable-v31/splash_mark.xml` (deleted)
+- `ios/Runner/Base.lproj/LaunchScreen.storyboard` (no picture)
+- `lib/ui/intro/jungle_dawn.dart` (new timeline; the flat mark in code is removed)
+- `lib/ui/screens/home_screen.dart` (a way to hide Pip, stone and tiles while the intro draws them)
+- `lib/app/app.dart` (start time of heavy work)
+- `assets/images/hero/splash/`: new pictures, see the list below
 - `lib/l10n/app_en.arb`, `app_gu.arb`, `app_hi.arb` ("Loading")
 - `test/intro_test.dart`
-- No change: `GameApp.kt`, `MainActivity.kt`, `SplashExit.kt`, tap catcher, jank guard
+- `SplashExit.kt` (no blur)
+- No change: `GameApp.kt`, `MainActivity.kt`, tap catcher, jank guard
+
+**New pictures** (`assets/images/hero/splash/`, about 0.5 MB together, cut from the approved art)
+| File | Size | Use |
+|---|---|---|
+| `ring.webp` | 1000 × 862 | Medal without the leaves |
+| `laurel.webp` | 1000 × 862 | Laurel leaves only, same frame |
+| `ring_mask.webp` | 500 × 431 | Shape of the ring for the moving light |
+| `rise_sheet.webp` | 1760 × 1548, 5 × 4 frames | Pip lifting his head. Frames follow the intro clock, so skipping works |
+| `s1 n1 a1 k1 e1`, `s2 l2 i2 t2 h2 e2 r2` `.webp` | one letter each | Letters of SNAKE and SLITHER |
+
+`title.webp` stays: it is the mask for `shine` and the picture for Short and Fade. `medallion.webp` stays for Short and Fade.
 
 ## Design
 - Screens affected: Splash, the change to Home, and the Age Gate on first run.
-- Reference: `design/moss_stone/screens/splash.webp`, `design/moss_stone/canvas/Main.dc.html`.
-- Platform differences: iOS has a still launch screen (no moving mark). Android 12 and later has the animated mark.
+- Reference: canvas boards "Splash" (plays in a 6 second loop) and "Splash steps" (8 pictures with times). `design/moss_stone/screens/splash.webp` is still right for the look at 1,900 ms.
+- Platform differences: none. Android and iOS both start with plain paper.
 
 ## Risks
-- The `rise` clip may not be decoded in time. Show the still picture until it is. Never wait for it.
-- A 1,200 ms bar is short. Players may not notice it. Making it longer would break the launch standard.
-- The system splash mark is flat and the medallion is detailed. The 120 ms fade must hide the difference.
+- 2,620 ms is longer than the 1,200 ms of the shared launch standard. Home can still be tapped from the first frame, and the full animation plays once a day, but a player who does not tap sees Home 1.4 seconds later than today.
+- Many pictures at the start can be slow on a 2 GB phone. The new files are about 0.5 MB. Measure decoding on the Low tier device.
+- Plain paper with no logo can look empty if the start is slow. The start budgets in section 1 matter more now.
 
 ## Open Questions
-1. **Loading bar.** This spec treats it as part of the animation (see section 5). Is that fine?
-2. `SPLASH_AND_INSTANT_LAUNCH.md` §7 (shared by all four games) still describes the old dark intro for this game. Update it when this spec is approved?
+1. **2,620 ms, once a day.** Recommended. Is it fine, or should it be shorter?
+2. `SPLASH_AND_INSTANT_LAUNCH.md` §7 is shared by all four games. It has a note that points here; its text for the other games is not changed.
 
 ## Implementation Notes
 - 2026-11-01: Done: GameApp.kt starts the engine and Dart in Application.onCreate with tier and start time args; MainActivity installs the SplashScreen API splash (splash_bg #12301F, splash_mark), holds it until Flutter's first frame (4 s cap), reportFullyDrawn, SplashExit 120 ms fade with blur on API 31+; Flutter "Jungle Dawn" intro (lib/ui/intro/jungle_dawn.dart): full / short / fade modes, tap catcher letting Play through, Back and other taps skip in ≤120 ms, jank guard (W-PERF-005), cold-start TTID check (W-PERF-004), system bar style switch.
@@ -187,3 +218,4 @@ All items initialized with status **"Not run"**:
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-20 | Launch look changed from dark "Jungle Dawn" to the light paper Splash with medallion, Pip and loading bar; speed limits unchanged; status back to Draft | New approved design | user
+- 2026-12-20 | New full animation (2,620 ms): medal, laurel, letters one by one, Pip and the loading bar move into Home. The flat logo at the start is removed, also from the system splash. Heavy start work moves from 1,500 to 2,800 ms. Status back to Draft | New splash design on the canvas; user did not like the flat logo | user

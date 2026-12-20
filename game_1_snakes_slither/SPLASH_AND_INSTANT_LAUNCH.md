@@ -587,6 +587,8 @@ All four intros follow the same beat structure, so the shared engine, QA and tim
 
 ## 7. Game 1 — Snakes Slither: "Jungle Dawn"
 
+> **2026-12-20:** Snakes Slither now uses a light paper intro with plain paper as the system splash (no mark). See `specs/tech/splash-and-instant-launch.md`. Where this section or §4.6, §4.7 and §5.10 differ for this game, that spec wins.
+
 **Concept:** the app opens in the dark of the jungle canopy. Pip, coiled in the logo, opens their eyes, uncoils and slithers out; the canopy parts like curtains and dawn light floods the garden, turning the deep green into Home's soft sage.
 
 ### 7.1 Tokens
