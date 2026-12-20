@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:io' show gzip;
-import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:puzzle_core/puzzle_core.dart';
+
+import 'level_loader_io.dart' if (dart.library.js_interop) 'level_loader_web.dart' as loader;
 
 /// Phase 1 levels from assets/levels/phase_1.json.gz (schema v3). The level
 /// designer owns that file; it must pass
@@ -42,11 +42,12 @@ class LevelRepository {
     final mainBytes = main.buffer.asUint8List(main.offsetInBytes, main.lengthInBytes);
     final altBytes = alt?.buffer.asUint8List(alt.offsetInBytes, alt.lengthInBytes);
     return LevelRepository(
-      await Isolate.run(() => applyOverrides(
-            _parse(_gunzip(mainBytes)),
-            altBytes == null ? const [] : _parse(_gunzip(altBytes)),
-            overrides,
-          )),
+      await loader.decodeAndMergeLevels(
+        mainBytes: mainBytes,
+        altBytes: altBytes,
+        overrides: overrides,
+        applyOverrides: applyOverrides,
+      ),
     );
   }
 
@@ -57,11 +58,6 @@ class LevelRepository {
       return null;
     }
   }
-
-  static String _gunzip(Uint8List bytes) => utf8.decode(gzip.decode(bytes));
-
-  static List<Map<String, dynamic>> _parse(String json) =>
-      ((jsonDecode(json) as Map<String, dynamic>)['levels'] as List).cast<Map<String, dynamic>>();
 
   /// Replaces each level in [overrides] with the alternate of the same
   /// number. Alternates are validated in CI like the main file.

@@ -148,15 +148,13 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     LaunchInfo.channel.setMethodCallHandler((call) async {
       if (call.method == 'memoryPressure') _onMemoryPressure();
     });
-    // Silent sign-in and the ad SDK wait until Home is on screen.
+    // Stage A (light): logging & Remote Config after Frame 1.
+    // Stage B (heavy): ads, board art & Games sign-in wait until the
+    // intro finishes or 2,800 ms elapses so the intro never janks.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      BoardArt.load();
-      _games.signIn();
       if (widget.startServices) _startServices();
-      // Ads start only once the age question is answered (first launch).
-      final c = ComplianceCubit(widget.store).state;
-      if (c.ageGateDone) startAds(underAge: c.underAge);
     });
+    _stageBTimer = Timer(const Duration(milliseconds: 2800), _runStageB);
     _dayTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDay());
   }
 
@@ -214,8 +212,22 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   /// Clock moved back (anti-cheat lock), in whole hours.
   void _onTimeTravel(Duration back) => _analytics.log('time_lock', {'delta_h': back.inHours});
 
-  /// After the intro: tell the player if the save had to be restored.
+  Timer? _stageBTimer;
+  bool _stageBStarted = false;
+
+  void _runStageB() {
+    if (_stageBStarted || !mounted) return;
+    _stageBStarted = true;
+    _stageBTimer?.cancel();
+    BoardArt.load();
+    _games.signIn();
+    final c = ComplianceCubit(widget.store).state;
+    if (c.ageGateDone) startAds(underAge: c.underAge);
+  }
+
+  /// After the intro: start Stage B heavy work and tell the player if the save had to be restored.
   void _onIntroDone() {
+    _runStageB();
     if (!widget.store.restoredFromBackup) return;
     final c = _router.routerDelegate.navigatorKey.currentContext;
     if (c == null) return;
@@ -249,6 +261,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   @override
   void dispose() {
+    _stageBTimer?.cancel();
     _dayTimer?.cancel();
     _life.dispose();
     WidgetsBinding.instance.removeObserver(_memory);
@@ -408,6 +421,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
                     mode: _intro,
                     playKey: AppKeys.homePlay,
                     particles: QualityProfile.of(_perf.tier).introParticles,
+                    lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
                     onJank: (ms) => AppLogger.instance.warn('perf', LogCodes.perfIntroJankGuard, 'intro jank guard', {
                       'ms': ms,
                       'tier': _perf.tier.name,

@@ -1636,4 +1636,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get refresh => 'Refresh';
+
+  @override
+  String get problemReportTitle => 'Snakes Slither problem report';
+
+  @override
+  String problemReportId(String id) {
+    return 'Report ID: $id';
+  }
+
+  @override
+  String problemReportVersion(String version) {
+    return 'Version: $version';
+  }
+
+  @override
+  String problemReportPlatform(String platform) {
+    return 'Platform: $platform';
+  }
+
+  @override
+  String problemReportHighestLevel(int level) {
+    return 'Highest level: $level';
+  }
+
+  @override
+  String problemReportLanguage(String language) {
+    return 'Language: $language';
+  }
 }

@@ -1,5 +1,6 @@
 // OWNER: UI agent. Launch intro "Paper Garden" over the live Home screen:
-// paper, gold medallion, Pip lifting his head, the game name and a gold bar.
+// plain paper frame 0, gold medallion, Pip lifting his head, game name,
+// gold loading bar, and Pip moving to his stone on Home.
 // The bar follows the animation clock only; nothing ever waits for it.
 // Spec: specs/tech/splash-and-instant-launch.md §5.
 import 'dart:math' as math;
@@ -16,7 +17,7 @@ import '../widgets/art.dart';
 import '../widgets/common.dart';
 
 enum IntroMode {
-  /// 1,200 ms: first install and first cold start of each day.
+  /// 2,620 ms: first install and first cold start of each day.
   full,
 
   /// 450 ms: later cold starts the same day (Pip keeps his still picture).
@@ -28,7 +29,7 @@ enum IntroMode {
 
 extension on IntroMode {
   Duration get length => switch (this) {
-    IntroMode.full => const Duration(milliseconds: 1200),
+    IntroMode.full => const Duration(milliseconds: 2620),
     IntroMode.short => const Duration(milliseconds: 450),
     IntroMode.fade => const Duration(milliseconds: 150),
   };
@@ -38,6 +39,7 @@ extension on IntroMode {
 const splashPaper = AppColors.paper;
 const kIntroLogo = 'assets/images/hero/title.webp';
 const _medallion = 'assets/images/hero/medallion.webp';
+const _halo = 'assets/images/hero/halo.webp';
 
 /// Plays the intro over [child] (the live app). Home is interactive from
 /// frame one: a tap on the Play button (found by [playKey]) goes straight
@@ -49,6 +51,7 @@ class JungleDawnIntro extends StatefulWidget {
     required this.child,
     required this.playKey,
     this.particles = 28,
+    this.lowTier = false,
     this.onJank,
     this.onDone,
     this.guardJank = true,
@@ -58,6 +61,9 @@ class JungleDawnIntro extends StatefulWidget {
   final Widget child;
   final Key playKey;
   final int particles;
+
+  /// Low tier and Battery Saver show Pip's still picture and skip extra glow/sparkles.
+  final bool lowTier;
 
   /// Called with the slow frame's span when the jank guard aborts.
   final void Function(int ms)? onJank;
@@ -76,6 +82,7 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
   bool _done = false;
   bool _guarding = false;
   bool _observing = false;
+  bool _hapticFired = false;
   int _framesSeen = 0;
 
   @override
@@ -87,6 +94,7 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     _c.addStatusListener((st) {
       if (st == AnimationStatus.completed) _finish();
     });
+    _c.addListener(_checkHaptic);
     _c.forward();
     if (widget.guardJank) {
       SchedulerBinding.instance.addTimingsCallback(_jankGuard);
@@ -99,6 +107,15 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
       WidgetsBinding.instance.addObserver(this);
       _observing = true;
     });
+  }
+
+  void _checkHaptic() {
+    if (_hapticFired || widget.mode != IntroMode.full) return;
+    final ms = _c.value * widget.mode.length.inMilliseconds;
+    if (ms >= 2330) {
+      _hapticFired = true;
+      HapticFeedback.lightImpact();
+    }
   }
 
   @override
@@ -155,6 +172,7 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     _stopGuard();
     _stopObserving();
     _life.dispose();
+    _c.removeListener(_checkHaptic);
     _c.dispose();
     super.dispose();
   }
@@ -180,7 +198,13 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Started early; frame 0 itself never waits for a picture.
-    for (final path in [kIntroLogo, _medallion, PaperBackground.path(PaperStyle.plain), PipView.still(PipPose.rise)]) {
+    for (final path in [
+      kIntroLogo,
+      _medallion,
+      _halo,
+      PaperBackground.path(PaperStyle.plain),
+      PipView.still(PipPose.rise),
+    ]) {
       precacheImage(AssetImage(path), context);
     }
   }
@@ -198,7 +222,9 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
             onTap: skip,
             child: AnimatedBuilder(
               animation: _c,
-              builder: (_, _) => _Scene(tl: _Timeline(_c.value * widget.mode.length.inMilliseconds, widget.mode)),
+              builder: (_, _) => _Scene(
+                tl: _Timeline(_c.value * widget.mode.length.inMilliseconds, widget.mode, lowTier: widget.lowTier),
+              ),
             ),
           ),
         ),
@@ -247,31 +273,70 @@ class _RenderTapCatcher extends RenderProxyBox {
 
 double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
 
-/// The tracks of spec §5, each 0..1 for the time [ms].
+/// The tracks of spec §5 ("Paper Garden", 2,620 ms full mode), each 0..1 for [ms].
 class _Timeline {
-  const _Timeline(this.ms, this.mode);
+  const _Timeline(this.ms, this.mode, {this.lowTier = false});
   final IntroMode mode;
   final double ms;
+  final bool lowTier;
 
   bool get full => mode == IntroMode.full;
+  bool get short => mode == IntroMode.short;
   bool get fade => mode == IntroMode.fade;
 
-  double get medal => full ? Curves.easeOutCubic.transform(_seg(ms, 0, 250)) : 1;
+  /// 0..260 ms: starts as plain paper; paper layer over the medal fades out.
+  double get paperVeil => full ? 1 - _seg(ms, 0, 260) : 0;
 
-  /// The picture covers the flat mark, so nothing waits for decoding.
-  double get picture => full ? _seg(ms, 0, 120) : 1;
-  double get title => full ? Curves.easeOut.transform(_seg(ms, 150, 500)) : 1;
+  /// 40..560 ms: medal and Pip scale 0.80 -> 1.00, move up 34 dp, with pop.
+  double get medal => full ? Curves.easeOutBack.transform(_seg(ms, 40, 560)) : 1;
 
-  double get bar => switch (mode) {
-    IntroMode.full => Curves.easeInOut.transform(_seg(ms, 100, 1000)),
-    IntroMode.short => Curves.easeInOut.transform(_seg(ms, 0, 300)),
-    IntroMode.fade => 1,
-  };
+  /// 380..860 ms: laurel leaves reveal bottom to top.
+  double get laurel => full ? Curves.easeOutCubic.transform(_seg(ms, 380, 860)) : 1;
+
+  /// 520..1240 ms: light runs once round the gold ring.
+  double get ringLight => (full && !lowTier) ? _seg(ms, 520, 1240) : 0;
+
+  /// 620..1260 ms (SNAKE) + 960..1512 ms (SLITHER) title reveal.
+  double get snakeTitle => full ? Curves.easeOutBack.transform(_seg(ms, 620, 1260)) : 1;
+  double get slitherTitle => full ? Curves.easeOutCubic.transform(_seg(ms, 960, 1512)) : 1;
+
+  /// 1000..1300 ms: warm gold glow grows behind medal, settles at 55%.
+  double get glow => (full && !lowTier)
+      ? (ms < 1300 ? Curves.easeOut.transform(_seg(ms, 1000, 1300)) : 1 - 0.45 * _seg(ms, 1300, 1700))
+      : 0;
+
+  /// 1180..1970 ms: 4 gold sparkles, 430 ms each.
+  double get sparkle => (full && !lowTier) ? _seg(ms, 1180, 1970) : 0;
+
+  /// 1340..1860 ms: light sweep across the game name.
+  double get shine => (full && !lowTier) ? _seg(ms, 1340, 1860) : 0;
+
+  /// 180..420 ms fade in; 380..1950 ms fill (4% -> 62% at 1200 -> 100%).
+  double get barOpacity => full ? _seg(ms, 180, 420) * (1 - _seg(ms, 1990, 2200)) : 1;
+
+  double get bar {
+    if (short) return Curves.easeInOut.transform(_seg(ms, 0, 300));
+    if (fade) return 1;
+    if (ms <= 380) return 0.04;
+    if (ms <= 1200) return 0.04 + 0.58 * Curves.easeOut.transform(_seg(ms, 380, 1200));
+    return 0.62 + 0.38 * Curves.easeInOut.transform(_seg(ms, 1200, 1950));
+  }
+
   int get dots => 1 + (ms ~/ 300) % 3;
 
-  /// Everything fades and the live Home shows through.
-  double get leave => switch (mode) {
-    IntroMode.full => Curves.easeInOut.transform(_seg(ms, 1000, 1200)),
+  /// 2000..2260 ms: medal grows to 107% & fades; name moves up 14 dp & fades.
+  double get leaveMedal => switch (mode) {
+    IntroMode.full => Curves.easeInOut.transform(_seg(ms, 2000, 2260)),
+    IntroMode.short => Curves.easeInOut.transform(_seg(ms, 300, 450)),
+    IntroMode.fade => _seg(ms, 0, 150),
+  };
+
+  /// 2000..2480 ms: Pip moves from medal (96.5, 150, 197x217) to Home (59.8, 307, 270x297.5).
+  double get pipHome => full ? Curves.easeInOutCubic.transform(_seg(ms, 2000, 2480)) : 0;
+
+  /// 2420..2620 ms: final handoff fade so live Home underneath takes over seamlessly.
+  double get sceneOut => switch (mode) {
+    IntroMode.full => _seg(ms, 2420, 2620),
     IntroMode.short => Curves.easeInOut.transform(_seg(ms, 300, 450)),
     IntroMode.fade => _seg(ms, 0, 150),
   };
@@ -285,7 +350,7 @@ class _Scene extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Opacity(
-      opacity: 1 - tl.leave,
+      opacity: 1 - tl.sceneOut,
       child: PaperBackground(
         child: LayoutBuilder(
           builder: (_, box) {
@@ -294,96 +359,182 @@ class _Scene extends StatelessWidget {
             final x0 = (size.width - 390 * k) / 2, y0 = (size.height - 844 * k) / 2;
             Widget at(double x, double y, double w, double h, Widget child) =>
                 Positioned(left: x0 + x * k, top: y0 + y * k, width: w * k, height: h * k, child: child);
-            // The system splash shows its mark in the screen centre, so the
-            // medallion starts there and moves up to its place.
-            final lift = (1 - tl.medal) * (422 - 277.5);
+
+            final medalScale = tl.full ? (0.80 + 0.20 * tl.medal) * (1 + 0.07 * tl.leaveMedal) : 1.0;
+            final medalLift = tl.full ? (1 - tl.medal.clamp(0.0, 1.0)) * 34 : 0.0;
+            final medalAlpha = (1 - tl.paperVeil) * (1 - tl.leaveMedal);
+
+            // Pip moves from (96.5, 150, 197x217) to Home (59.8, 307, 270x297.5).
+            final pT = tl.pipHome;
+            final pipX = ui.lerpDouble(96.5, 59.8, pT)!;
+            final pipY = ui.lerpDouble(150 + medalLift, 307, pT)!;
+            final pipW = ui.lerpDouble(197, 270, pT)!;
+            final pipH = ui.lerpDouble(217, 297.5, pT)!;
+            final pipScale = pT > 0 ? 1.0 : (tl.full ? 0.80 + 0.20 * tl.medal : 1.0);
+
             return Stack(
               children: [
-                at(
-                  51.5,
-                  134 + lift,
-                  288,
-                  288,
-                  Transform.scale(
-                    scale: 1.389 * (.72 + .28 * tl.medal),
-                    child: const CustomPaint(painter: _FlatMark()),
+                if (tl.glow > 0)
+                  at(
+                    25,
+                    118 + medalLift,
+                    340,
+                    320,
+                    Opacity(
+                      opacity: (tl.glow * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
+                      child: Image.asset(_halo, fit: BoxFit.contain, excludeFromSemantics: true),
+                    ),
                   ),
-                ),
                 at(
                   45,
-                  148 + lift,
+                  148 + medalLift,
                   300,
                   259,
-                  Transform.scale(
-                    scale: .72 + .28 * tl.medal,
-                    child: Image.asset(
-                      _medallion,
-                      opacity: AlwaysStoppedAnimation(tl.picture),
-                      fit: BoxFit.fill,
-                      excludeFromSemantics: true,
-                      gaplessPlayback: true,
-                      filterQuality: FilterQuality.medium,
+                  Opacity(
+                    opacity: medalAlpha.clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: medalScale,
+                      child: ClipRect(
+                        clipper: _BottomUpClipper(tl.laurel),
+                        child: Image.asset(
+                          _medallion,
+                          fit: BoxFit.fill,
+                          excludeFromSemantics: true,
+                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
+                        ),
+                      ),
                     ),
                   ),
                 ),
+                if (tl.ringLight > 0 && tl.ringLight < 1)
+                  at(
+                    45,
+                    148 + medalLift,
+                    300,
+                    259,
+                    Opacity(
+                      opacity: (math.sin(tl.ringLight * math.pi) * 0.55 * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
+                      child: Transform.rotate(
+                        angle: tl.ringLight * math.pi * 2,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: SweepGradient(
+                              colors: [
+                                Colors.transparent,
+                                AppColors.gold.withValues(alpha: 0.5),
+                                Colors.transparent,
+                              ],
+                              stops: const [0.0, 0.15, 0.3],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 at(
-                  96.5,
-                  150 + lift,
-                  197,
-                  217,
-                  Transform.scale(
-                    scale: .72 + .28 * tl.medal,
-                    child: tl.full
-                        ? Opacity(
-                            opacity: tl.picture,
-                            child: PipView(PipPose.rise, width: 197 * k),
-                          )
-                        : Image.asset(PipView.still(PipPose.rise), excludeFromSemantics: true, gaplessPlayback: true),
+                  pipX,
+                  pipY,
+                  pipW,
+                  pipH,
+                  Opacity(
+                    opacity: (1 - tl.paperVeil).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: pipScale,
+                      child: (tl.full && !tl.lowTier)
+                          ? PipView(PipPose.rise, width: pipW * k)
+                          : Image.asset(
+                              PipView.still(PipPose.rise),
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true,
+                              gaplessPlayback: true,
+                            ),
+                    ),
                   ),
                 ),
                 at(
                   60,
-                  436 + 8 * (1 - tl.title),
+                  436 + 26 * (1 - tl.snakeTitle) - 14 * tl.leaveMedal,
                   270,
                   97,
                   Opacity(
-                    opacity: tl.title,
-                    child: Image.asset(
-                      kIntroLogo,
-                      fit: BoxFit.fill,
-                      semanticLabel: 'Snakes Slither',
-                      gaplessPlayback: true,
-                      filterQuality: FilterQuality.medium,
+                    opacity: (tl.snakeTitle.clamp(0.0, 1.0) * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: tl.full ? 0.80 + 0.20 * tl.snakeTitle : 1.0,
+                      child: Semantics(
+                        label: 'Snakes Slither',
+                        child: ExcludeSemantics(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.asset(
+                                kIntroLogo,
+                                fit: BoxFit.fill,
+                                gaplessPlayback: true,
+                                filterQuality: FilterQuality.medium,
+                              ),
+                              if (tl.shine > 0 && tl.shine < 1)
+                                FractionallySizedBox(
+                                  widthFactor: 0.32,
+                                  alignment: Alignment(-1.4 + 2.8 * tl.shine, 0),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          Colors.transparent,
+                                          Colors.white.withValues(alpha: 0.35),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                if (!tl.fade) ...[
+                if (tl.sparkle > 0 && tl.sparkle < 1)
+                  ..._sparkles(x0, y0, k, tl.sparkle * (1 - tl.leaveMedal)),
+                if (!tl.fade && tl.barOpacity > 0) ...[
                   at(
                     103,
                     762,
                     184,
                     15,
-                    ExcludeSemantics(
-                      child: ProgressBar(value: tl.bar, height: 15 * k, dark: true),
+                    Opacity(
+                      opacity: tl.barOpacity.clamp(0.0, 1.0),
+                      child: ExcludeSemantics(
+                        child: ProgressBar(value: tl.bar, height: 15 * k, dark: true),
+                      ),
                     ),
                   ),
                   Positioned(
                     left: 0,
                     right: 0,
                     top: y0 + 785 * k,
-                    child: ExcludeSemantics(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            AppLocalizations.of(context)?.loadingWord ?? 'LOADING',
-                            style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
-                          ),
-                          SizedBox(
-                            width: 14,
-                            child: Text('.' * tl.dots, style: AppText.serif(13, color: AppColors.bronze, height: 1.38)),
-                          ),
-                        ],
+                    child: Opacity(
+                      opacity: tl.barOpacity.clamp(0.0, 1.0),
+                      child: ExcludeSemantics(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              AppLocalizations.of(context)?.loadingWord ?? 'LOADING',
+                              style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
+                            ),
+                            SizedBox(
+                              width: 14,
+                              child: Text(
+                                '.' * tl.dots,
+                                style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -395,45 +546,45 @@ class _Scene extends StatelessWidget {
       ),
     ),
   );
+
+  List<Widget> _sparkles(double x0, double y0, double k, double t) {
+    const spots = [
+      (78.0, 168.0, 0.0),
+      (298.0, 185.0, 0.25),
+      (84.0, 358.0, 0.50),
+      (302.0, 456.0, 0.72),
+    ];
+    return [
+      for (final (sx, sy, start) in spots)
+        if (t > start && t < start + 0.55)
+          Positioned(
+            left: x0 + sx * k,
+            top: y0 + sy * k,
+            width: 16 * k,
+            height: 16 * k,
+            child: Opacity(
+              opacity: math.sin(((t - start) / 0.55).clamp(0.0, 1.0) * math.pi),
+              child: Transform.rotate(
+                angle: t * 2.2,
+                child: const Icon(Icons.auto_awesome, color: AppColors.gold, size: 16),
+              ),
+            ),
+          ),
+    ];
+  }
 }
 
-/// The system splash mark (android .../drawable/splash_mark.xml) in the same
-/// shapes, so frame 0 matches it and never waits for a picture.
-class _FlatMark extends CustomPainter {
-  const _FlatMark();
+class _BottomUpClipper extends CustomClipper<Rect> {
+  _BottomUpClipper(this.fraction);
+  final double fraction;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 288);
-    void oval(double x, double y, double rx, double ry, Color c) =>
-        canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: rx * 2, height: ry * 2), Paint()..color = c);
-    const gold = AppColors.gold, green = AppColors.emeraldTop, deep = AppColors.emerald;
-    oval(144, 144, 92.5, 92.5, gold);
-    oval(144, 144, 69, 69, AppColors.sageLightTop);
-    oval(144, 180, 50, 19, deep);
-    oval(144, 175, 50, 19, green);
-    oval(146, 166, 36, 14, deep);
-    oval(146, 161, 36, 14, green);
-    Paint line(Color c, double w) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w
-      ..strokeCap = StrokeCap.round;
-    final neck = Path()
-      ..moveTo(152, 166)
-      ..cubicTo(178, 156, 176, 138, 156, 131)
-      ..cubicTo(146, 127, 141, 122, 141, 114);
-    canvas.drawPath(neck, line(deep, 20));
-    canvas.drawPath(neck, line(green, 16));
-    final belly = Path()
-      ..moveTo(162, 156)
-      ..cubicTo(170, 147, 164, 139, 152, 135)
-      ..cubicTo(143, 131, 137, 126, 136, 119);
-    canvas.drawPath(belly, line(AppColors.cardTop, 5));
-    oval(137, 108, 20, 13, green);
-    oval(131, 105, 4.6, 4.6, const Color(0xFFD99A1C));
-    oval(130.4, 105, 2, 3.4, deep);
+  Rect getClip(Size size) {
+    final f = fraction.clamp(0.0, 1.0);
+    final top = size.height * (1 - f) * 0.35;
+    return Rect.fromLTRB(0, top, size.width, size.height);
   }
 
   @override
-  bool shouldRepaint(_FlatMark o) => false;
+  bool shouldReclip(_BottomUpClipper old) => old.fraction != fraction;
 }

@@ -18,6 +18,8 @@ class TimeGuard {
   TimeGuard(this._store, this.clock, {this.onTimeTravel}) {
     final j = _store.read(_key) ?? const {};
     _lastTrustedUtc = DateTime.tryParse(j['lastTrustedUtc'] as String? ?? '')?.toUtc();
+    final skewMs = j['serverSkewMs'] as int?;
+    _serverSkew = skewMs == null ? null : Duration(milliseconds: skewMs);
     installId = j['installId'] as String? ?? _newInstallId();
     observe();
   }
@@ -34,16 +36,22 @@ class TimeGuard {
   final SaveStore _store;
   final Clock clock;
   DateTime? _lastTrustedUtc;
+  Duration? _serverSkew;
 
   /// Random, per install. Seeds the wheel so results can't be shared.
   late final String installId;
 
+  DateTime _effectiveNow() {
+    final n = clock.now();
+    return _serverSkew == null ? n : n.subtract(_serverSkew!);
+  }
+
   /// Local date YYYY-MM-DD; rolls over at local midnight.
-  String dayKey() => keyOf(clock.now());
+  String dayKey() => keyOf(_effectiveNow());
 
   /// Day key of the local day before today.
   String yesterdayKey() {
-    final n = clock.now();
+    final n = _effectiveNow();
     return keyOf(DateTime(n.year, n.month, n.day - 1));
   }
 
@@ -68,7 +76,21 @@ class TimeGuard {
 
   bool get isTimeTravel {
     final t = _lastTrustedUtc;
-    return t != null && clock.now().toUtc().isBefore(t.subtract(tolerance));
+    if (t != null && clock.now().toUtc().isBefore(t.subtract(tolerance))) return true;
+    final skew = _serverSkew;
+    if (skew != null && skew.abs() > tolerance) return true;
+    return false;
+  }
+
+  /// Records the device-to-server clock offset (`deviceUtc - serverUtc`) so
+  /// forward clock manipulation is detected and [dayKey] stays anchored.
+  void syncServerTime(DateTime serverUtc) {
+    final nowUtc = clock.now().toUtc();
+    _serverSkew = nowUtc.difference(serverUtc.toUtc());
+    if (_lastTrustedUtc == null || serverUtc.toUtc().isAfter(_lastTrustedUtc!)) {
+      _lastTrustedUtc = serverUtc.toUtc();
+    }
+    observe();
   }
 
   /// Call on app start and before each reward claim.
@@ -79,9 +101,14 @@ class TimeGuard {
       _reported = true;
       onTimeTravel?.call(t.difference(now));
     }
+    if (!_reported && _serverSkew != null && _serverSkew!.abs() > tolerance) {
+      _reported = true;
+      onTimeTravel?.call(_serverSkew!.abs());
+    }
     if (_lastTrustedUtc == null || now.isAfter(_lastTrustedUtc!)) _lastTrustedUtc = now;
     _store.write(_key, {
       'lastTrustedUtc': _lastTrustedUtc!.toIso8601String(),
+      if (_serverSkew != null) 'serverSkewMs': _serverSkew!.inMilliseconds,
       'installId': installId,
     });
   }

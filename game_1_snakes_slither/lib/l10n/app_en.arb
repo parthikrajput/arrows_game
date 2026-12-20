@@ -475,5 +475,16 @@
   "restoredFromBackup": "Your progress was restored from a backup.",
   "nothingToRestore": "No purchases to restore.",
   "startupFailed": "The game could not start. Please close it and try again.",
-  "refresh": "Refresh"
+  "refresh": "Refresh",
+  "problemReportTitle": "Snakes Slither problem report",
+  "problemReportId": "Report ID: {id}",
+  "@problemReportId": {"placeholders": {"id": {"type": "String"}}},
+  "problemReportVersion": "Version: {version}",
+  "@problemReportVersion": {"placeholders": {"version": {"type": "String"}}},
+  "problemReportPlatform": "Platform: {platform}",
+  "@problemReportPlatform": {"placeholders": {"platform": {"type": "String"}}},
+  "problemReportHighestLevel": "Highest level: {level}",
+  "@problemReportHighestLevel": {"placeholders": {"level": {"type": "int"}}},
+  "problemReportLanguage": "Language: {language}",
+  "@problemReportLanguage": {"placeholders": {"language": {"type": "String"}}}
 }

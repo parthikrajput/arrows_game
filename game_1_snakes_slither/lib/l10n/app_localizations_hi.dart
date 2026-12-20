@@ -1636,4 +1636,32 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get refresh => 'रीफ़्रेश करें';
+
+  @override
+  String get problemReportTitle => 'स्नेक्स स्लिदर समस्या रिपोर्ट';
+
+  @override
+  String problemReportId(String id) {
+    return 'रिपोर्ट आईडी: $id';
+  }
+
+  @override
+  String problemReportVersion(String version) {
+    return 'संस्करण: $version';
+  }
+
+  @override
+  String problemReportPlatform(String platform) {
+    return 'प्लेटफ़ॉर्म: $platform';
+  }
+
+  @override
+  String problemReportHighestLevel(int level) {
+    return 'उच्चतम स्तर: $level';
+  }
+
+  @override
+  String problemReportLanguage(String language) {
+    return 'भाषा: $language';
+  }
 }

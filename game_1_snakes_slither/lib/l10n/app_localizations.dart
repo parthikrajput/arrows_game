@@ -2937,6 +2937,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get refresh;
+
+  /// No description provided for @problemReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Snakes Slither problem report'**
+  String get problemReportTitle;
+
+  /// No description provided for @problemReportId.
+  ///
+  /// In en, this message translates to:
+  /// **'Report ID: {id}'**
+  String problemReportId(String id);
+
+  /// No description provided for @problemReportVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version: {version}'**
+  String problemReportVersion(String version);
+
+  /// No description provided for @problemReportPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform: {platform}'**
+  String problemReportPlatform(String platform);
+
+  /// No description provided for @problemReportHighestLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest level: {level}'**
+  String problemReportHighestLevel(int level);
+
+  /// No description provided for @problemReportLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language: {language}'**
+  String problemReportLanguage(String language);
 }
 
 class _AppLocalizationsDelegate

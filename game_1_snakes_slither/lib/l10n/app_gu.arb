@@ -474,5 +474,11 @@
   "restoredFromBackup": "તમારી પ્રગતિ બેકઅપમાંથી પાછી લાવવામાં આવી છે.",
   "nothingToRestore": "પાછી લાવવા માટે કોઈ ખરીદી નથી.",
   "startupFailed": "ગેમ શરૂ થઈ શકી નહીં. કૃપા કરીને બંધ કરીને ફરી પ્રયાસ કરો.",
-  "refresh": "તાજું કરો"
+  "refresh": "તાજું કરો",
+  "problemReportTitle": "સ્નેક્સ સ્લિધર સમસ્યા રિપોર્ટ",
+  "problemReportId": "રિપોર્ટ આઈડી: {id}",
+  "problemReportVersion": "વર્ઝન: {version}",
+  "problemReportPlatform": "પ્લેટફોર્મ: {platform}",
+  "problemReportHighestLevel": "સર્વોચ્ચ લેવલ: {level}",
+  "problemReportLanguage": "ભાષા: {language}"
 }

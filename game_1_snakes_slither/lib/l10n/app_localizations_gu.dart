@@ -1633,4 +1633,32 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get refresh => 'તાજું કરો';
+
+  @override
+  String get problemReportTitle => 'સ્નેક્સ સ્લિધર સમસ્યા રિપોર્ટ';
+
+  @override
+  String problemReportId(String id) {
+    return 'રિપોર્ટ આઈડી: $id';
+  }
+
+  @override
+  String problemReportVersion(String version) {
+    return 'વર્ઝન: $version';
+  }
+
+  @override
+  String problemReportPlatform(String platform) {
+    return 'પ્લેટફોર્મ: $platform';
+  }
+
+  @override
+  String problemReportHighestLevel(int level) {
+    return 'સર્વોચ્ચ લેવલ: $level';
+  }
+
+  @override
+  String problemReportLanguage(String language) {
+    return 'ભાષા: $language';
+  }
 }

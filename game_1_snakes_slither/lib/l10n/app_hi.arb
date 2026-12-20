@@ -474,5 +474,11 @@
   "restoredFromBackup": "आपकी प्रगति बैकअप से वापस लाई गई है।",
   "nothingToRestore": "वापस लाने के लिए कोई खरीदारी नहीं है।",
   "startupFailed": "गेम शुरू नहीं हो सका। कृपया बंद करके फिर से कोशिश करें।",
-  "refresh": "रीफ़्रेश करें"
+  "refresh": "रीफ़्रेश करें",
+  "problemReportTitle": "स्नेक्स स्लिदर समस्या रिपोर्ट",
+  "problemReportId": "रिपोर्ट आईडी: {id}",
+  "problemReportVersion": "संस्करण: {version}",
+  "problemReportPlatform": "प्लेटफ़ॉर्म: {platform}",
+  "problemReportHighestLevel": "उच्चतम स्तर: {level}",
+  "problemReportLanguage": "भाषा: {language}"
 }

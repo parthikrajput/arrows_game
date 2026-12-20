@@ -57,7 +57,10 @@
 | `level` | `E-LVL-` | `E-LVL-001` JSON parse fail, `E-LVL-002` schema mismatch, `E-LVL-003` generator 64 attempts fail, `E-LVL-004` solver timeout on Hint |
 | `save` | `E-SAVE-` | `E-SAVE-001` Hive open fail, `E-SAVE-002` corrupt ⇒ backup restored, `E-SAVE-003` migration fail, `E-SAVE-004` write fail |
 | `ads` | `W-ADS-` / `E-ADS-` | `W-ADS-001` load fail (with AdMob code), `W-ADS-002` show fail, `E-ADS-003` reward not granted after completion |
-| `iap` | `E-IAP-` | `E-IAP-001` purchase error, `E-IAP-002` verification fail, `E-IAP-003` pending > 24 h, `E-IAP-004` restore fail |
+| `iap` | `E-IAP-` | `E-IAP-001` purchase error, `E-IAP-002` verification fail, `E-IAP-003` pending > 24 h, `E-IAP-004` restore fail, `E-IAP-005` verifier URL missing |
+| `leaderboard` | `W-LB-` | `W-LB-AUTH` anonymous sign-in fail, `W-LB-001` leaderboard sync fail |
+| `config` | `W-RC-` | `W-RC-001` invalid Remote Config value, `W-RC-002` Remote Config fetch fail |
+| `startup` | `E-START-` | `E-START-001` fatal startup failure |
 | `net` | `W-NET-` | `W-NET-001` server time fetch fail, `W-NET-002` Remote Config fetch timeout |
 | `time` | `W-TIME-` | `W-TIME-001` clock moved backward (time-travel lock), `W-TIME-002` server/device skew > 2 h |
 | `audio` | `E-AUD-` | `E-AUD-001` asset missing, `E-AUD-002` pool create fail, `E-AUD-003` playback error |

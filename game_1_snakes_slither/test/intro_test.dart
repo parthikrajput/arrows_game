@@ -44,8 +44,8 @@ void main() {
     expect(other, 1);
   });
 
-  testWidgets('short and fade modes last 450 and 150 ms', (t) async {
-    for (final (mode, ms) in [(IntroMode.short, 450), (IntroMode.fade, 150)]) {
+  testWidgets('full, short and fade modes last 2620, 450 and 150 ms', (t) async {
+    for (final (mode, ms) in [(IntroMode.full, 2620), (IntroMode.short, 450), (IntroMode.fade, 150)]) {
       var done = false;
       await t.pumpWidget(_app(mode: mode, onPlay: () {}, onOther: () {}, onDone: () => done = true));
       await t.pump(Duration(milliseconds: ms - 20));

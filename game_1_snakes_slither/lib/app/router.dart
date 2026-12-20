@@ -27,6 +27,7 @@ import '../state/economy.dart';
 import '../state/ads_cubit.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
+import '../state/leaderboard_cubit.dart';
 import '../state/progress_cubit.dart';
 import '../state/settings_cubit.dart';
 import '../state/streak_cubit.dart';
@@ -229,16 +230,17 @@ String newReportId([math.Random? random]) {
 }
 
 Future<void> reportProblem(BuildContext context) async {
+  final l = context.l10n;
   final settings = context.read<SettingsCubit>().state;
   final progress = context.read<ProgressCubit>().state;
   final reportId = newReportId();
   final b = StringBuffer()
-    ..writeln('Snakes Slither problem report')
-    ..writeln('Report ID: $reportId')
-    ..writeln('Version: $appVersion')
-    ..writeln('Platform: ${defaultTargetPlatform.name}')
-    ..writeln('Highest level: ${progress.highestCleared}')
-    ..writeln('Language: ${settings.language}');
+    ..writeln(l.problemReportTitle)
+    ..writeln(l.problemReportId(reportId))
+    ..writeln(l.problemReportVersion(appVersion))
+    ..writeln(l.problemReportPlatform(defaultTargetPlatform.name))
+    ..writeln(l.problemReportHighestLevel(progress.highestCleared))
+    ..writeln(l.problemReportLanguage(settings.language));
   if (settings.shareDiagnostics) {
     b.writeln('--- recent log ---');
     for (final e in AppLogger.instance.getRecentLogs(80)) {
@@ -288,17 +290,35 @@ class _RanksRoute extends StatelessWidget {
     final p = context.watch<ProgressCubit>().state;
     final streak = context.watch<StreakCubit>().state;
     final games = context.read<GamesService>();
-    return LeaderboardsScreen(
-      highestLevel: p.highestCleared,
-      totalStars: p.totalStars(),
-      streakDays: streak.totalStreakDays,
-      online: games.available,
-      currentUid: LeaderboardService.currentUid,
-      onFetch: LeaderboardService.isSupported
-          ? (tab, myValue) => LeaderboardService.fetchLeaderboard(tab, myValue: myValue)
-          : null,
-      onOpenBoard: (i) => games.show(Board.values[i]),
-      onBack: () => context.go('/'),
+    final highest = p.highestCleared;
+    final stars = p.totalStars();
+    final streakDays = streak.totalStreakDays;
+    return BlocProvider(
+      create: (_) => LeaderboardCubit(
+        highestLevel: highest,
+        totalStars: stars,
+        streakDays: streakDays,
+      )..load(),
+      child: BlocBuilder<LeaderboardCubit, LeaderboardState>(
+        builder: (context, s) {
+          final cubit = context.read<LeaderboardCubit>();
+          return LeaderboardsScreen(
+            highestLevel: highest,
+            totalStars: stars,
+            streakDays: streakDays,
+            online: games.available,
+            currentUid: LeaderboardService.currentUid,
+            entries: s.entries,
+            currentUserRank: s.userRank,
+            loading: s.loading,
+            failed: s.failed,
+            onTabChanged: cubit.selectTab,
+            onRetry: cubit.isSupported ? cubit.load : null,
+            onOpenBoard: (i) => games.show(Board.values[i]),
+            onBack: () => context.go('/'),
+          );
+        },
+      ),
     );
   }
 }

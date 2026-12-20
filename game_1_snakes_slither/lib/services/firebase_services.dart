@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
+import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
 
 import '../data/save_store.dart';
 import '../logging/app_logger.dart';
@@ -84,7 +85,7 @@ class FirebaseServices {
       store.write(_rcCacheKey, values);
       AppLogger.instance.info('config', 'I-RC-FETCH', 'remote config stored for next launch', {'keys': values.length});
     } catch (e) {
-      AppLogger.instance.warn('config', 'W-RC-002', 'remote config fetch failed', {'error': '$e'});
+      AppLogger.instance.warn('config', LogCodes.remoteConfigFetchFailure, 'remote config fetch failed', {'error': '$e'});
     }
   }
 

@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../models/leaderboard_entry.dart';
+import '../../state/leaderboard_cubit.dart' show LeaderboardFetcher;
 import '../l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
-
-typedef LeaderboardFetcher = Future<LeaderboardFetchResult> Function(LeaderboardTab tab, int myValue);
 
 class LeaderboardsScreen extends StatefulWidget {
   const LeaderboardsScreen({
@@ -22,6 +21,10 @@ class LeaderboardsScreen extends StatefulWidget {
     this.initialTab = LeaderboardTab.highestLevel,
     this.entries,
     this.currentUserRank,
+    this.loading,
+    this.failed,
+    this.onTabChanged,
+    this.onRetry,
     this.onFetch,
     this.currentUid,
   });
@@ -44,6 +47,10 @@ class LeaderboardsScreen extends StatefulWidget {
   final LeaderboardTab initialTab;
   final List<LeaderboardEntry>? entries;
   final int? currentUserRank;
+  final bool? loading;
+  final bool? failed;
+  final ValueChanged<LeaderboardTab>? onTabChanged;
+  final VoidCallback? onRetry;
   final LeaderboardFetcher? onFetch;
 
   @override
@@ -62,6 +69,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   int _request = 0;
 
   bool get _usesLiveFetch => widget.entries == null && widget.onFetch != null;
+  bool get _isLoading => widget.loading ?? _loading;
+  bool get _isFailed => widget.failed ?? _failed;
+  bool get _canRefresh => widget.onRetry != null || _usesLiveFetch;
 
   @override
   void initState() {
@@ -107,7 +117,17 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   void _selectTab(LeaderboardTab next) {
     if (_tab == next) return;
     setState(() => _tab = next);
-    if (_usesLiveFetch) {
+    if (widget.onTabChanged != null) {
+      widget.onTabChanged!(next);
+    } else if (_usesLiveFetch) {
+      _loadRemote();
+    }
+  }
+
+  void _handleRetry() {
+    if (widget.onRetry != null) {
+      widget.onRetry!();
+    } else {
       _loadRemote();
     }
   }
@@ -168,10 +188,10 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                 ScreenHeader(
                   title: l.leaderboards,
                   onBack: widget.onBack,
-                  trailing: _usesLiveFetch
+                  trailing: _canRefresh
                       ? RoundButton(
                           label: l.refresh,
-                          onTap: _loading ? null : _loadRemote,
+                          onTap: _isLoading ? null : _handleRetry,
                           child: const SizedBox.square(dimension: 20, child: CustomPaint(painter: _RefreshPainter())),
                         )
                       : null,
@@ -208,11 +228,11 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   }
 
   Widget _buildBody(BuildContext context, dynamic l, List<LeaderboardEntry> podium, List<LeaderboardEntry> rest) {
-    if (_loading) {
+    if (_isLoading) {
       return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
     }
 
-    if (_failed) {
+    if (_isFailed) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -229,7 +249,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                   style: AppText.nunito(15, color: AppColors.text),
                 ),
                 const SizedBox(height: 14),
-                GameButton(key: AppKeys.leaderboardsSignIn, label: l.retry, onTap: _loadRemote),
+                GameButton(key: AppKeys.leaderboardsSignIn, label: l.retry, onTap: _handleRetry),
               ],
             ),
           ),

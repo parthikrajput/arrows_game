@@ -3,10 +3,15 @@
 //
 // Config (Firebase secrets / env):
 //   PLAY_PACKAGE_NAME   Android application id
-//   APPLE_SHARED_SECRET App Store Connect app-specific shared secret
+//   APPLE_KEY_ID        App Store Connect In-App Purchase API Key ID
+//   APPLE_ISSUER_ID     App Store Connect Issuer ID
+//   APPLE_BUNDLE_ID     iOS bundle identifier
+//   APPLE_PRIVATE_KEY   App Store Connect ES256 private key (.p8 PEM)
 // The function's service account needs the "View financial data" permission
 // in Play Console for the Android Publisher API.
+import { createSign } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
+import { getAppCheck } from 'firebase-admin/app-check';
 import { onRequest } from 'firebase-functions/v2/https';
 import { google } from 'googleapis';
 
@@ -36,22 +41,69 @@ async function verifyGoogle(productId: string, token: string): Promise<Result> {
   return { valid: ok, reason: ok ? undefined : `purchaseState ${r.data.purchaseState}` };
 }
 
-async function verifyApple(productId: string, receipt: string): Promise<Result> {
-  const secret = process.env.APPLE_SHARED_SECRET;
-  const body = JSON.stringify({ 'receipt-data': receipt, password: secret, 'exclude-old-transactions': true });
-  const post = (url: string) =>
-    fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }).then((r) => r.json());
-  let j = await post('https://buy.itunes.apple.com/verifyReceipt');
-  if (j.status === 21007) j = await post('https://sandbox.itunes.apple.com/verifyReceipt'); // sandbox receipt
-  if (j.status !== 0) return { valid: false, reason: `apple status ${j.status}` };
-  const items: Array<{ product_id: string; expires_date_ms?: string }> = [
-    ...(j.latest_receipt_info ?? []),
-    ...(j.receipt?.in_app ?? []),
-  ].filter((i: { product_id: string }) => i.product_id === productId);
-  if (items.length === 0) return { valid: false, reason: 'product not in receipt' };
+function base64Url(input: Buffer | string): string {
+  return Buffer.from(input).toString('base64url');
+}
+
+function createAppleJwt(): string {
+  const keyId = process.env.APPLE_KEY_ID;
+  const issuerId = process.env.APPLE_ISSUER_ID;
+  const bundleId = process.env.APPLE_BUNDLE_ID;
+  const privateKey = process.env.APPLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  if (!keyId || !issuerId || !bundleId || !privateKey) {
+    throw new Error('Apple App Store Server API credentials not set');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' }));
+  const payload = base64Url(
+    JSON.stringify({
+      iss: issuerId,
+      iat: now,
+      exp: now + 300,
+      aud: 'appstoreconnect-v1',
+      bid: bundleId,
+    }),
+  );
+  const data = `${header}.${payload}`;
+  const sig = createSign('SHA256').update(data).sign({ key: privateKey, dsaEncoding: 'ieee-p1363' });
+  return `${data}.${base64Url(sig)}`;
+}
+
+function decodeJwsPayload(jws: string): Record<string, unknown> {
+  const parts = jws.split('.');
+  if (parts.length !== 3) throw new Error('Invalid JWS');
+  return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as Record<string, unknown>;
+}
+
+async function verifyApple(productId: string, transactionId: string): Promise<Result> {
+  const jwt = createAppleJwt();
+  const headers = { Authorization: `Bearer ${jwt}` };
+  const path = `/inApps/v1/transactions/${encodeURIComponent(transactionId)}`;
+
+  let resp = await fetch(`https://api.storekit.itunes.apple.com${path}`, { headers });
+  if (resp.status === 404) {
+    resp = await fetch(`https://api.storekit-sandbox.itunes.apple.com${path}`, { headers });
+  }
+  if (!resp.ok) {
+    return { valid: false, reason: `apple http ${resp.status}` };
+  }
+  const json = (await resp.json()) as { signedTransactionInfo?: string };
+  if (!json.signedTransactionInfo) {
+    return { valid: false, reason: 'missing signedTransactionInfo' };
+  }
+  const tx = decodeJwsPayload(json.signedTransactionInfo);
+  if (tx.productId !== productId) {
+    return { valid: false, reason: 'product mismatch' };
+  }
+  if (tx.revocationDate) {
+    return { valid: false, reason: 'transaction revoked' };
+  }
   if (SUBSCRIPTIONS.has(productId)) {
-    const latest = Math.max(...items.map((i) => Number(i.expires_date_ms ?? 0)));
-    return { valid: latest > Date.now(), expiresUtc: new Date(latest).toISOString() };
+    const expiresMs = Number(tx.expiresDate ?? 0);
+    return {
+      valid: expiresMs > Date.now(),
+      expiresUtc: expiresMs > 0 ? new Date(expiresMs).toISOString() : undefined,
+    };
   }
   return { valid: true };
 }
@@ -61,6 +113,19 @@ export const verifyPurchase = onRequest({ cors: false, region: 'asia-south1' }, 
     res.status(405).json({ valid: false, reason: 'POST only' });
     return;
   }
+
+  const appCheckToken = req.header('X-Firebase-AppCheck');
+  if (!appCheckToken) {
+    res.status(401).json({ valid: false, reason: 'missing app check token' });
+    return;
+  }
+  try {
+    await getAppCheck().verifyToken(appCheckToken);
+  } catch {
+    res.status(401).json({ valid: false, reason: 'invalid app check token' });
+    return;
+  }
+
   const b = (req.body ?? {}) as Body;
   if (!b.productId || !PRODUCTS.has(b.productId) || !b.receipt || typeof b.receipt !== 'string' || b.receipt.length > 100000) {
     res.status(400).json({ valid: false, reason: 'bad request' });
@@ -71,7 +136,7 @@ export const verifyPurchase = onRequest({ cors: false, region: 'asia-south1' }, 
       b.source === 'google_play'
         ? await verifyGoogle(b.productId, b.receipt)
         : b.source === 'app_store'
-          ? await verifyApple(b.productId, b.receipt)
+          ? await verifyApple(b.productId, b.purchaseId ?? b.receipt)
           : { valid: false, reason: 'unknown store' };
     // Idempotent: a retry of the same purchase gets the same answer. The app
     // remembers which purchase ids it already paid out (no accounts in Phase 1).

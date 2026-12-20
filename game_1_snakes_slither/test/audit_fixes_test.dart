@@ -294,15 +294,17 @@ void main() {
       addTearDown(() => GameBloc.useIsolateForHint = false);
       wallet.grantBooster(Booster.hint, 1);
       final b = GameBloc(
-        level: testLevels().load(3),
+        level: testLevels().load(45),
         wallet: wallet,
         progress: progress,
         ads: ads,
         hasNextLevel: false,
       );
-      // Leave the stored solution so the Hint has to search.
+      // Leave the stored solution by exiting a snake other than solution.first.
       final a = b.state.attempt;
-      final off = a.board.snakes.keys.firstWhere((s) => a.play.lv.snakes[s].id != b.state.level.solution.first);
+      final off = a.board.snakes.keys.firstWhere(
+        (s) => a.play.sim.tapSnake(a.st, s).kind == 0 && a.play.lv.snakes[s].id != b.state.level.solution.first,
+      );
       await tapAndFinish(b, off);
       final hintsBefore = wallet.state.count(Booster.hint);
       final next = b.state.attempt.board.snakes.keys.first;
