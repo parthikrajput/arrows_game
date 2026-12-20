@@ -79,8 +79,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,9 +87,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -271,13 +268,13 @@ abstract class AppLocalizations {
   /// No description provided for @hard.
   ///
   /// In en, this message translates to:
-  /// **'HARD'**
+  /// **'Hard'**
   String get hard;
 
   /// No description provided for @completedCheck.
   ///
   /// In en, this message translates to:
-  /// **'Completed ✓'**
+  /// **'Completed'**
   String get completedCheck;
 
   /// No description provided for @vipNoAdsPass.
@@ -379,13 +376,13 @@ abstract class AppLocalizations {
   /// No description provided for @boosterHintShort.
   ///
   /// In en, this message translates to:
-  /// **'Firefly'**
+  /// **'Hint'**
   String get boosterHintShort;
 
   /// No description provided for @boosterShieldShort.
   ///
   /// In en, this message translates to:
-  /// **'Shell'**
+  /// **'Shield'**
   String get boosterShieldShort;
 
   /// No description provided for @boosterHammerShort.
@@ -781,7 +778,7 @@ abstract class AppLocalizations {
   /// No description provided for @streakDays.
   ///
   /// In en, this message translates to:
-  /// **'🔥 {days} days'**
+  /// **'{days} days'**
   String streakDays(Object days);
 
   /// No description provided for @saverSemantic.
@@ -799,7 +796,7 @@ abstract class AppLocalizations {
   /// No description provided for @playToday.
   ///
   /// In en, this message translates to:
-  /// **'▶ Play today'**
+  /// **'Play today'**
   String get playToday;
 
   /// No description provided for @dayShort.
@@ -2697,6 +2694,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report {id} copied. Turn on Share diagnostics to add the log.'**
   String reportCopiedNoLog(Object id);
+
+  /// No description provided for @loadingWord.
+  ///
+  /// In en, this message translates to:
+  /// **'LOADING'**
+  String get loadingWord;
+
+  /// No description provided for @freeSpinTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Free spin'**
+  String get freeSpinTile;
+
+  /// No description provided for @dailyTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get dailyTile;
+
+  /// No description provided for @spinTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin'**
+  String get spinTile;
+
+  /// No description provided for @hardLevelTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard level! Plan before you tap'**
+  String get hardLevelTip;
+
+  /// No description provided for @blockedTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Red means the path is blocked'**
+  String get blockedTip;
+
+  /// No description provided for @hintTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the glowing snake'**
+  String get hintTip;
+
+  /// No description provided for @gemsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{left} gems left'**
+  String gemsProgress(int left);
+
+  /// No description provided for @boardTip31.
+  ///
+  /// In en, this message translates to:
+  /// **'Free a neighbour to melt the ice'**
+  String get boardTip31;
+
+  /// No description provided for @boardTip41.
+  ///
+  /// In en, this message translates to:
+  /// **'Free the key snake to open its cage'**
+  String get boardTip41;
+
+  /// No description provided for @boardTip61.
+  ///
+  /// In en, this message translates to:
+  /// **'Snakes cross only along the arrow'**
+  String get boardTip61;
+
+  /// No description provided for @boardTip81.
+  ///
+  /// In en, this message translates to:
+  /// **'In one burrow, out of its twin'**
+  String get boardTip81;
+
+  /// No description provided for @boardTip91.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the lever to open the gate'**
+  String get boardTip91;
+
+  /// No description provided for @boardTip101.
+  ///
+  /// In en, this message translates to:
+  /// **'Free a snake beside the mist'**
+  String get boardTip101;
+
+  /// No description provided for @boardTip131.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the lilypad to turn its snake'**
+  String get boardTip131;
+
+  /// No description provided for @boardTip161.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide past a mound to crack it'**
+  String get boardTip161;
+
+  /// No description provided for @boardTip191.
+  ///
+  /// In en, this message translates to:
+  /// **'This snake holds the gate open'**
+  String get boardTip191;
+
+  /// No description provided for @boardTip251.
+  ///
+  /// In en, this message translates to:
+  /// **'The beetle takes one step each move'**
+  String get boardTip251;
+
+  /// No description provided for @boardTip261.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide over every gem to win'**
+  String get boardTip261;
+
+  /// No description provided for @boardTip291.
+  ///
+  /// In en, this message translates to:
+  /// **'No way out through the hedge'**
+  String get boardTip291;
+
+  /// No description provided for @boardTip321.
+  ///
+  /// In en, this message translates to:
+  /// **'Free the top snakes first'**
+  String get boardTip321;
+
+  /// No description provided for @boardTip341.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the stump to turn its snakes'**
+  String get boardTip341;
+
+  /// No description provided for @boardTip351.
+  ///
+  /// In en, this message translates to:
+  /// **'A baby snake hatches in the nest'**
+  String get boardTip351;
+
+  /// No description provided for @boardTip401.
+  ///
+  /// In en, this message translates to:
+  /// **'Light follows your last snake'**
+  String get boardTip401;
+
+  /// No description provided for @boardTip491.
+  ///
+  /// In en, this message translates to:
+  /// **'Free the linked snakes to tire him'**
+  String get boardTip491;
+
+  /// No description provided for @boardTip500.
+  ///
+  /// In en, this message translates to:
+  /// **'Beat the Mongoose King!'**
+  String get boardTip500;
 }
 
 class _AppLocalizationsDelegate

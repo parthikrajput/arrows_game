@@ -135,7 +135,7 @@ void main() {
 
       expect(find.byKey(AppKeys.dailyScreen), findsOneWidget);
       expect(find.text('Daily Jungle Puzzle'), findsOneWidget);
-      expect(find.text('🔥 3 days'), findsOneWidget);
+      expect(find.text('3 days'), findsOneWidget);
       expect(find.text('6h 12m left'), findsOneWidget);
 
       // Check ladder steps D1 to D7 exist

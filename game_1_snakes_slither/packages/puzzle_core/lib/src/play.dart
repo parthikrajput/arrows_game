@@ -105,7 +105,7 @@ class PlayLevel {
   Snake _snakeView(fr.St st, int s, int group) {
     final sn = lv.snakes[s];
     var frozen = 0, hatch = 0, restless = 0;
-    var sleeping = false, hidden = false, hungry = false, growing = false, loop = false;
+    var sleeping = false, hidden = false, hungry = false, growing = false, guarded = false, loop = false;
     String? cage, key;
     for (var i = 0; i < lv.mechs.length; i++) {
       final m = lv.mechs[i];
@@ -134,6 +134,8 @@ class PlayLevel {
           hungry = true;
         case 'M047' when m.path == s:
           growing = true;
+        case 'M049' when st.ms[i] > 0 && m.paths.contains(s):
+          guarded = true;
       }
     }
     final color = sim.colorOf(st, s);
@@ -164,6 +166,7 @@ class PlayLevel {
         child: sn.isChild,
         chameleon: sim.r.chameleonOf.containsKey(s),
         loop: loop,
+        guarded: guarded,
       ),
     );
   }

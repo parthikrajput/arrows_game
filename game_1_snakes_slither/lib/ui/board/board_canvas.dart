@@ -1,11 +1,11 @@
-// OWNER: UI agent. Canvas: Board.dc.html (garden board), Preview.dc.html,
-// Hint.dc.html, Hammer.dc.html. Keeps the contract:
+// OWNER: UI agent. The stone board: frame, floor, snakes, obstacles and the
+// board helpers (preview, hint, hammer). Look: design/moss_stone/. Keeps the
+// contract:
 //  - constructor (data, geometry, onMotionDone),
 //  - cells drawn via the geometry (one board unit = cell / 10, so cell x
 //    spans x*10 .. x*10+10 exactly like geometry.rectOf),
 //  - onMotionDone(motion.id) called exactly once per motion.
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,15 +13,35 @@ import 'package:flutter/material.dart';
 import '../../contracts/view_models.dart';
 import '../../features/gameplay/board_geometry.dart';
 import '../theme/tokens.dart';
-import 'mechanic_art.dart';
 import '../l10n.dart';
+import 'board_art.dart';
+import 'mechanic_art.dart';
+import 'snake_painter.dart';
+
+/// Gold-orange light around the frame: hard levels and Golden Slither Rush.
+class BoardGlow extends InheritedWidget {
+  const BoardGlow({super.key, required this.on, required super.child});
+  final bool on;
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<BoardGlow>()?.on ?? false;
+  @override
+  bool updateShouldNotify(BoardGlow old) => old.on != on;
+}
 
 class BoardCanvas extends StatefulWidget {
-  const BoardCanvas({super.key, required this.data, required this.geometry, required this.onMotionDone});
+  const BoardCanvas({
+    super.key,
+    required this.data,
+    required this.geometry,
+    required this.onMotionDone,
+    this.golden = false,
+  });
 
   final BoardViewData data;
   final BoardGeometry geometry;
   final void Function(int motionId) onMotionDone;
+
+  /// Warm stone and glow of Golden Slither Rush.
+  final bool golden;
 
   @override
   State<BoardCanvas> createState() => _BoardCanvasState();
@@ -39,6 +59,7 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
+    BoardArt.load();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync();
     });
@@ -86,16 +107,27 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: context.l10n.boardLabel(widget.data.board.snakes.length),
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_c, _idle]),
-      builder: (_, _) => CustomPaint(
-        size: widget.geometry.size,
-        painter: BoardPainter(widget.data, widget.geometry, _c.value, _idle.value),
+  Widget build(BuildContext context) {
+    final glow = BoardGlow.of(context);
+    return Semantics(
+      label: context.l10n.boardLabel(widget.data.board.snakes.length),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_c, _idle, BoardArt.ready]),
+        builder: (_, _) => CustomPaint(
+          size: widget.geometry.size,
+          painter: BoardPainter(
+            widget.data,
+            widget.geometry,
+            _c.value,
+            _idle.value,
+            art: BoardArt.ready.value,
+            golden: widget.golden,
+            glow: glow,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 const _u = 10.0; // board units per cell
@@ -130,110 +162,22 @@ class _StaticLayers {
   }
 }
 
-/// Caterpillar segments drawn from one cached sprite per colour, so a whole
-/// caterpillar is a single drawRawAtlas call instead of six draws per segment.
-/// The sprite holds two regions: the body (shine stays top-left, never
-/// rotated) and the feet for a segment heading +x (rotated per segment).
-class _SegmentAtlas {
-  static const _ppu = 12.0; // sprite pixels per board unit: crisp up to ~120 px cells
-  static const _half = 5.0; // half the region size, in board units
-  static final _images = <int, ui.Image>{};
-  static var _xf = Float32List(0);
-  static var _rects = Float32List(0);
-
-  static void draw(Canvas canvas, SnakePalette pal, RadialGradient grad, List<Offset> pts, Offset dir) {
-    final n = pts.length - 1;
-    if (n <= 0) return;
-    final img = _images[Object.hash(pal.light, pal.body, pal.dark)] ??= _build(pal, grad);
-    if (_xf.length < n * 8) {
-      _xf = Float32List(n * 8);
-      _rects = Float32List(n * 8);
-    }
-    const side = _half * 2 * _ppu;
-    var k = 0;
-    // Tail to head, feet before body, the same order as drawing each one.
-    for (var i = n; i >= 1; i--) {
-      final p = pts[i];
-      var dv = pts[i - 1] - p;
-      dv = dv.distance < 1e-6 ? dir : dv / dv.distance;
-      for (final feet in [true, false]) {
-        final t = RSTransform.fromComponents(
-          rotation: feet ? math.atan2(dv.dy, dv.dx) : 0,
-          scale: 1 / _ppu,
-          anchorX: side / 2,
-          anchorY: side / 2,
-          translateX: p.dx,
-          translateY: p.dy,
-        );
-        _xf
-          ..[k] = t.scos
-          ..[k + 1] = t.ssin
-          ..[k + 2] = t.tx
-          ..[k + 3] = t.ty;
-        final left = feet ? side : 0.0;
-        _rects
-          ..[k] = left
-          ..[k + 1] = 0
-          ..[k + 2] = left + side
-          ..[k + 3] = side;
-        k += 4;
-      }
-    }
-    canvas.drawRawAtlas(
-      img,
-      Float32List.sublistView(_xf, 0, k),
-      Float32List.sublistView(_rects, 0, k),
-      null,
-      null,
-      null,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-  }
-
-  static ui.Image _build(SnakePalette pal, RadialGradient grad) {
-    final rec = ui.PictureRecorder();
-    final c = Canvas(rec)..scale(_ppu);
-    const body = Offset(_half, _half);
-    c.drawCircle(body, 4.15, Paint()..shader = grad.createShader(Rect.fromCircle(center: body, radius: 4.15)));
-    c.drawCircle(
-      body,
-      4.15,
-      Paint()
-        ..color = pal.dark
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .6,
-    );
-    c.drawOval(
-      Rect.fromCenter(center: body + const Offset(-1.3, -1.7), width: 3, height: 1.8),
-      Paint()
-        ..color = const Color(0x99FFFFFF)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-    );
-    const feet = Offset(_half * 3, _half);
-    final foot = Paint()..color = pal.dark;
-    c.drawCircle(feet + const Offset(0, 3.9), .75, foot);
-    c.drawCircle(feet - const Offset(0, 3.9), .75, foot);
-    final pic = rec.endRecording();
-    final img = pic.toImageSync((_half * 4 * _ppu).ceil(), (_half * 2 * _ppu).ceil());
-    pic.dispose();
-    return img;
-  }
-}
-
 /// Identity of the resting layer: rebuilt when the board, the set of moving
 /// snakes or a display option changes.
 class _RestKey {
-  _RestKey(this.board, this.moving, this.colourBlind, this.cell);
+  _RestKey(this.board, this.moving, this.colourBlind, this.cell, this.art);
   final BoardState board;
   final Set<int> moving;
   final bool colourBlind;
   final double cell;
+  final BoardArt? art;
   @override
   bool operator ==(Object o) =>
       o is _RestKey &&
       identical(o.board, board) &&
       o.colourBlind == colourBlind &&
       o.cell == cell &&
+      identical(o.art, art) &&
       o.moving.length == moving.length &&
       o.moving.containsAll(moving);
   @override
@@ -241,11 +185,14 @@ class _RestKey {
 }
 
 class BoardPainter extends CustomPainter {
-  BoardPainter(this.d, this.g, this.t, this.idle);
+  BoardPainter(this.d, this.g, this.t, this.idle, {this.art, this.golden = false, this.glow = false});
   final BoardViewData d;
   final BoardGeometry g;
   final double t;
   final double idle;
+  final BoardArt? art;
+  final bool golden;
+  final bool glow;
 
   int get cols => g.columns;
   int get rows => g.rows;
@@ -256,16 +203,12 @@ class BoardPainter extends CustomPainter {
     canvas.save();
     canvas.scale(k);
     // The frame sits in the 16 dp gutter, so it never pushes cells around.
-    final m = math.min(6.0, 15 / k);
+    final m = math.min(4.2, 14 / k);
     canvas.drawPicture(
-      _StaticLayers.background('$cols x $rows @ $m', (c) {
-        _frame(c, m);
-        _lawn(c);
-        _tiles(c);
-      }),
+      _StaticLayers.background('$cols x $rows @ $m ${art != null} $golden $glow', (c) => _ground(c, m)),
     );
     if (d.hammerMode) {
-      canvas.drawRRect(_lawnRect(), Paint()..color = const Color(0x800F1D0B));
+      canvas.drawRect(_floorRect(), Paint()..color = const Color(0x66352C1A));
     }
     final motion = d.motion;
     final pulse = motion?.kind == MotionKind.action ? math.sin(t * math.pi) : 0.0;
@@ -277,17 +220,24 @@ class BoardPainter extends CustomPainter {
       for (final o in d.board.obstacles) {
         _obstacle(c, o, top: false, pulse: motion?.obstacle?.id == o.id ? pulse : 0);
       }
-      _shadows(c);
       for (final r in d.board.rocks.values) {
         _rock(c, r.cell);
       }
       c.save();
-      c.clipRRect(_lawnRect().inflate(.4));
+      c.clipRect(_floorRect().inflate(m));
       // Ground layer first, Canopy (layer 1) on top.
       for (final layer in [0, 1]) {
-        for (final s in d.board.snakes.values) {
-          if (s.marks.layer != layer || moving.contains(s.id) || s.marks.hidden) continue;
-          _drawSnake(c, _restPose(s), s);
+        final here = [
+          for (final s in d.board.snakes.values)
+            if (s.marks.layer == layer && !moving.contains(s.id) && !s.marks.hidden) (s, _shape(_restPose(s), s)),
+        ];
+        // Ice and shadows first, so no shadow falls on another snake.
+        for (final (s, shape) in here) {
+          paintSnakeGround(c, s);
+          if (!s.marks.ghost) paintSnakeShadow(c, shape, raised: layer == 1);
+        }
+        for (final (s, shape) in here) {
+          _drawSnake(c, shape, s);
         }
       }
       c.restore();
@@ -296,21 +246,31 @@ class BoardPainter extends CustomPainter {
     if (live) {
       resting(canvas);
     } else {
-      canvas.drawPicture(_StaticLayers.resting(_RestKey(d.board, moving, d.colourBlind, g.cell), resting));
+      canvas.drawPicture(_StaticLayers.resting(_RestKey(d.board, moving, d.colourBlind, g.cell, art), resting));
     }
     canvas.save();
-    canvas.clipRRect(_lawnRect().inflate(.4));
+    canvas.clipRect(_floorRect().inflate(m));
     if (motion != null) {
-      if (motion.snake.id >= 0) _drawSnake(canvas, _motionPose(motion, motion.snake, motion.lane), motion.snake);
-      for (final o in motion.others) {
-        _drawSnake(canvas, _motionPose(motion, o.snake, o.lane), o.snake);
+      for (final (s, lane) in [
+        if (motion.snake.id >= 0) (motion.snake, motion.lane),
+        for (final o in motion.others) (o.snake, o.lane),
+      ]) {
+        final shape = _shape(_motionPose(motion, s, lane), s);
+        paintSnakeShadow(canvas, shape, raised: true);
+        _drawSnake(canvas, shape, s);
       }
     }
     canvas.restore();
     for (final o in d.board.obstacles) {
       _obstacle(canvas, o, top: true, pulse: 0);
     }
-    if (d.board.night) _night(canvas);
+    if (d.board.night) {
+      _night(canvas);
+      // Counts stay bright above the dark cover.
+      for (final s in d.board.snakes.values) {
+        if (!moving.contains(s.id) && !s.marks.hidden) paintSnakeMarks(canvas, s, _shape(_restPose(s), s));
+      }
+    }
     if (motion != null && motion.kind == MotionKind.bump) {
       final flash = t < .5 ? t * 2 : (1 - t) * 2;
       for (final l in [motion.lane, for (final o in motion.others) o.lane]) {
@@ -355,10 +315,10 @@ class BoardPainter extends CustomPainter {
     paintObstacle(canvas, o, top: top, idle: idle, hammerMode: d.hammerMode, hint: d.hintObstacleId == o.id);
   }
 
-  /// Jungle Night: dark board with light around the last moved snake and
-  /// the preview lane.
+  /// Jungle Night: dark cover over the floor with light around the last moved
+  /// snake and the preview lane.
   void _night(Canvas canvas) {
-    final rr = _lawnRect();
+    final floor = _floorRect();
     final lit = <Offset>[];
     final s = d.litSnakeId == null ? null : d.board.snakes[d.litSnakeId];
     if (s != null) lit.addAll(s.body.map(_c));
@@ -366,291 +326,155 @@ class BoardPainter extends CustomPainter {
     if (pv != null) lit.addAll(pv.lane.cells.map(_c));
     final m = d.motion;
     if (m != null && m.snake.id >= 0) lit.addAll(m.snake.body.map(_c));
-    canvas.saveLayer(rr.outerRect.inflate(2), Paint());
-    canvas.drawRRect(rr, Paint()..color = (d.brightNights ? const Color(0x99101A2E) : const Color(0xD9101A2E)));
-    final hole = Paint()
-      ..blendMode = BlendMode.dstOut
-      ..color = const Color(0xCC000000);
+    canvas.saveLayer(floor.inflate(2), Paint());
+    canvas.drawRect(floor, Paint()..color = d.brightNights ? const Color(0x99222A28) : const Color(0xC7222A28));
     for (final p in lit) {
-      canvas.drawCircle(p, 9, hole);
+      final r = Rect.fromCircle(center: p, radius: 24);
+      canvas.drawCircle(
+        p,
+        24,
+        Paint()
+          ..blendMode = BlendMode.dstOut
+          ..shader = const RadialGradient(
+            colors: [Color(0xF2000000), Color(0x00000000)],
+            stops: [.45, 1],
+          ).createShader(r),
+      );
     }
     canvas.restore();
   }
 
-  void _drawSnake(Canvas canvas, _Pose pose, Snake s) {
+  SnakeShape _shape(_Pose pose, Snake s) => SnakeShape.of(pose.points, pose.dir, id: s.id);
+
+  void _drawSnake(Canvas canvas, SnakeShape shape, Snake s) {
     final m = s.marks;
-    final ghost = m.ghost;
-    if (ghost) canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: .35));
-    final covered = m.layer == 0 && m.lock == 'M032';
-    if (covered) canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: .6));
+    final see = m.ghost ? .5 : (m.layer == 0 && m.lock == 'M032' ? .6 : 1.0);
+    if (see < 1) canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: see));
+    if (d.hammerMode || d.hintSnakeId == s.id) {
+      final pulse = .7 + .3 * math.sin(idle * 2 * math.pi);
+      canvas.drawPath(
+        shape.outline(.12),
+        Paint()
+          ..color = AppColors.hintGlow.withValues(alpha: pulse)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, d.hammerMode ? .9 : 1.8),
+      );
+      canvas.drawCircle(
+        shape.headAt * _u,
+        3,
+        Paint()
+          ..color = AppColors.hintGlow.withValues(alpha: pulse)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
+      );
+    }
     if (m.wideSide != null) {
       final side = Offset(m.wideSide!.dx.toDouble(), m.wideSide!.dy.toDouble()) * _u;
-      _snake(canvas, _Pose([for (final p in pose.points) p + side], pose.dir), s, headOn: false);
+      canvas.save();
+      canvas.translate(side.dx, side.dy);
+      paintSnakeBody(canvas, shape, s.color, cellPx: g.cell, head: false);
+      canvas.restore();
     }
-    _snake(canvas, pose, s);
-    if (m.hydra && pose.points.length > 1) {
-      final n = pose.points.length;
-      final back = pose.points[n - 1] - pose.points[n - 2];
-      final dir = back.distance < 1e-6 ? -pose.dir : back / back.distance;
-      final pal = AppColors.snakePalette(s.color);
-      _head(canvas, pose.points.last, dir, pal, _grad(pal), false);
+    paintSnakeBody(canvas, shape, s.color, cellPx: g.cell, tailHead: m.hydra);
+    paintSnakeWraps(canvas, s, shape);
+    paintSnakeMarks(canvas, s, shape, colourBlind: d.colourBlind);
+    if (see < 1) canvas.restore();
+    if (d.hintSnakeId == s.id) {
+      _firefly(canvas, shape.headAt * _u + Offset(3.5, 5.6 - 1.2 * math.sin(idle * 2 * math.pi)));
     }
-    paintSnakeMarks(canvas, s, pose.points, pose.dir, idle: idle);
-    if (covered) canvas.restore();
-    if (ghost) canvas.restore();
   }
-
-  RadialGradient _grad(SnakePalette pal) => RadialGradient(
-    center: const Alignment(-.28, -.4),
-    radius: .78,
-    colors: [pal.light, pal.body, pal.dark],
-    stops: const [0, .48, 1],
-  );
 
   // ── geometry helpers ──
   Offset _c(Cell c) => Offset(c.x * _u + _u / 2, c.y * _u + _u / 2);
-  RRect _lawnRect() => RRect.fromLTRBR(-1.6, -1.6, cols * _u + 1.6, rows * _u + 1.6, const Radius.circular(2.6));
+  Rect _floorRect() => Rect.fromLTRB(0, 0, cols * _u, rows * _u);
 
-  // ── frame, lawn, tiles ──
-  void _frame(Canvas canvas, double m) {
-    final outer = Rect.fromLTRB(-m, -m, cols * _u + m, rows * _u + m);
-    final r = Radius.circular(m * .85);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outer.shift(const Offset(0, 1.4)), r),
-      Paint()..color = const Color(0xFF4A2C17),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outer, r),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFB9834F), Color(0xFF94603A), Color(0xFF6B4024)],
-          stops: [0, .45, 1],
-        ).createShader(outer),
-    );
-    // Wood grain: thin darker lines along the frame.
-    final grain = Paint()
-      ..color = const Color(0x225A3820)
-      ..strokeWidth = .25;
-    for (var y = outer.top + .8; y < outer.bottom; y += 1.3) {
-      canvas.drawLine(Offset(outer.left, y), Offset(outer.left + m - 1.6, y), grain);
-      canvas.drawLine(Offset(outer.right - m + 1.6, y), Offset(outer.right, y), grain);
-    }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(outer.deflate(.4), r),
-      Paint()
-        ..color = const Color(0xBFD9A877)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .5,
-    );
-    final nail = Paint()..color = const Color(0xFF3B2616);
-    final head = Paint()..color = const Color(0xFFA98463);
-    for (final p in [
-      outer.topLeft + Offset(m * .37, m * .37),
-      outer.topRight + Offset(-m * .37, m * .37),
-      outer.bottomLeft + Offset(m * .37, -m * .37),
-      outer.bottomRight + Offset(-m * .37, -m * .37),
-    ]) {
-      canvas.drawCircle(p, .62, nail);
-      canvas.drawCircle(p - const Offset(.2, .22), .22, head);
-    }
-  }
+  // ── frame and floor ──
 
-  void _lawn(Canvas canvas) {
-    final rr = _lawnRect();
-    const lawn = Color(0xFF7DBF5A);
-    final hi = Color.lerp(lawn, Colors.white, .28)!;
-    canvas.drawRRect(
-      rr,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-.1, -.3),
-          radius: .85,
-          colors: [hi, lawn],
-        ).createShader(rr.outerRect),
-    );
-    canvas.drawRRect(
-      rr.deflate(.7),
-      Paint()
-        ..color = const Color(0x73173A0E)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-    );
-  }
-
-  void _tiles(Canvas canvas) {
-    final shadow = Paint()
-      ..color = const Color(0x4713240C)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45);
-    final hl = Paint()
-      ..color = const Color(0xD9FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .4
-      ..strokeCap = StrokeCap.round;
-    for (var y = 0; y < rows; y++) {
-      for (var x = 0; x < cols; x++) {
-        final r = Rect.fromLTWH(x * _u + .6, y * _u + .6, 8.8, 8.8);
-        canvas.drawRRect(RRect.fromRectAndRadius(r.shift(const Offset(.7, 1)), const Radius.circular(1.9)), shadow);
-        final b = (x * 3 + y * 5) % 3 == 0;
+  /// Stone tiles with moss in the joints and the frame with gold corners. The
+  /// floor picture has 11 × 11 cells; smaller boards show its top left part.
+  void _ground(Canvas canvas, double m) {
+    final floor = _floorRect(), outer = floor.inflate(m);
+    final r = Radius.circular(m * .8);
+    if (glow) {
+      for (final (grow, blur, color) in const [(1.2, 5.0, Color(0x66EC9628)), (.5, 2.2, Color(0xBFF0A032))]) {
         canvas.drawRRect(
-          RRect.fromRectAndRadius(r, const Radius.circular(1.9)),
+          RRect.fromRectAndRadius(outer.inflate(grow), r),
           Paint()
-            ..shader = RadialGradient(
-              center: const Alignment(-.36, -.44),
-              radius: .95,
-              colors: b
-                  ? const [Color(0xFFFAF6EC), Color(0xFFE6DDCB), Color(0xFFC9BCA3)]
-                  : const [Color(0xFFFDFBF5), Color(0xFFEDE6D6), Color(0xFFD2C7B0)],
-              stops: const [0, .55, 1],
-            ).createShader(r),
+            ..color = color
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
         );
-        canvas.drawPath(
-          Path()
-            ..moveTo(r.left + .6, r.top + 7.6)
-            ..lineTo(r.left + .6, r.top + 1.3)
-            ..quadraticBezierTo(r.left + .6, r.top + .3, r.left + 1.6, r.top + .3)
-            ..lineTo(r.left + 7.2, r.top + .3),
-          hl,
+      }
+      canvas.drawRRect(RRect.fromRectAndRadius(outer.inflate(.4), r), Paint()..color = AppColors.hardGlow);
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(outer.shift(const Offset(0, 1.6)), r),
+      Paint()
+        ..color = const Color(0x5C544420)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.8),
+    );
+    final a = art;
+    if (a == null) {
+      canvas.drawRRect(RRect.fromRectAndRadius(outer, r), Paint()..color = const Color(0xFFD9D0BA));
+      canvas.drawRect(floor, Paint()..color = AppColors.tileJoint);
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < cols; x++) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromLTWH(x * _u + .4, y * _u + .4, 9.2, 9.2), const Radius.circular(.7)),
+            Paint()..color = golden ? AppColors.rushTile : AppColors.tile,
+          );
+        }
+      }
+      return;
+    }
+    final cell = a.floor.width / 11;
+    final p = Paint()..filterQuality = FilterQuality.medium;
+    if (golden) p.colorFilter = const ColorFilter.mode(Color(0xFFFFE9B4), BlendMode.modulate);
+    for (var y = 0; y < rows; y += 11) {
+      for (var x = 0; x < cols; x += 11) {
+        final w = math.min(11, cols - x), h = math.min(11, rows - y);
+        canvas.drawImageRect(
+          a.floor,
+          Rect.fromLTWH(0, 0, w * cell, h * cell),
+          Rect.fromLTWH(x * _u, y * _u, w * _u, h * _u),
+          p,
         );
       }
     }
-    // Grass tufts where four stones meet.
-    final dark = Paint()
-      ..color = const Color(0xFF2F6B1E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .5
-      ..strokeCap = StrokeCap.round;
-    final light = Paint()
-      ..color = const Color(0xFF9FD67D)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .35
-      ..strokeCap = StrokeCap.round;
-    for (var y = 0; y <= rows; y++) {
-      for (var x = 0; x <= cols; x++) {
-        if ((x * 7 + y * 3).isOdd) continue;
-        final bx = x * _u + .2, by = y * _u + .4;
-        canvas.drawPath(
-          Path()
-            ..moveTo(bx - .7, by)
-            ..relativeQuadraticBezierTo(.2, -1.4, -.5, -2)
-            ..moveTo(bx, by)
-            ..relativeQuadraticBezierTo(.1, -1.8, .6, -2.4)
-            ..moveTo(bx + .6, by)
-            ..relativeQuadraticBezierTo(.4, -1.2, 1.1, -1.5),
-          dark,
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(bx - .2, by - .2)
-            ..relativeQuadraticBezierTo(.1, -1.2, .4, -1.7),
-          light,
-        );
-      }
+    // The frame stands higher than the floor: soft shade along its inner edge.
+    for (final (rect, from, to) in [
+      (Rect.fromLTWH(0, 0, floor.width, 1.1), Alignment.topCenter, Alignment.bottomCenter),
+      (Rect.fromLTWH(0, 0, 1.1, floor.height), Alignment.centerLeft, Alignment.centerRight),
+    ]) {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: from,
+            end: to,
+            colors: const [Color(0x80342A16), Color(0x00342A16)],
+          ).createShader(rect),
+      );
     }
-  }
-
-  void _shadows(Canvas canvas) {
-    final p = Paint()
-      ..color = const Color(0x6B0E1C0A)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.05);
-    final stroke = Paint()
-      ..color = p.color
-      ..maskFilter = p.maskFilter
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.4
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.save();
-    canvas.translate(1.1, 2.1);
-    final moving = d.motion?.snakeIds.toSet() ?? const <int>{};
-    for (final s in d.board.snakes.values) {
-      if (moving.contains(s.id) || s.marks.hidden) continue;
-      final pts = s.body.map(_c).toList();
-      canvas.drawPath(_poly(pts), stroke);
-      canvas.drawCircle(pts.first, 4.7, p);
-    }
-    canvas.restore();
-    for (final r in d.board.rocks.values) {
-      final c = _c(r.cell);
-      canvas.drawOval(Rect.fromCenter(center: c + const Offset(1, 3.4), width: 8.8, height: 5.2), p);
-    }
+    a.paintFrame(canvas, floor, m);
   }
 
   void _rock(Canvas canvas, Cell cell) {
-    final c = _c(cell);
-    final x = c.dx, y = c.dy;
+    final at = _c(cell);
     if (d.hammerMode) {
-      final a = .75 + .2 * math.sin(idle * 2 * math.pi);
-      canvas.drawCircle(
-        c,
-        6.2,
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: 10, height: 10), const Radius.circular(1.2)),
         Paint()
-          ..color = Colors.white.withValues(alpha: a)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.7),
+          ..color = AppColors.hintGlow.withValues(alpha: .75 + .25 * math.sin(idle * 2 * math.pi))
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.1),
       );
     }
-    final body = Path()
-      ..moveTo(x - 4.3, y + 1.8)
-      ..quadraticBezierTo(x - 4.8, y - 2.2, x - 1.4, y - 3.8)
-      ..quadraticBezierTo(x + 2.4, y - 4.7, x + 4.2, y - .8)
-      ..quadraticBezierTo(x + 5, y + 2.8, x + 1.2, y + 3.6)
-      ..quadraticBezierTo(x - 3.2, y + 4, x - 4.3, y + 1.8)
-      ..close();
-    final box = body.getBounds();
-    canvas.drawPath(
-      body,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.32, -.44),
-          radius: .9,
-          colors: [Color(0xFFD3D8D4), Color(0xFF9DA6A0), Color(0xFF66706A)],
-          stops: [0, .5, 1],
-        ).createShader(box),
-    );
-    canvas.drawPath(
-      body,
-      Paint()
-        ..color = const Color(0xFF59645D)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .55
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(x + .6, y - 1.2)
-        ..relativeLineTo(1, 1.3)
-        ..relativeLineTo(-.4, 1.4)
-        ..moveTo(x - 2, y + 1.6)
-        ..relativeLineTo(1.2, .5),
-      Paint()
-        ..color = const Color(0xCC5B655F)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .35
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(x - 1.6, y - 1.9), width: 3.4, height: 1.8),
-      Paint()
-        ..color = const Color(0x8CFFFFFF)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-    );
-    final moss = Path()
-      ..moveTo(x - .6, y - 3.9)
-      ..relativeQuadraticBezierTo(2, -1.2, 4.2, .6)
-      ..relativeQuadraticBezierTo(.4, .9, -.6, 1)
-      ..relativeQuadraticBezierTo(-1.2, -.8, -2, 0)
-      ..relativeQuadraticBezierTo(-1.1, -.4, -1.6, -1.6)
-      ..close();
-    canvas.drawPath(moss, Paint()..color = const Color(0xFF6FAE3E));
-    canvas.drawPath(
-      moss,
-      Paint()
-        ..color = const Color(0xFF3E7A22)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .3,
-    );
+    final a = art;
+    if (a != null) {
+      a.sprite(canvas, 'rock', at, _u);
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: 9.2, height: 9.2), const Radius.circular(.8)),
+        Paint()..color = AppColors.blockStone,
+      );
+    }
   }
 
   // ── snakes ──
@@ -728,75 +552,12 @@ class BoardPainter extends CustomPainter {
     return _Pose(ordered, hd);
   }
 
-  Path _poly(List<Offset> pts) {
-    final p = Path()..moveTo(pts.first.dx, pts.first.dy);
-    for (final q in pts.skip(1)) {
-      p.lineTo(q.dx, q.dy);
-    }
-    if (pts.length == 1) p.lineTo(pts.first.dx + .01, pts.first.dy);
-    return p;
-  }
-
   Paint _stroke(Color c, double w, {bool round = true}) => Paint()
     ..color = c
     ..style = PaintingStyle.stroke
     ..strokeWidth = w
     ..strokeCap = round ? StrokeCap.round : StrokeCap.butt
     ..strokeJoin = StrokeJoin.round;
-
-  void _snake(Canvas canvas, _Pose pose, Snake s, {bool headOn = true}) {
-    final pal = AppColors.snakePalette(s.color);
-    final pts = pose.points;
-    final head = pts.first;
-    final dir = pose.dir;
-    final path = _poly(pts);
-    final glow = d.hammerMode || d.hintSnakeId == s.id;
-    if (glow) {
-      final pulse = .75 + .25 * math.sin(idle * 2 * math.pi);
-      final gc = (d.hammerMode ? Colors.white : const Color(0xFFFFE066)).withValues(alpha: pulse);
-      final blur = const MaskFilter.blur(BlurStyle.normal, 1.7);
-      canvas.drawPath(path, _stroke(gc, 11)..maskFilter = blur);
-      canvas.drawCircle(
-        head,
-        6.6,
-        Paint()
-          ..color = gc
-          ..maskFilter = blur,
-      );
-    }
-    final grad = RadialGradient(
-      center: const Alignment(-.28, -.4),
-      radius: .78,
-      colors: [pal.light, pal.body, pal.dark],
-      stops: const [0, .48, 1],
-    );
-    if (s.skin == SnakeSkin.caterpillar) {
-      _SegmentAtlas.draw(canvas, pal, grad, pts, dir);
-    } else {
-      final pattern = d.colourBlind ? math.min(1.0, pal.patternOpacity + .15) : pal.patternOpacity;
-      canvas.drawPath(path, _stroke(pal.dark, 8));
-      canvas.drawPath(path, _stroke(pal.body, 6.7));
-      canvas.drawPath(
-        _dashed(path, pal.dash),
-        _stroke(pal.dark.withValues(alpha: .22), pal.patternWidth, round: pal.roundCap),
-      );
-      canvas.drawPath(
-        path.shift(const Offset(-.45, -.85)),
-        _stroke(pal.light.withValues(alpha: .6), 3.4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-      );
-      canvas.drawPath(
-        _dashed(path.shift(const Offset(.3, .3)), pal.dash),
-        _stroke(pal.light.withValues(alpha: pattern), pal.patternWidth, round: pal.roundCap),
-      );
-      canvas.drawPath(
-        path.shift(const Offset(-.75, -1.6)),
-        _stroke(const Color(0xBFFFFFFF), .9)..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-      );
-    }
-    if (!headOn) return;
-    _head(canvas, head, dir, pal, grad, s.skin == SnakeSkin.caterpillar);
-    if (d.hintSnakeId == s.id) _firefly(canvas, head + Offset(3.5, 5.6 - 1.2 * math.sin(idle * 2 * math.pi)));
-  }
 
   void _firefly(Canvas canvas, Offset c) {
     canvas.drawCircle(
@@ -812,61 +573,6 @@ class BoardPainter extends CustomPainter {
     );
     canvas.drawCircle(c, 1.3, Paint()..color = const Color(0xFFFFD54F));
     canvas.drawCircle(c, 1.3, _stroke(const Color(0xFFB8860B), .35));
-  }
-
-  void _head(Canvas canvas, Offset h, Offset dir, SnakePalette pal, RadialGradient grad, bool cat) {
-    final perp = Offset(-dir.dy, dir.dx);
-    Offset pt(double fw, double sd) => h + dir * fw + perp * sd;
-    if (cat) {
-      final b1 = pt(3.4, 1.2), b2 = pt(3.4, -1.2), a1 = pt(6.4, 2.6), a2 = pt(6.4, -2.6);
-      final c1 = pt(5, 2.4), c2 = pt(5, -2.4);
-      canvas.drawPath(
-        Path()
-          ..moveTo(b1.dx, b1.dy)
-          ..quadraticBezierTo(c1.dx, c1.dy, a1.dx, a1.dy)
-          ..moveTo(b2.dx, b2.dy)
-          ..quadraticBezierTo(c2.dx, c2.dy, a2.dx, a2.dy),
-        _stroke(pal.dark, .6),
-      );
-      for (final a in [a1, a2]) {
-        canvas.drawCircle(a, .85, Paint()..shader = grad.createShader(Rect.fromCircle(center: a, radius: .85)));
-        canvas.drawCircle(a, .85, _stroke(pal.dark, .35));
-      }
-    }
-    final r = Rect.fromCircle(center: h, radius: 4.85);
-    canvas.drawCircle(h, 4.85, Paint()..shader = grad.createShader(r));
-    canvas.drawCircle(h, 4.85, _stroke(pal.dark, .65));
-    canvas.drawOval(
-      Rect.fromCenter(center: h + const Offset(-1.5, -2.1), width: 3.6, height: 2.1),
-      Paint()
-        ..color = const Color(0xB3FFFFFF)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45),
-    );
-    final cheek = Paint()
-      ..color = const Color(0x8CFF7A70)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .45);
-    canvas.drawCircle(pt(-.9, 3), 1.05, cheek);
-    canvas.drawCircle(pt(-.9, -3), 1.05, cheek);
-    final nostril = Paint()..color = pal.dark;
-    canvas.drawCircle(pt(3.7, .75), .28, nostril);
-    canvas.drawCircle(pt(3.7, -.75), .28, nostril);
-    for (final sd in [1.95, -1.95]) {
-      final e = pt(1.15, sd);
-      canvas.drawCircle(
-        e,
-        1.55,
-        Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(-.2, -.3),
-            radius: .7,
-            colors: [Colors.white, Color(0xFFDCE3DD)],
-          ).createShader(Rect.fromCircle(center: e, radius: 1.55)),
-      );
-      canvas.drawCircle(e, 1.55, _stroke(pal.dark, .25));
-      final p = pt(1.8, sd);
-      canvas.drawCircle(p, .85, Paint()..color = const Color(0xFF14200F));
-      canvas.drawCircle(p - const Offset(.3, .35), .32, Paint()..color = Colors.white);
-    }
   }
 
   Path _dashed(Path src, List<double> pattern) {
@@ -899,7 +605,7 @@ class BoardPainter extends CustomPainter {
     }
     final blocked = lane.blocker != null;
     final col = lane.unknown
-        ? const Color(0xFF90A4AE)
+        ? AppColors.sageTextTop
         : blocked
         ? AppColors.previewBlocked
         : AppColors.previewClear;
@@ -942,11 +648,16 @@ class BoardPainter extends CustomPainter {
     if (lane.unknown) {
       final end = pts.last;
       canvas.drawCircle(end, 2.6, Paint()..color = Colors.white);
-      canvas.drawCircle(end, 2.6, _stroke(const Color(0xFF90A4AE), .6));
+      canvas.drawCircle(end, 2.6, _stroke(AppColors.sageTextTop, .6));
       final tp = TextPainter(
         text: const TextSpan(
           text: '?',
-          style: TextStyle(fontFamily: 'Fredoka', fontSize: 3.6, color: Color(0xFF607D8B), fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontFamily: AppText.uiFont,
+            fontSize: 3.6,
+            color: AppColors.sageTextTop,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -964,7 +675,14 @@ class BoardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BoardPainter o) => o.t != t || o.idle != idle || o.d != d || o.g.cell != g.cell;
+  bool shouldRepaint(BoardPainter o) =>
+      o.t != t ||
+      o.idle != idle ||
+      o.d != d ||
+      o.g.cell != g.cell ||
+      !identical(o.art, art) ||
+      o.golden != golden ||
+      o.glow != glow;
 }
 
 class _Pose {

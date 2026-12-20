@@ -1,5 +1,7 @@
 # VFX & Game Feel Implementation Standard
 
+> **2026-12-20:** Effect colours are replaced by `specs/ui/vfx-and-juice.md`. Limits and triggers stay.
+
 > Game-wise copy for **Snakes Slither** (`game_1_snakes_slither`). This file lives in this game folder and is the version used here. The same document exists in the other three game folders; when a shared rule or number changes, update all four copies. Links to other games point to the sibling game folders.
 
 > ચારેય games માં visual effects (particles, shake, flash, trail, glow) અને game feel કેવી રીતે implement કરવા તેના નિયમો, effect classes, event mapping, tier limits અને QA checklist. VFX ની બાબતમાં આ document એકમાત્ર source of truth છે. Numbers (tier limits, haptic) બીજા shared docs માંથી લીધેલા છે; અહીં નવો number ત્યારે જ છે જ્યારે "Proposed" લખ્યું હોય.

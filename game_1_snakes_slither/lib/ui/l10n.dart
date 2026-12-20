@@ -14,6 +14,29 @@ extension L10nContext on BuildContext {
 }
 
 extension L10nHelpers on AppLocalizations {
+  /// Line above the board on levels that bring a new obstacle.
+  String? boardTip(int level) => switch (level) {
+    31 => boardTip31,
+    41 => boardTip41,
+    61 => boardTip61,
+    81 => boardTip81,
+    91 => boardTip91,
+    101 => boardTip101,
+    131 => boardTip131,
+    161 => boardTip161,
+    191 => boardTip191,
+    251 => boardTip251,
+    261 => boardTip261,
+    291 => boardTip291,
+    321 => boardTip321,
+    341 => boardTip341,
+    351 => boardTip351,
+    401 => boardTip401,
+    491 => boardTip491,
+    500 => boardTip500,
+    _ => null,
+  };
+
   String boosterName(Booster b) => switch (b) {
     Booster.hint => boosterHint,
     Booster.shield => boosterShield,

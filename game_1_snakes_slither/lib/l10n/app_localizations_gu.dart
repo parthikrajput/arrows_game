@@ -109,7 +109,7 @@ class AppLocalizationsGu extends AppLocalizations {
   String get hard => 'અઘરું';
 
   @override
-  String get completedCheck => 'પૂરું ✓';
+  String get completedCheck => 'પૂરું';
 
   @override
   String get vipNoAdsPass => 'VIP નો-એડ્સ પાસ';
@@ -168,10 +168,10 @@ class AppLocalizationsGu extends AppLocalizations {
   String get boosterHammer => 'જાદુઈ હથોડો';
 
   @override
-  String get boosterHintShort => 'આગિયો';
+  String get boosterHintShort => 'સંકેત';
 
   @override
-  String get boosterShieldShort => 'શંખ';
+  String get boosterShieldShort => 'કવચ';
 
   @override
   String get boosterHammerShort => 'હથોડો';
@@ -408,7 +408,7 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String streakDays(Object days) {
-    return '🔥 $days દિવસ';
+    return '$days દિવસ';
   }
 
   @override
@@ -420,7 +420,7 @@ class AppLocalizationsGu extends AppLocalizations {
   String get cycleTrophy => 'સાઇકલ ટ્રોફી';
 
   @override
-  String get playToday => '▶ આજે રમો';
+  String get playToday => 'આજે રમો';
 
   @override
   String dayShort(Object day) {
@@ -1504,4 +1504,84 @@ class AppLocalizationsGu extends AppLocalizations {
   String reportCopiedNoLog(Object id) {
     return 'રિપોર્ટ $id કૉપિ થયો. લોગ ઉમેરવા \"ડાયગ્નોસ્ટિક્સ શેર કરો\" ચાલુ કરો.';
   }
+
+  @override
+  String get loadingWord => 'લોડ થાય છે';
+
+  @override
+  String get freeSpinTile => 'ફ્રી સ્પિન';
+
+  @override
+  String get dailyTile => 'દૈનિક';
+
+  @override
+  String get spinTile => 'સ્પિન';
+
+  @override
+  String get hardLevelTip => 'મુશ્કેલ લેવલ! વિચારીને ટૅપ કરો';
+
+  @override
+  String get blockedTip => 'લાલ એટલે રસ્તો બંધ છે';
+
+  @override
+  String get hintTip => 'ચમકતા સાપને ટૅપ કરો';
+
+  @override
+  String gemsProgress(int left) {
+    return '$left રત્ન બાકી';
+  }
+
+  @override
+  String get boardTip31 => 'બરફ ઓગાળવા બાજુનો સાપ છોડો';
+
+  @override
+  String get boardTip41 => 'પાંજરું ખોલવા ચાવીવાળો સાપ છોડો';
+
+  @override
+  String get boardTip61 => 'સાપ ફક્ત તીરની દિશામાં જાય';
+
+  @override
+  String get boardTip81 => 'એક દરમાં જાય, બીજામાંથી નીકળે';
+
+  @override
+  String get boardTip91 => 'દરવાજો ખોલવા લિવર ટૅપ કરો';
+
+  @override
+  String get boardTip101 => 'ધુમ્મસ પાસેનો સાપ છોડો';
+
+  @override
+  String get boardTip131 => 'સાપ ફેરવવા કમળપત્ર ટૅપ કરો';
+
+  @override
+  String get boardTip161 => 'રાફડો તોડવા પાસેથી સરકાવો';
+
+  @override
+  String get boardTip191 => 'આ સાપ દરવાજો ખુલ્લો રાખે છે';
+
+  @override
+  String get boardTip251 => 'દરેક ચાલે ભમરો એક ડગલું ચાલે';
+
+  @override
+  String get boardTip261 => 'જીતવા દરેક રત્ન પરથી સરકો';
+
+  @override
+  String get boardTip291 => 'વાડમાંથી બહાર નહીં નીકળાય';
+
+  @override
+  String get boardTip321 => 'પહેલાં ઉપરના સાપ છોડો';
+
+  @override
+  String get boardTip341 => 'સાપ ફેરવવા થડ ટૅપ કરો';
+
+  @override
+  String get boardTip351 => 'માળામાં નાનો સાપ જન્મે છે';
+
+  @override
+  String get boardTip401 => 'પ્રકાશ છેલ્લા સાપ સાથે રહે છે';
+
+  @override
+  String get boardTip491 => 'નોળિયાને થકવવા પંજાવાળા સાપ છોડો';
+
+  @override
+  String get boardTip500 => 'નોળિયા રાજાને હરાવો!';
 }

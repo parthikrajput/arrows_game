@@ -1,5 +1,7 @@
 # UI tasks, phase by phase (UI agent: Claude in VS Code)
 
+> **2026-12-20:** the look is now `specs/ui/design-system-moss-stone.md`. Colours, fonts and canvas names below are from the older look.
+
 **The design (2026-10-31):** the UI canvas "Snake Slither Game UI" is the design, to be matched exactly.
 - Repo copy: `design/ui_canvas/<Screen>.dc.html` (HTML with exact colours, gradients, shadows, radii, fonts and animations).
 - Palette and type: `design/ui_canvas/README.md`.

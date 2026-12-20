@@ -3,7 +3,7 @@ Source docs: ../../PERFORMANCE_OPTIMIZATION.md, ../../SPLASH_AND_INSTANT_LAUNCH.
 # Spec: VFX and Game Feel (Snakes Slither)
 
 ## Status
-Draft
+Approved
 
 ## Type
 Improvement
@@ -129,6 +129,8 @@ A new mechanic uses an effect from this list first. A new effect is added only w
 ## Implementation Notes
 - 2026-11-01: lib/ui/board/vfx.dart: pre-allocated ParticlePool capped by tier (30/80/150), one drawRawAtlas per frame, on-demand ticker; effects on the same cue as SFX/haptics: exit sparkle, bump shake (tier) + heart-break petals + red flash, shield pop, hammer debris; Reduce Motion and Battery Saver honoured; win confetti stays within the Low cap.
 - Pending device checks: VFX-06 (60 fps on a Low device during win).
+- 2026-12-20: Colours of the four existing board effects, win confetti, map glow, hard glow, sparkles and button shine are changed. Pip uses still pictures on Low tier and with Battery Saver.
+- 2026-12-20: Not done: the new effects of section 3 (combo steps, red board edge, hammer swing, firefly, per-mechanic effects) and the effects atlas. Status stays Approved.
 
 ## Change Request History
 

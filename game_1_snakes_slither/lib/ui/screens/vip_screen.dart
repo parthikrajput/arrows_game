@@ -8,8 +8,6 @@ import '../widgets/art.dart';
 import '../widgets/common.dart';
 import '../l10n.dart';
 
-const _vip = Color(0xFF7E57C2);
-
 class VipScreen extends StatelessWidget {
   const VipScreen({
     super.key,
@@ -40,92 +38,82 @@ class VipScreen extends StatelessWidget {
         child: CenteredColumn(
           child: Column(
             children: [
-              SizedBox(
-                height: 56,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      RoundButton(size: 40, label: context.l10n.back, onTap: onBack, child: const LineIconView(LineIcon.back, size: 18)),
-                    ],
-                  ),
-                ),
-              ),
+              ScreenHeader(title: context.l10n.vipNoAdsPass, onBack: onBack),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
-                    Center(
-                      child: Container(
-                        width: 84,
-                        height: 84,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF9575CD), _vip],
-                          ),
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: const [BoxShadow(color: Color(0x557E57C2), offset: Offset(0, 8), blurRadius: 18)],
+                    Image.asset(
+                      'assets/images/hero/vip.webp',
+                      height: 250,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(context.l10n.vipTagline, textAlign: TextAlign.center, style: AppText.ui(16)),
+                    const SizedBox(height: 14),
+                    GoldEdge(
+                      fill: kVip,
+                      radius: 18,
+                      innerLine: .5,
+                      shadow: AppShadows.card,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                        child: Column(
+                          children: [
+                            for (final p in [
+                              context.l10n.noBannerAds,
+                              context.l10n.noInterstitials,
+                              context.l10n.rewardedOptional,
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 7),
+                                child: Row(
+                                  children: [
+                                    const _CheckCircleIcon(),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(p, style: AppText.ui(16, color: AppColors.creamText)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (price != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                context.l10n.perMonth(
+                                  price!.replaceFirst(RegExp(r'\s*/\s*(mo|month)\s*$', caseSensitive: false), ''),
+                                ),
+                                textAlign: TextAlign.center,
+                                style: AppText.serif(27, color: AppColors.goldOnGreen),
+                              ),
+                            ],
+                          ],
                         ),
-                        child: const _VipCrownIcon(),
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(context.l10n.vipNoAdsPass, textAlign: TextAlign.center, style: AppText.fredoka(28)),
-                    Text(
-                      context.l10n.vipTagline,
-                      textAlign: TextAlign.center,
-                      style: AppText.nunito(15, color: AppColors.muted),
-                    ),
-                    const SizedBox(height: 16),
-                    CreamCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      child: Column(
-                        children: [
-                          for (final p in [
-                            context.l10n.noBannerAds,
-                            context.l10n.noInterstitials,
-                            context.l10n.rewardedOptional,
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Row(
-                                children: [
-                                  const _CheckCircleIcon(),
-                                  const SizedBox(width: 10),
-                                  Expanded(child: Text(p, style: AppText.nunito(15))),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (price != null)
-                      Text(
-                        context.l10n.perMonth(
-                          price!.replaceFirst(RegExp(r'\s*/\s*(mo|month)\s*$', caseSensitive: false), ''),
-                        ),
-                        textAlign: TextAlign.center,
-                        style: AppText.fredoka(26, color: _vip),
-                      ),
-                    const SizedBox(height: 6),
                     Text(
                       context.l10n.vipRenewal,
                       textAlign: TextAlign.center,
-                      style: AppText.nunito(13, color: AppColors.muted),
+                      style: AppText.ui(13, color: AppColors.inkMuted),
                     ),
                     const SizedBox(height: 16),
                     GameButton(
                       key: AppKeys.vipSubscribe,
-                      label: active ? context.l10n.vipActive : (price == null ? context.l10n.storeUnavailable : context.l10n.subscribe),
+                      label: active
+                          ? context.l10n.vipActive
+                          : (price == null ? context.l10n.storeUnavailable : context.l10n.subscribe),
                       onTap: active || price == null || busy ? null : onSubscribe,
                     ),
                     if (message != null) ...[
                       const SizedBox(height: 8),
-                      Text(message!, textAlign: TextAlign.center, style: AppText.nunito(13, color: AppColors.muted)),
+                      Text(
+                        message!,
+                        textAlign: TextAlign.center,
+                        style: AppText.nunito(13, color: AppColors.muted),
+                      ),
                     ],
                     TextButton(
                       onPressed: onRestore,
@@ -154,8 +142,15 @@ class StarterPackPopup extends StatelessWidget {
     key: AppKeys.starterPopup,
     badge: context.l10n.starterBadge(data.timeLeft),
     children: [
-      Text(context.l10n.starterPack, style: AppText.fredoka(28)),
-      Text(context.l10n.starterTagline, textAlign: TextAlign.center, style: AppText.nunito(15, color: AppColors.muted)),
+      InkHeading(context.l10n.starterPack),
+      const SizedBox(height: 4),
+      const Flourish(),
+      const SizedBox(height: 8),
+      Text(
+        context.l10n.starterTagline,
+        textAlign: TextAlign.center,
+        style: AppText.nunito(15, color: AppColors.muted),
+      ),
       const SizedBox(height: 14),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -192,51 +187,18 @@ class StarterPackPopup extends StatelessWidget {
   );
 }
 
-class _VipCrownIcon extends StatelessWidget {
-  const _VipCrownIcon();
-  @override
-  Widget build(BuildContext context) => SizedBox(width: 46, height: 46, child: CustomPaint(painter: _VipCrownPainter()));
-}
-
-class _VipCrownPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final crown = Path()
-      ..moveTo(w * 0.14, h * 0.72)
-      ..lineTo(w * 0.10, h * 0.34)
-      ..lineTo(w * 0.32, h * 0.50)
-      ..lineTo(w * 0.50, h * 0.22)
-      ..lineTo(w * 0.68, h * 0.50)
-      ..lineTo(w * 0.90, h * 0.34)
-      ..lineTo(w * 0.86, h * 0.72)
-      ..close();
-    canvas.drawPath(crown, Paint()..color = const Color(0xFFFFE082));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.14, h * 0.74, w * 0.72, h * 0.10), const Radius.circular(3)),
-      Paint()..color = Colors.white,
-    );
-    for (final pt in [Offset(w * 0.10, h * 0.31), Offset(w * 0.50, h * 0.19), Offset(w * 0.90, h * 0.31)]) {
-      canvas.drawCircle(pt, 3.2, Paint()..color = Colors.white);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_VipCrownPainter o) => false;
-}
-
 class _CheckCircleIcon extends StatelessWidget {
   const _CheckCircleIcon();
   @override
-  Widget build(BuildContext context) => SizedBox(width: 22, height: 22, child: CustomPaint(painter: _CheckCirclePainter()));
+  Widget build(BuildContext context) =>
+      SizedBox(width: 22, height: 22, child: CustomPaint(painter: _CheckCirclePainter()));
 }
 
 class _CheckCirclePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    canvas.drawCircle(c, size.width / 2, Paint()..color = AppColors.emerald);
+    canvas.drawCircle(c, size.width / 2, Paint()..shader = kGoldButton.createShader(Offset.zero & size));
     final tick = Path()
       ..moveTo(size.width * 0.27, size.height * 0.52)
       ..lineTo(size.width * 0.44, size.height * 0.68)
@@ -244,7 +206,7 @@ class _CheckCirclePainter extends CustomPainter {
     canvas.drawPath(
       tick,
       Paint()
-        ..color = Colors.white
+        ..color = AppColors.brownOnGold
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round

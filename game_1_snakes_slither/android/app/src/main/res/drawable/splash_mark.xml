@@ -1,20 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pip coiled into a ring with a leaf hat, inside the central 192 dp of a 288 dp canvas. -->
+<!-- Pip in the gold ring, inside the central 192 dp of a 288 dp canvas. The same
+     shapes are drawn in Flutter frame 0 (lib/ui/intro/jungle_dawn.dart, _FlatMark). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="288dp"
     android:height="288dp"
     android:viewportWidth="288"
     android:viewportHeight="288">
-    <path android:fillColor="#7CB342"
-        android:pathData="M144,64a80,80 0,1 1,-0.1 0zM144,100a44,44 0,1 0,0.1 0z" />
-    <path android:fillColor="#9CCC65"
-        android:pathData="M144,72a72,72 0,0 1,72 72h-12a60,60 0,0 0,-60 -60z" />
-    <path android:fillColor="#8BC34A"
-        android:pathData="M196,106a30,30 0,1 1,-0.1 0z" />
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M186,128a7,7 0,1 1,-0.1 0zM208,128a7,7 0,1 1,-0.1 0z" />
-    <path android:fillColor="#163B28"
-        android:pathData="M188,129a3.5,3.5 0,1 1,-0.1 0zM210,129a3.5,3.5 0,1 1,-0.1 0z" />
-    <path android:fillColor="#9CCC65"
-        android:pathData="M176,96c8,-22 32,-26 44,-14c-12,2 -26,8 -44,14z" />
+    <path
+        android:fillColor="#C9973F"
+        android:pathData="M51.5,144a92.5,92.5 0,1 1,185.0 0a92.5,92.5 0,1 1,-185.0 0z" />
+    <path
+        android:fillColor="#C9D6C4"
+        android:pathData="M75,144a69,69 0,1 1,138 0a69,69 0,1 1,-138 0z" />
+    <path
+        android:fillColor="#0D5634"
+        android:pathData="M94,180a50,19 0,1 1,100 0a50,19 0,1 1,-100 0z" />
+    <path
+        android:fillColor="#1F8050"
+        android:pathData="M94,175a50,19 0,1 1,100 0a50,19 0,1 1,-100 0z" />
+    <path
+        android:fillColor="#0D5634"
+        android:pathData="M110,166a36,14 0,1 1,72 0a36,14 0,1 1,-72 0z" />
+    <path
+        android:fillColor="#1F8050"
+        android:pathData="M110,161a36,14 0,1 1,72 0a36,14 0,1 1,-72 0z" />
+    <path
+        android:strokeColor="#0D5634"
+        android:strokeWidth="20"
+        android:strokeLineCap="round"
+        android:pathData="M152,166C178,156 176,138 156,131C146,127 141,122 141,114" />
+    <path
+        android:strokeColor="#1F8050"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:pathData="M152,166C178,156 176,138 156,131C146,127 141,122 141,114" />
+    <path
+        android:strokeColor="#F8F5EA"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M162,156C170,147 164,139 152,135C143,131 137,126 136,119" />
+    <path
+        android:fillColor="#1F8050"
+        android:pathData="M117,108a20,13 0,1 1,40 0a20,13 0,1 1,-40 0z" />
+    <path
+        android:fillColor="#D99A1C"
+        android:pathData="M126.4,105a4.6,4.6 0,1 1,9.2 0a4.6,4.6 0,1 1,-9.2 0z" />
+    <path
+        android:fillColor="#0D5634"
+        android:pathData="M128.4,105a2,3.4 0,1 1,4 0a2,3.4 0,1 1,-4 0z" />
 </vector>

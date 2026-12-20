@@ -52,29 +52,22 @@ class _ShopScreenState extends State<ShopScreen> {
           child: CenteredColumn(
             child: Column(
               children: [
-                SizedBox(
-                  height: 56,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        RoundButton(
-                          size: 40,
-                          label: context.l10n.back,
-                          onTap: widget.onBack,
-                          child: const LineIconView(LineIcon.back, size: 18),
-                        ),
-                        Expanded(
-                          child: Text(context.l10n.shop, textAlign: TextAlign.center, style: AppText.fredoka(22)),
-                        ),
-                        CoinPill(coins: d.coins),
-                      ],
-                    ),
-                  ),
+                ScreenHeader(
+                  title: context.l10n.shop,
+                  onBack: widget.onBack,
+                  trailing: CoinPill(coins: d.coins),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-                  child: _Tabs(value: _tab, onPick: (t) => setState(() => _tab = t)),
+                  child: SegmentTabs<_Tab>(
+                    items: [
+                      (_Tab.boosters, const Key('shop_tab_boosters'), context.l10n.tabBoosters),
+                      (_Tab.coins, AppKeys.shopTabCoins, context.l10n.tabCoins),
+                      (_Tab.offers, AppKeys.shopTabOffers, context.l10n.tabOffers),
+                    ],
+                    value: _tab,
+                    onPick: (t) => setState(() => _tab = t),
+                  ),
                 ),
                 Expanded(
                   child: ListView(
@@ -115,18 +108,12 @@ class _ShopScreenState extends State<ShopScreen> {
         },
       ),
       const SizedBox(height: 14),
-      CreamCard(
+      StoneCard(
         key: AppKeys.shopFreeCoins,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: const Color(0xFFFFF3D6), borderRadius: BorderRadius.circular(14)),
-              child: const LineIconView(LineIcon.video, size: 24, color: Color(0xFFD9822B)),
-            ),
+            const ArtIcon(Art.coins, size: 50),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -172,12 +159,12 @@ class _ShopScreenState extends State<ShopScreen> {
     for (final p in d.coinPacks)
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: CreamCard(
+        child: StoneCard(
           key: AppKeys.coinPack(p.productId),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              const ArtIcon(Art.coin, size: 40),
+              const ArtIcon(Art.coins, size: 52),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -185,18 +172,13 @@ class _ShopScreenState extends State<ShopScreen> {
                   children: [
                     Text(context.l10n.coinsCount(fmt(p.coins)), style: AppText.fredoka(19)),
                     if (p.badge != null)
-                      Container(
-                        margin: const EdgeInsets.only(top: 2),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: p.badge == 'Popular' ? AppColors.emerald : AppColors.gold,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(switch (p.badge!) {
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Ribbon(switch (p.badge!) {
                           'Popular' => context.l10n.badgePopular,
                           'Best Value' => context.l10n.badgeBestValue,
                           final other => other,
-                        }, style: AppText.nunito(11, color: Colors.white)),
+                        }, fontSize: 12),
                       ),
                   ],
                 ),
@@ -228,7 +210,7 @@ class _ShopScreenState extends State<ShopScreen> {
     final st = d.starter;
     return [
       if (st != null)
-        CreamCard(
+        StoneCard(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,7 +218,7 @@ class _ShopScreenState extends State<ShopScreen> {
               Row(
                 children: [
                   Expanded(child: Text(context.l10n.starterPack, style: AppText.fredoka(20))),
-                  Text('⏱ ${st.timeLeft}', style: AppText.nunito(13, color: AppColors.hardRed)),
+                  Text(st.timeLeft, style: AppText.ui(14, weight: 700, color: AppColors.hardText)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -260,7 +242,7 @@ class _ShopScreenState extends State<ShopScreen> {
           ),
         ),
       if (st != null) const SizedBox(height: 12),
-      CreamCard(
+      StoneCard(
         key: AppKeys.vipOpen,
         padding: const EdgeInsets.all(14),
         child: Pressable(
@@ -268,13 +250,7 @@ class _ShopScreenState extends State<ShopScreen> {
           semanticLabel: context.l10n.vipNoAdsPass,
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFF7E57C2), borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.workspace_premium_rounded, color: Colors.white),
-              ),
+              const ArtIcon(Art.crown, size: 46),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -282,16 +258,14 @@ class _ShopScreenState extends State<ShopScreen> {
                   children: [
                     Text(context.l10n.vipNoAdsPass, style: AppText.fredoka(18)),
                     Text(
-                      d.vipActive
-                          ? context.l10n.vipActiveThanks
-                          : context.l10n.vipBlurb,
+                      d.vipActive ? context.l10n.vipActiveThanks : context.l10n.vipBlurb,
                       style: AppText.nunito(12, color: AppColors.muted),
                     ),
                   ],
                 ),
               ),
               if (!d.vipActive && d.vipPrice != null)
-                Text(context.l10n.perMonth(d.vipPrice!), style: AppText.fredoka(15, color: const Color(0xFF7E57C2))),
+                Text(context.l10n.perMonth(d.vipPrice!), style: AppText.fredoka(15, color: AppColors.bronze)),
             ],
           ),
         ),
@@ -322,7 +296,7 @@ class _ShopScreenState extends State<ShopScreen> {
     ),
   );
 
-  Widget _unavailable(String what) => CreamCard(
+  Widget _unavailable(String what) => StoneCard(
     padding: const EdgeInsets.all(20),
     child: Column(
       children: [
@@ -335,63 +309,6 @@ class _ShopScreenState extends State<ShopScreen> {
           textAlign: TextAlign.center,
           style: AppText.nunito(14, weight: 700, color: AppColors.muted),
         ),
-      ],
-    ),
-  );
-}
-
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.value, required this.onPick});
-  final _Tab value;
-  final void Function(_Tab) onPick;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(16)),
-    child: Row(
-      children: [
-        for (final t in _Tab.values)
-          Expanded(
-            child: Semantics(
-              selected: t == value,
-              child: Pressable(
-                key: switch (t) {
-                  _Tab.coins => AppKeys.shopTabCoins,
-                  _Tab.offers => AppKeys.shopTabOffers,
-                  _Tab.boosters => null,
-                },
-                onTap: () => onPick(t),
-                semanticLabel: switch (t) {
-                  _Tab.boosters => context.l10n.tabBoosters,
-                  _Tab.coins => context.l10n.tabCoins,
-                  _Tab.offers => context.l10n.tabOffers,
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    gradient: t == value
-                        ? const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xFF1E9C5C), Color(0xFF0B6B3E)],
-                          )
-                        : null,
-                    boxShadow: t == value
-                        ? const [BoxShadow(color: Color(0x4D075B35), offset: Offset(0, 3), blurRadius: 8)]
-                        : null,
-                  ),
-                  child: Text(switch (t) {
-                    _Tab.boosters => context.l10n.tabBoosters,
-                    _Tab.coins => context.l10n.tabCoins,
-                    _Tab.offers => context.l10n.tabOffers,
-                  }, style: AppText.fredoka(15, color: t == value ? Colors.white : const Color(0xFF4C6152))),
-                ),
-              ),
-            ),
-          ),
       ],
     ),
   );
@@ -410,15 +327,15 @@ class _Tile extends StatelessWidget {
       onTap: can ? onTap : null,
       semanticLabel: t.locked
           ? context.l10n.boosterUnlocksAt(context.l10n.boosterName(t.booster), t.unlockLevel)
-          : context.l10n.boosterForCoins(t.quantity, context.l10n.boosterName(t.booster), t.price),
+          : context.l10n.boosterForCoins(context.l10n.boosterName(t.booster), t.price, t.quantity),
       child: Opacity(
         opacity: t.locked ? .7 : 1,
-        child: CreamCard(
+        child: StoneCard(
           radius: 18,
           padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
           child: Column(
             children: [
-              ArtIcon(ArtIcon.booster(t.booster), size: 52, dim: t.locked),
+              ArtIcon(ArtIcon.booster(t.booster), size: 62, dim: t.locked),
               const SizedBox(height: 4),
               Text(
                 context.l10n.boosterName(t.booster),
@@ -429,33 +346,34 @@ class _Tile extends StatelessWidget {
               Text('× ${t.quantity}', style: AppText.nunito(12, color: AppColors.muted)),
               const SizedBox(height: 6),
               if (t.locked)
-                Container(
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(12)),
-                  child: Text(context.l10n.unlocksAtL(t.unlockLevel), style: AppText.nunito(11, color: AppColors.muted)),
+                RewardWell(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      context.l10n.unlocksAtL(t.unlockLevel),
+                      style: AppText.ui(12, color: AppColors.inkMuted),
+                    ),
+                  ),
                 )
               else
-                Container(
-                  height: 34,
-                  decoration: BoxDecoration(
-                    gradient: t.affordable ? kGreenButton : null,
-                    color: t.affordable ? null : const Color(0xFFD9D2BC),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: t.affordable ? AppColors.lip : const Color(0xFFC2B996),
-                        offset: const Offset(0, 3),
+                Opacity(
+                  opacity: t.affordable ? 1 : .5,
+                  child: SizedBox(
+                    height: 38,
+                    width: double.infinity,
+                    child: GoldEdge(
+                      fill: kGoldButton,
+                      radius: 19,
+                      highlight: true,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const ArtIcon(Art.coin, size: 21),
+                          const SizedBox(width: 5),
+                          Text('${t.price}', style: AppText.ui(16, weight: 700, color: AppColors.brownOnGold)),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const ArtIcon(Art.coin, size: 16),
-                      const SizedBox(width: 5),
-                      Text('${t.price}', style: AppText.fredoka(15, color: Colors.white)),
-                    ],
+                    ),
                   ),
                 ),
             ],

@@ -19,6 +19,7 @@ import '../logging/app_logger.dart';
 import '../services/games_service.dart';
 import '../services/firebase_services.dart';
 import '../services/time_guard.dart';
+import '../state/economy.dart';
 import '../state/ads_cubit.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
@@ -64,18 +65,12 @@ GoRouter buildRouter() => GoRouter(
           modifier: daily.state.modifier,
           highestCleared: progress.state.highestCleared,
         );
-        return GameplayRoute(
-          levelNumber: 0,
-          customLevel: level,
-          isDaily: true,
-        );
+        return GameplayRoute(levelNumber: 0, customLevel: level, isDaily: true);
       },
     ),
     GoRoute(
       path: '/play/:n',
-      builder: (c, st) => GameplayRoute(
-        levelNumber: int.tryParse(st.pathParameters['n']!) ?? 0,
-      ),
+      builder: (c, st) => GameplayRoute(levelNumber: int.tryParse(st.pathParameters['n']!) ?? 0),
     ),
   ],
 );
@@ -146,7 +141,12 @@ class _MapRoute extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.watch<ProgressCubit>().state;
     final repo = context.read<LevelRepository>();
+    var next = 1;
+    while (next < repo.count && p.isCleared(next)) {
+      next++;
+    }
     return LevelMapScreen(
+      currentReward: Economy.clearCoins(repo.tagOf(next)),
       nodes: [
         for (var n = 1; n <= repo.count; n++)
           LevelNodeData(

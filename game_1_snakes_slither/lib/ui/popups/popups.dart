@@ -1,8 +1,9 @@
 export 'daily_result_popup.dart';
 export 'streak_saver_dialog.dart';
 
-// OWNER: UI agent. Canvas: Pause, SecondChance, Failed, Complete, MiniShop,
-// Gift, Chest. Logic shows/hides them over a scrim; widgets only call callbacks.
+// OWNER: UI agent. Pause, Second Chance, Failed, Complete, mini shop, gift and
+// chest (spec ui-ux-screens §4.10–4.15). Logic shows/hides them over a scrim;
+// widgets only call callbacks.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -24,12 +25,20 @@ String boosterName(Booster b) => switch (b) {
 };
 
 class _Title extends StatelessWidget {
-  const _Title(this.text, {this.size = 30});
+  const _Title(this.text, {this.size = 31});
   final String text;
   final double size;
   @override
-  Widget build(BuildContext context) =>
-      Text(text, textAlign: TextAlign.center, style: AppText.fredoka(size, weight: 700));
+  Widget build(BuildContext context) => Column(
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: InkHeading(text, size: size),
+      ),
+      const SizedBox(height: 3),
+      const Flourish(),
+    ],
+  );
 }
 
 class _Sub extends StatelessWidget {
@@ -38,17 +47,16 @@ class _Sub extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 4),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: AppText.nunito(14, weight: 700, color: AppColors.muted),
-    ),
+    child: Text(text, textAlign: TextAlign.center, style: AppText.ui(16, height: 1.35)),
   );
 }
 
 class _Announce extends StatefulWidget {
-  const _Announce({required this.child});
+  const _Announce({required this.child, this.table = true});
   final Widget child;
+
+  /// Show the dimmed table picture instead of the board.
+  final bool table;
   @override
   State<_Announce> createState() => _AnnounceState();
 }
@@ -63,7 +71,12 @@ class _AnnounceState extends State<_Announce> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => widget.table
+      ? PaperBackground(
+          style: PaperStyle.table,
+          child: SizedBox.expand(child: SafeArea(child: widget.child)),
+        )
+      : widget.child;
 }
 
 // ── Pause ──
@@ -93,58 +106,72 @@ class PausePopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget round(SettingKey k, Widget icon, bool on, String label) => Semantics(
-      toggled: on,
-      label: label,
-      child: Pressable(
-        onTap: () => onToggle(k),
-        child: AnimatedContainer(
-          duration: AppMotion.fast,
-          width: 52,
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: on ? AppColors.leafWash : AppColors.track, shape: BoxShape.circle),
-          child: Opacity(opacity: on ? 1 : .45, child: icon),
+    final l = context.l10n;
+    Widget toggle(SettingKey k, bool on, String label) => Expanded(
+      child: Semantics(
+        toggled: on,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: () => onToggle(k),
+          child: SizedBox(
+            height: 44,
+            child: GoldEdge(
+              fill: kSageLight,
+              radius: 22,
+              width: 1.5,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14, right: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(label, style: AppText.ui(16, color: const Color(0xFF37411F))),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SwitchTrack(on: on, compact: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
     return _Announce(
       child: PopupCard(
         key: AppKeys.pausePopup,
-        badge: level == null ? null : context.l10n.levelMovesBadge(level!, moves),
+        hero: const PipOnStone(PipPose.curious, width: 180, sparkles: false),
         children: [
-          _Title(context.l10n.paused),
-          _Sub(context.l10n.pausedSub),
-          const SizedBox(height: 20),
-          GameButton(key: AppKeys.resume, label: context.l10n.resume, onTap: onResume),
+          _Title(l.paused),
+          if (level != null) ...[
+            const SizedBox(height: 8),
+            PlainPill(text: l.levelMovesBadge(level!, moves), height: 32, fontSize: 14.5),
+          ],
+          const SizedBox(height: 16),
+          GameButton(key: AppKeys.resume, label: l.resume, height: 58, fontSize: 24, onTap: onResume),
           const SizedBox(height: 10),
-          GameButton(key: AppKeys.restart, label: context.l10n.restart, tone: ButtonTone.cream, height: 50, onTap: onRestart),
-          const SizedBox(height: 10),
+          GameButton(key: AppKeys.restart, label: l.restart, tone: ButtonTone.gold, height: 50, onTap: onRestart),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              toggle(SettingKey.sound, settings.sound, l.sound),
+              const SizedBox(width: 10),
+              toggle(SettingKey.music, settings.music, l.music),
+            ],
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: GameButton(label: context.l10n.map, tone: ButtonTone.cream, height: 50, onTap: onMap),
+                child: GameButton(label: l.map, tone: ButtonTone.cream, height: 46, onTap: onMap),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: GameButton(label: context.l10n.home, tone: ButtonTone.cream, height: 50, onTap: onHome),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 14,
-            runSpacing: 10,
-            alignment: WrapAlignment.center,
-            children: [
-              round(SettingKey.sound, settingsIcon(SettingKey.sound), settings.sound, context.l10n.sound),
-              round(SettingKey.music, settingsIcon(SettingKey.music), settings.music, context.l10n.music),
-              round(SettingKey.haptics, settingsIcon(SettingKey.haptics), settings.haptics, context.l10n.haptics),
-              round(
-                SettingKey.colourBlind,
-                settingsIcon(SettingKey.colourBlind),
-                settings.colourBlind,
-                context.l10n.colourBlind,
+                child: GameButton(label: l.home, tone: ButtonTone.cream, height: 46, onTap: onHome),
               ),
             ],
           ),
@@ -196,7 +223,12 @@ class SettingsList extends StatelessWidget {
         SectionLabel(context.l10n.sectionPrivacy),
         CreamCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-          child: row(context.l10n.shareDiagnostics, SettingKey.shareDiagnostics, settings.shareDiagnostics, first: true),
+          child: row(
+            context.l10n.shareDiagnostics,
+            SettingKey.shareDiagnostics,
+            settings.shareDiagnostics,
+            first: true,
+          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -267,27 +299,30 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
     return _Announce(
       child: PopupCard(
         key: AppKeys.secondChancePopup,
-        padding: const EdgeInsets.fromLTRB(18, 22, 18, 14),
         children: [
-          _Title(context.l10n.pipNeedsBerry, size: 26),
-          const SizedBox(height: 14),
+          _Title(context.l10n.pipNeedsBerry, size: 28),
+          const SizedBox(height: 12),
           Semantics(
             label: context.l10n.secondsLeft(_left),
             child: SizedBox(
-              width: 112,
-              height: 112,
+              width: 116,
+              height: 116,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   TweenAnimationBuilder<double>(
                     tween: Tween(end: _left / total),
                     duration: const Duration(milliseconds: 900),
-                    builder: (_, v, _) => CustomPaint(size: const Size.square(112), painter: _RingPainter(v)),
+                    builder: (_, v, _) => CustomPaint(size: const Size.square(116), painter: _RingPainter(v)),
                   ),
-                  const Positioned(top: 26, child: ArtIcon(Art.heart, size: 46)),
-                  Positioned(
-                    bottom: 20,
-                    child: Text('$_left', style: AppText.fredoka(16, color: AppColors.muted)),
+                  const ArtIcon(Art.heart, size: 78),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      '$_left',
+                      textScaler: TextScaler.noScaling,
+                      style: AppText.ui(28, weight: 700, color: Colors.white, height: 1),
+                    ),
                   ),
                 ],
               ),
@@ -296,9 +331,9 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
           const SizedBox(height: 14),
           GameButton(
             key: AppKeys.watchAd,
-            height: 60,
-            fontSize: 18,
-            leading: const LineIconView(LineIcon.video, size: 22, color: Colors.white),
+            height: 58,
+            fontSize: 20,
+            leading: const LineIconView(LineIcon.video, size: 24, color: AppColors.goldOnGreen),
             label: d.adUsedForLevel
                 ? context.l10n.usedForLevel
                 : d.adAvailable
@@ -308,22 +343,19 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
           ),
           const SizedBox(height: 12),
           _RefillButton(data: d, enabled: d.canRefill && !widget.paused, onTap: widget.onRefill),
-          const SizedBox(height: 6),
-          Pressable(
+          const SizedBox(height: 10),
+          GameButton(
             key: AppKeys.noThanks,
+            label: context.l10n.noThanks,
+            tone: ButtonTone.cream,
+            height: 42,
             onTap: widget.onDecline,
-            semanticLabel: context.l10n.noThanks,
-            child: SizedBox(
-              height: 44,
-              child: Center(
-                child: Text(context.l10n.noThanks, style: AppText.nunito(15, color: const Color(0xFF5B6B5F))),
-              ),
-            ),
           ),
+          const SizedBox(height: 8),
           Text(
             context.l10n.reviveNote,
             textAlign: TextAlign.center,
-            style: AppText.nunito(12, weight: 700, color: const Color(0xFF5B6B5F)),
+            style: AppText.ui(13, color: AppColors.inkMuted, height: 1.35),
           ),
         ],
       ),
@@ -337,38 +369,20 @@ class _RefillButton extends StatelessWidget {
   final bool enabled;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Pressable(
-    key: AppKeys.refill,
+  Widget build(BuildContext context) => Semantics(
+    label: context.l10n.refillSemantic(data.refillCost, data.refillsLeft),
+    button: true,
+    enabled: enabled,
+    excludeSemantics: true,
     onTap: enabled ? onTap : null,
-    semanticLabel: context.l10n.refillSemantic(data.refillCost, data.refillsLeft),
-    child: Opacity(
-      opacity: enabled ? 1 : .5,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 60),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0xFFD5E3D3), width: 2),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const ArtIcon(Art.coin, size: 24),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                context.l10n.refillButton(data.refillCost),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.fredoka(17),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(context.l10n.leftCount(data.refillsLeft), style: AppText.nunito(13, color: const Color(0xFF5B6B5F))),
-          ],
-        ),
-      ),
+    child: GameButton(
+      key: AppKeys.refill,
+      tone: ButtonTone.gold,
+      height: 52,
+      fontSize: 18,
+      leading: const ArtIcon(Art.coin, size: 26),
+      label: '${context.l10n.refillButton(data.refillCost)} ${context.l10n.leftCount(data.refillsLeft)}',
+      onTap: enabled ? onTap : null,
     ),
   );
 }
@@ -383,13 +397,13 @@ class _RingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 8
       ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(c, 50, p..color = const Color(0xFFE0E8E1));
+    canvas.drawCircle(c, 50, p..color = const Color(0xFFE2D9C0));
     canvas.drawArc(
       Rect.fromCircle(center: c, radius: 50),
       -math.pi / 2,
       2 * math.pi * v,
       false,
-      p..color = const Color(0xFF66BB6A),
+      p..color = const Color(0xFF2C8453),
     );
   }
 
@@ -419,22 +433,18 @@ class LevelFailedPopup extends StatelessWidget {
   Widget build(BuildContext context) => _Announce(
     child: PopupCard(
       key: AppKeys.failedPopup,
-      badge: level == null ? null : context.l10n.levelMovesBadge(level!, moves),
+      hero: const PipOnStone(PipPose.sad, width: 190, sparkles: false),
       children: [
-        _Title(context.l10n.levelFailed),
-        const SizedBox(height: 6),
-        Image.asset('assets/images/pip_sad.png', height: 110, semanticLabel: 'Sad Pip'),
-        const SizedBox(height: 4),
-        Text(context.l10n.dontGiveUp, style: AppText.fredoka(20)),
+        _Title(context.l10n.levelFailed, size: 33),
+        const SizedBox(height: 8),
+        Text(context.l10n.dontGiveUp, textAlign: TextAlign.center, style: AppText.ui(18, weight: 700)),
         _Sub(context.l10n.outOfBerries),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: AppColors.well, borderRadius: BorderRadius.circular(17)),
-          child: Text(tip, textAlign: TextAlign.center, style: AppText.nunito(13, color: AppColors.muted)),
+        TipBox(
+          child: Text(tip, textAlign: TextAlign.center, style: AppText.ui(15, height: 1.35)),
         ),
         const SizedBox(height: 18),
-        GameButton(key: AppKeys.retry, label: context.l10n.retry, onTap: onRetry),
+        GameButton(key: AppKeys.retry, label: context.l10n.retry, height: 58, fontSize: 24, onTap: onRetry),
         const SizedBox(height: 10),
         GameButton(label: context.l10n.home, tone: ButtonTone.cream, height: 50, onTap: onHome),
       ],
@@ -476,82 +486,86 @@ class LevelCompletePopup extends StatelessWidget {
       );
     }
 
-    return Stack(
-      children: [
-        const Positioned.fill(child: IgnorePointer(child: Confetti())),
-        PopupCard(
-          key: AppKeys.completePopup,
-          badge: context.l10n.levelNUpper(data.level),
-          children: [
-            _Title(context.l10n.levelComplete),
-            const SizedBox(height: 14),
-            Semantics(
-              label: context.l10n.starsOfThree(data.stars),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  star(0, 58, -.21),
-                  Padding(padding: const EdgeInsets.only(bottom: 14), child: star(1, 72, 0)),
-                  star(2, 58, .21),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: AppColors.well, borderRadius: BorderRadius.circular(18)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const ArtIcon(Art.coin, size: 30),
-                  const SizedBox(width: 8),
-                  Text('+${data.totalCoins}', style: AppText.fredoka(22)),
-                ],
-              ),
-            ),
-            if (data.starBonus > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text.rich(
-                  TextSpan(
-                    style: AppText.nunito(14, color: AppColors.muted),
-                    children: [
-                      TextSpan(text: '+${data.clearCoins} '),
-                      TextSpan(text: context.l10n.coinsWord, style: AppText.nunito(14)),
-                      TextSpan(text: '   +${data.starBonus} '),
-                      TextSpan(text: context.l10n.threeStarBonus, style: AppText.nunito(14)),
-                    ],
-                  ),
+    return _Announce(
+      child: Stack(
+        children: [
+          const Positioned.fill(child: IgnorePointer(child: Confetti())),
+          PopupCard(
+            key: AppKeys.completePopup,
+            hero: const PipOnStone(PipPose.happy, width: 150),
+            children: [
+              _Title(context.l10n.levelComplete, size: 33),
+              const SizedBox(height: 6),
+              Text(context.l10n.levelN(data.level), style: AppText.ui(15, color: AppColors.bronze, weight: 700)),
+              const SizedBox(height: 14),
+              Semantics(
+                label: context.l10n.starsOfThree(data.stars),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    star(0, 58, -.21),
+                    Padding(padding: const EdgeInsets.only(bottom: 14), child: star(1, 72, 0)),
+                    star(2, 58, .21),
+                  ],
                 ),
               ),
-            if (data.canDouble) ...[
-              const SizedBox(height: 14),
-              GameButton(
-                key: AppKeys.claimDouble,
-                tone: ButtonTone.gold,
-                height: 50,
-                fontSize: 18,
-                leading: const LineIconView(LineIcon.video, size: 22, color: AppColors.goldText),
-                label: context.l10n.claim2x(data.clearCoins * 2),
-                onTap: adBusy ? null : onDouble,
+              const SizedBox(height: 16),
+              RewardWell(
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ArtIcon(Art.coin, size: 30),
+                    const SizedBox(width: 8),
+                    Text('+${data.totalCoins}', style: AppText.ui(22, weight: 700)),
+                  ],
+                ),
               ),
+              if (data.starBonus > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text.rich(
+                    TextSpan(
+                      style: AppText.nunito(14, color: AppColors.muted),
+                      children: [
+                        TextSpan(text: '+${data.clearCoins} '),
+                        TextSpan(text: context.l10n.coinsWord, style: AppText.nunito(14)),
+                        TextSpan(text: '   +${data.starBonus} '),
+                        TextSpan(text: context.l10n.threeStarBonus, style: AppText.nunito(14)),
+                      ],
+                    ),
+                  ),
+                ),
+              if (data.canDouble) ...[
+                const SizedBox(height: 14),
+                GameButton(
+                  key: AppKeys.claimDouble,
+                  tone: ButtonTone.gold,
+                  height: 50,
+                  fontSize: 18,
+                  leading: const LineIconView(LineIcon.video, size: 22, color: AppColors.goldText),
+                  label: context.l10n.claim2x(data.clearCoins * 2),
+                  onTap: adBusy ? null : onDouble,
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (data.hasNext) ...[
+                GameButton(
+                  key: AppKeys.next,
+                  label: context.l10n.next,
+                  leading: const LineIconView(LineIcon.play, color: AppColors.goldOnGreen),
+                  height: 58,
+                  fontSize: 24,
+                  onTap: onNext,
+                ),
+                const SizedBox(height: 10),
+              ],
+              GameButton(label: context.l10n.map, tone: ButtonTone.cream, height: 44, onTap: onMap),
             ],
-            const SizedBox(height: 18),
-            if (data.hasNext) ...[
-              GameButton(
-                key: AppKeys.next,
-                label: context.l10n.next,
-                leading: const LineIconView(LineIcon.play, color: Colors.white),
-                onTap: onNext,
-              ),
-              const SizedBox(height: 10),
-            ],
-            GameButton(label: context.l10n.map, tone: ButtonTone.cream, height: 50, onTap: onMap),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -592,18 +606,17 @@ class _ConfettiPainter extends CustomPainter {
   _ConfettiPainter(this.t);
   final double t;
   static const _colors = [
-    Color(0xFFFF8DC0),
-    Color(0xFFFFD84A),
-    Color(0xFF7CC24A),
-    Color(0xFF4FC3F7),
-    Color(0xFFFF8A65),
-    Color(0xFFB39DDB),
+    Color(0xFF83A852),
+    Color(0xFFE6BE69),
+    Color(0xFFBCCD96),
+    Color(0xFFD9AA4D),
+    Color(0xFF6B9040),
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final rnd = math.Random(7);
-    for (var i = 0; i < 26; i++) {
+    for (var i = 0; i < 24; i++) {
       final x0 = rnd.nextDouble() * size.width;
       final speed = .7 + rnd.nextDouble() * .6;
       final phase = rnd.nextDouble();
@@ -613,10 +626,17 @@ class _ConfettiPainter extends CustomPainter {
       canvas.save();
       canvas.translate(x, y);
       canvas.rotate(p * 9 + i);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(-3.5, -8, 7, 16), const Radius.circular(2)),
-        Paint()..color = _colors[i % _colors.length],
-      );
+      final gold = i % _colors.length == 1 || i % _colors.length == 3;
+      final p0 = Paint()..color = _colors[i % _colors.length].withValues(alpha: .9);
+      gold
+          ? canvas.drawCircle(Offset.zero, 3, p0)
+          : canvas.drawPath(
+              Path()
+                ..moveTo(0, -9)
+                ..quadraticBezierTo(6, -1, 0, 9)
+                ..quadraticBezierTo(-6, -1, 0, -9),
+              p0,
+            );
       canvas.restore();
     }
   }
@@ -647,34 +667,27 @@ class MiniShopSheet extends StatelessWidget {
       return Expanded(
         child: Pressable(
           onTap: ok ? onTap : null,
-          semanticLabel: context.l10n.boosterForCoins(qty, context.l10n.boosterName(data.booster), price),
+          semanticLabel: context.l10n.boosterForCoins(context.l10n.boosterName(data.booster), price, qty),
           child: Opacity(
             opacity: ok ? 1 : .55,
             child: CreamCard(
               padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
               child: Column(
                 children: [
-                  ArtIcon(ArtIcon.booster(data.booster), size: 52),
+                  ArtIcon(ArtIcon.booster(data.booster), size: 76),
                   const SizedBox(height: 2),
-                  Text('× $qty', style: AppText.fredoka(18)),
+                  Text('× $qty', style: AppText.serif(20)),
                   const SizedBox(height: 8),
-                  Container(
-                    height: 34,
-                    decoration: BoxDecoration(
-                      gradient: ok ? kGreenButton : null,
-                      color: ok ? null : const Color(0xFFD9D2BC),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(color: ok ? AppColors.lip : const Color(0xFFC2B996), offset: const Offset(0, 3)),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const ArtIcon(Art.coin, size: 16),
-                        const SizedBox(width: 5),
-                        Text('$price', style: AppText.fredoka(15, color: Colors.white)),
-                      ],
+                  IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: GameButton(
+                        label: '$price',
+                        tone: ButtonTone.gold,
+                        height: 40,
+                        fontSize: 17,
+                        leading: const ArtIcon(Art.coin, size: 22),
+                        onTap: () {},
+                      ),
                     ),
                   ),
                 ],
@@ -690,15 +703,22 @@ class MiniShopSheet extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
         child: _Announce(
+          table: false,
           child: Material(
             key: AppKeys.miniShop,
             type: MaterialType.transparency,
             child: Container(
               padding: EdgeInsets.fromLTRB(18, 10, 18, 18 + MediaQuery.paddingOf(context).bottom),
               decoration: const BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: [BoxShadow(color: Color(0x4D000000), offset: Offset(0, -10), blurRadius: 30)],
+                color: AppColors.paper,
+                image: DecorationImage(
+                  image: AssetImage('assets/images/bg/paper.webp'),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(AppColors.popupWash, BlendMode.srcOver),
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: AppColors.gold, width: 3)),
+                boxShadow: [BoxShadow(color: Color(0x6B3C3014), offset: Offset(0, -8), blurRadius: 28)],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -711,7 +731,12 @@ class MiniShopSheet extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: Text(context.l10n.outOfBooster(context.l10n.boosterName(data.booster)), style: AppText.fredoka(22))),
+                      Expanded(
+                        child: Text(
+                          context.l10n.outOfBooster(context.l10n.boosterName(data.booster)),
+                          style: AppText.serif(23),
+                        ),
+                      ),
                       CoinPill(coins: data.coins),
                     ],
                   ),
@@ -764,46 +789,54 @@ class _GiftBasketPopupState extends State<GiftBasketPopup> {
       for (final e in d.boosters.entries)
         _Reward(icon: ArtIcon(ArtIcon.booster(e.key), size: 44), label: '+${e.value}'),
     ];
-    return Stack(
-      children: [
-        if (_open) const Positioned.fill(child: IgnorePointer(child: Confetti())),
-        PopupCard(
-          key: AppKeys.giftBasket,
-          badge: context.l10n.levelNUpper(d.level),
-          children: [
-            _Title(d.isChest ? context.l10n.treasureChest : context.l10n.giftBasket, size: 26),
-            const SizedBox(height: 12),
-            AnimatedSwitcher(
-              duration: AppMotion.popupIn,
-              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-              child: _open
-                  ? Wrap(
-                      key: const ValueKey('open'),
-                      spacing: 10,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.center,
-                      children: items,
-                    )
-                  : Pressable(
-                      key: const ValueKey('closed'),
-                      onTap: _reveal,
-                      semanticLabel: context.l10n.tapToOpen,
-                      child: Column(
-                        children: [
-                          Bob(
-                            period: const Duration(milliseconds: 1600),
-                            child: ArtIcon(Art.gift, size: d.isChest ? 132 : 112),
-                          ),
-                          Text(context.l10n.tapToOpen, style: AppText.nunito(14, color: AppColors.muted)),
-                        ],
+    return _Announce(
+      child: Stack(
+        children: [
+          if (_open) const Positioned.fill(child: IgnorePointer(child: Confetti())),
+          PopupCard(
+            key: AppKeys.giftBasket,
+            badge: context.l10n.levelN(d.level),
+            children: [
+              _Title(d.isChest ? context.l10n.treasureChest : context.l10n.giftBasket, size: 26),
+              const SizedBox(height: 12),
+              AnimatedSwitcher(
+                duration: AppMotion.popupIn,
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                child: _open
+                    ? Wrap(
+                        key: const ValueKey('open'),
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: items,
+                      )
+                    : Pressable(
+                        key: const ValueKey('closed'),
+                        onTap: _reveal,
+                        semanticLabel: context.l10n.tapToOpen,
+                        child: Column(
+                          children: [
+                            Bob(
+                              period: const Duration(milliseconds: 1600),
+                              child: ArtIcon(d.isChest ? Art.chest : Art.gift, size: d.isChest ? 180 : 160),
+                            ),
+                            Text(context.l10n.tapToOpen, style: AppText.nunito(14, color: AppColors.muted)),
+                          ],
+                        ),
                       ),
-                    ),
-            ),
-            const SizedBox(height: 18),
-            GameButton(key: AppKeys.giftCollect, label: context.l10n.collect, onTap: widget.onCollect),
-          ],
-        ),
-      ],
+              ),
+              const SizedBox(height: 18),
+              GameButton(
+                key: AppKeys.giftCollect,
+                label: context.l10n.collect,
+                height: 58,
+                fontSize: 24,
+                onTap: widget.onCollect,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

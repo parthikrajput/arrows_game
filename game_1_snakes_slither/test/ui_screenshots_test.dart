@@ -12,10 +12,14 @@ import 'package:snakes_slither/contracts/view_models.dart';
 import 'package:snakes_slither/data/level_repository.dart';
 import 'package:snakes_slither/features/gameplay/board_geometry.dart';
 import 'package:snakes_slither/models/leaderboard_entry.dart';
+import 'package:snakes_slither/ui/board/board_art.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
+import 'package:snakes_slither/ui/popups/daily_result_popup.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
+import 'package:snakes_slither/ui/popups/streak_saver_dialog.dart';
+import 'package:snakes_slither/ui/popups/tutorial_popups.dart';
 import 'package:snakes_slither/ui/screens/daily_screen.dart';
 import 'package:snakes_slither/ui/screens/gameplay_screen.dart';
 import 'package:snakes_slither/ui/screens/home_screen.dart';
@@ -27,6 +31,8 @@ import 'package:snakes_slither/ui/screens/settings_screen.dart';
 import 'package:snakes_slither/ui/screens/shop_screen.dart';
 import 'package:snakes_slither/ui/screens/vip_screen.dart';
 import 'package:snakes_slither/ui/screens/wheel_screen.dart';
+import 'package:snakes_slither/ui/widgets/art.dart';
+import 'package:snakes_slither/ui/widgets/common.dart';
 import 'package:snakes_slither/ui/theme/tokens.dart';
 
 final _out = Platform.environment['UI_SHOTS'];
@@ -38,22 +44,34 @@ final _locale = Locale(Platform.environment['UI_SHOTS_LOCALE'] ?? 'en');
 void main() {
   setUpAll(() async {
     if (_out == null) return;
-    for (final f in ['Fredoka', 'Nunito', 'BalooBhai2', 'Baloo2']) {
-      final bytes = File('assets/fonts/$f.ttf').readAsBytesSync();
-      await (FontLoader(f)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    for (final (family, files) in [
+      ('SourceSerif4', ['SourceSerif4-Bold']),
+      ('Roboto', ['Roboto-Medium', 'Roboto-Bold']),
+      ('NotoSansGujarati', ['NotoSansGujarati-Medium', 'NotoSansGujarati-Bold']),
+      ('NotoSansDevanagari', ['NotoSansDevanagari-Medium', 'NotoSansDevanagari-Bold']),
+      ('NotoSerifGujarati', ['NotoSerifGujarati-Bold']),
+      ('NotoSerifDevanagari', ['NotoSerifDevanagari-Bold']),
+    ]) {
+      final loader = FontLoader(family);
+      for (final f in files) {
+        loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$f.ttf').readAsBytesSync())));
+      }
+      await loader.load();
     }
+    await BoardArt.load();
   });
 
   final repo = LevelRepository.fromJsonString(File(LevelRepository.sourcePath).readAsStringSync());
   const nop = _nop;
 
-  Widget board(int level, {int? hint, PreviewData? preview, bool hammer = false}) => LayoutBuilder(
+  Widget board(int level, {int? hint, PreviewData? preview, bool hammer = false, bool golden = false}) => LayoutBuilder(
     builder: (_, box) {
       final b = repo.load(level).board;
       final g = BoardGeometry.fit(columns: b.width, rows: b.height, avail: box.biggest);
       return SizedBox.fromSize(
         size: g.size,
         child: BoardCanvas(
+          golden: golden,
           data: BoardViewData(
             board: b,
             motion: null,
@@ -138,20 +156,22 @@ void main() {
     ),
     'map': LevelMapScreen(
       nodes: [
-        for (var n = 1; n <= 30; n++)
+        for (var n = 1; n <= 44; n++)
           LevelNodeData(
             number: n,
-            state: n < 12
+            state: n < 37
                 ? NodeState.cleared
-                : n == 12
+                : n == 37
                 ? NodeState.current
                 : NodeState.locked,
-            stars: n < 12 ? (n % 3) + 1 : 0,
-            isHard: n == 19 || n == 9,
+            stars: n < 37 ? (n % 3) + 1 : 0,
+            isHard: n == 39 || n == 29,
+            isIntro: n == 41,
           ),
       ],
       onLevelTap: (_) {},
       onBack: nop,
+      currentReward: 20,
     ),
     'play_l12': game(12),
     'play_l19_hard': game(19, hard: true, shield: 2),
@@ -305,9 +325,30 @@ void main() {
       onOpenBoard: (_) {},
       onBack: nop,
       entries: [
-        const LeaderboardEntry(uid: '1', playerName: 'Aarav', snakeColor: 'green', highestLevel: 245, totalStars: 680, streakDays: 28),
-        const LeaderboardEntry(uid: '2', playerName: 'Priya', snakeColor: 'red', highestLevel: 210, totalStars: 590, streakDays: 21),
-        const LeaderboardEntry(uid: '3', playerName: 'Kabir', snakeColor: 'purple', highestLevel: 188, totalStars: 520, streakDays: 18),
+        const LeaderboardEntry(
+          uid: '1',
+          playerName: 'Aarav',
+          snakeColor: 'green',
+          highestLevel: 245,
+          totalStars: 680,
+          streakDays: 28,
+        ),
+        const LeaderboardEntry(
+          uid: '2',
+          playerName: 'Priya',
+          snakeColor: 'red',
+          highestLevel: 210,
+          totalStars: 590,
+          streakDays: 21,
+        ),
+        const LeaderboardEntry(
+          uid: '3',
+          playerName: 'Kabir',
+          snakeColor: 'purple',
+          highestLevel: 188,
+          totalStars: 520,
+          streakDays: 18,
+        ),
         for (var i = 4; i <= 50; i++)
           LeaderboardEntry(
             uid: '$i',
@@ -335,10 +376,87 @@ void main() {
         perSnake: 15,
         fullClearBonus: 100,
       ),
-      board: board(12),
+      board: board(12, golden: true),
       onSkip: nop,
     ),
     'vip': VipScreen(price: '₹199', active: false, busy: false, onSubscribe: nop, onRestore: nop, onBack: nop),
+    'tutorial_tip': Stack(
+      children: [
+        game(12),
+        const TutorialTip(
+          data: TutorialTipData(id: '1_tap_to_slither', level: 1, title: 'Tap to slither', body: 'Tap the snake.'),
+          onGotIt: _nop,
+        ),
+      ],
+    ),
+    'intro_card': game(
+      31,
+      overlay: const PopupScrim(
+        child: MechanicIntroCard(
+          data: MechanicIntroData(type: 'M005', level: 81, name: 'Flower', rule: 'Flowers change the colour.'),
+          onGotIt: _nop,
+        ),
+      ),
+    ),
+    'daily_result': DailyResultPopup(
+      data: const DailyResultData(
+        dayTitle: 'Friday · Speedy Snakes',
+        stars: 3,
+        moves: 14,
+        parMoves: 12,
+        streakDay: 4,
+        streakCoins: 150,
+        stampedDate: '7 Nov',
+        tomorrowRewardText: 'Tomorrow: Day 5 · 150 coins',
+        nextDailyTimeLeft: '6h 12m',
+      ),
+      onCollect: nop,
+    ),
+    'streak_saver': StreakSaverDialog(
+      data: const StreakSaverData(
+        currentStreakDays: 5,
+        nextDayNumber: 6,
+        nextDayCoins: 200,
+        nextDayBoosterText: ' + 1 Glow Firefly',
+        canAffordCoins: true,
+        adAvailable: true,
+      ),
+      onWatchAd: nop,
+      onSaveWithCoins: nop,
+      onDecline: nop,
+    ),
+    'rush_intro': RushIntroPopup(
+      data: const RushData(
+        afterLevel: 10,
+        total: 12,
+        cleared: 0,
+        coins: 0,
+        msLeft: 30000,
+        seconds: 30,
+        countdown: 0,
+        playing: false,
+        perSnake: 15,
+        fullClearBonus: 100,
+      ),
+      onStart: nop,
+      onSkip: nop,
+    ),
+    'rush_results': RushResultsPopup(
+      data: const RushResultData(cleared: 12, total: 12, snakeCoins: 180, bonus: 100, msLeft: 4200, nextLevel: 11),
+      onContinue: nop,
+      onMap: nop,
+    ),
+    'starter_pack': StarterPackPopup(
+      data: const StarterOfferData(
+        productId: 'starter',
+        price: '₹20',
+        coins: 1000,
+        boosters: {Booster.hint: 3, Booster.shield: 2, Booster.hammer: 2},
+        timeLeft: '47:58:12',
+      ),
+      onBuy: nop,
+      onClose: nop,
+    ),
   };
 
   for (final e in shots.entries) {
@@ -367,6 +485,10 @@ void main() {
         for (final el in find.byType(Image).evaluate()) {
           await precacheImage((el.widget as Image).image, el);
         }
+        for (final el in find.byType(DecoratedBox).evaluate()) {
+          final d = (el.widget as DecoratedBox).decoration;
+          if (d is BoxDecoration && d.image != null) await precacheImage(d.image!.image, el);
+        }
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await t.pump(const Duration(seconds: 2));
@@ -385,6 +507,18 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     final key = GlobalKey();
+    // An animated picture only moves on while frames are pumped, so waiting
+    // for one hangs: show Pip's still pictures and load everything first.
+    PipView.stillOnly = true;
+    addTearDown(() => PipView.stillOnly = false);
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(() async {
+      final ctx = t.element(find.byType(SizedBox));
+      for (final f in Directory('assets/images').listSync(recursive: true).whereType<File>()) {
+        if (f.path.endsWith('.webp') && (!f.path.contains('/pip/') || f.path.contains('still_')))
+          await precacheImage(AssetImage(f.path), ctx);
+      }
+    });
     await t.pumpWidget(
       RepaintBoundary(
         key: key,
@@ -397,13 +531,6 @@ void main() {
         ),
       ),
     );
-    await t.runAsync(() async {
-      final ctx = key.currentContext!;
-      await precacheImage(const AssetImage(kIntroLogo), ctx);
-      for (final el in find.byType(Image).evaluate()) {
-        await precacheImage((el.widget as Image).image, el);
-      }
-    });
     var at = 0;
     // UI_SHOTS_INTRO_STEP=40 renders every 40 ms (enough for a video).
     final step = int.tryParse(Platform.environment['UI_SHOTS_INTRO_STEP'] ?? '');

@@ -32,34 +32,15 @@ class PhaseCompleteScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             child: Column(
               children: [
-                Container(
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: AppColors.forest, borderRadius: BorderRadius.circular(15)),
-                  child: Text(context.l10n.phaseCompleteBadge, style: AppText.nunito(12, color: Colors.white, spacing: .6)),
-                ),
-                const SizedBox(height: 18),
-                Bob(child: Image.asset('assets/images/pip_hero.png', height: 180, excludeFromSemantics: true)),
-                const SizedBox(height: 10),
-                PopIn(
-                  child: Container(
-                    key: AppKeys.gardenHeroBadge,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [AppColors.goldLight, AppColors.gold]),
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: const [BoxShadow(color: AppColors.goldLip, offset: Offset(0, 4))],
-                    ),
-                    child: Text(context.l10n.gardenHero, style: AppText.fredoka(28, color: const Color(0xFF5A3A00))),
-                  ),
-                ),
+                PlainPill(text: context.l10n.phaseCompleteBadge),
+                const SizedBox(height: 8),
+                const PipOnStone(PipPose.hero, width: 235),
+                const SizedBox(height: 6),
+                PopIn(child: GoldHeading(context.l10n.gardenHero, key: AppKeys.gardenHeroBadge, size: 46)),
+                const SizedBox(height: 4),
+                const Flourish(leaf: true),
                 const SizedBox(height: 12),
-                Text(
-                  context.l10n.phaseCompleteBody,
-                  textAlign: TextAlign.center,
-                  style: AppText.nunito(16, color: const Color(0xFF3B5240)),
-                ),
+                Text(context.l10n.phaseCompleteBody, textAlign: TextAlign.center, style: AppText.ui(16, height: 1.4)),
                 const SizedBox(height: 16),
                 CreamCard(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -73,15 +54,12 @@ class PhaseCompleteScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.leafWash,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.cardBorder),
+                TipBox(
+                  child: Text(
+                    context.l10n.phase2Soon,
+                    textAlign: TextAlign.center,
+                    style: AppText.serif(18, color: AppColors.bronze),
                   ),
-                  child: Text(context.l10n.phase2Soon, textAlign: TextAlign.center, style: AppText.fredoka(18, color: AppColors.forest)),
                 ),
                 const SizedBox(height: 18),
                 GameButton(key: AppKeys.phaseReplay, label: context.l10n.replayFor3Stars, onTap: onReplay),

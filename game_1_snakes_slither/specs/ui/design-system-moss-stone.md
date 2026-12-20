@@ -3,7 +3,7 @@ Source docs: design/moss_stone/ (approved screens), phase_1/06_UI_UX_SCREENS.md.
 # Spec: Design System "Light Moss and Natural Stone"
 
 ## Status
-Draft
+Implemented
 
 ## Type
 Improvement
@@ -342,5 +342,9 @@ Keep the old field names while screens move over, and give them the new values b
 1. **Product name on screen.** The approved art says "SNAKE SLITHER". The product name in our docs is "Snakes Slither". Until decided, the art stays as approved and text uses "Snakes Slither". The name picture must be redrawn if the product name wins.
 2. **Darker sage under text** (2.4). Recommended, because the canvas colour fails our contrast rule. Needs a yes.
 3. **Noto fonts for Gujarati and Hindi.** Recommended. Needs a native reader's look.
+
+## Implementation Notes
+- 2026-12-20: Done in lib/ui/theme/tokens.dart and lib/ui/widgets/common.dart. Old token names stay as aliases. New shared widgets: ScreenHeader, SegmentTabs.
+- 2026-12-20: Fonts ship as static files: Source Serif 4 Bold, Roboto Medium/Bold, Noto Sans and Noto Serif for Gujarati and Hindi. Follow-up: a native reader checks the Gujarati and Hindi text.
 
 ## Change Request History

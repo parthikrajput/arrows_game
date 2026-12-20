@@ -177,20 +177,20 @@ class _VfxLayerState extends State<VfxLayer> with SingleTickerProviderStateMixin
     for (final (k, at) in c._queue) {
       switch (k) {
         case VfxKind.exitSparkle:
-          _pool.burst(at, 10, const [Color(0xFFFFF59D), Color(0xFFFFD54F), Colors.white], speed: 90, size: 7);
+          _pool.burst(at, 10, const [Color(0xFFF7E3AC), Color(0xFFE6BE69), Color(0xFFFFF9E8)], speed: 90, size: 7);
         case VfxKind.shieldPop:
-          _pool.burst(at, 12, const [Color(0xFFFFB98A), Color(0xFFFFF3D6)], speed: 140, size: 8);
+          _pool.burst(at, 12, const [Color(0xFF83A852), Color(0xFFF0E6CF)], speed: 140, size: 8);
         case VfxKind.hammerDebris:
           _pool.burst(
             at,
             14,
-            const [Color(0xFF9DA6A0), Color(0xFF66706A), Color(0xFF6FAE3E)],
+            const [Color(0xFFB5AB95), Color(0xFF7D745A), Color(0xFF6B9040)],
             speed: 160,
             size: 7,
             life: .6,
           );
         case VfxKind.heartBreak:
-          _pool.burst(at, 8, const [Color(0xFFFF4D5E), Color(0xFFA8102A)], speed: 110, size: 6);
+          _pool.burst(at, 8, const [Color(0xFFD3384C), Color(0xFF8C0E22)], speed: 110, size: 6);
       }
     }
     c._queue.clear();

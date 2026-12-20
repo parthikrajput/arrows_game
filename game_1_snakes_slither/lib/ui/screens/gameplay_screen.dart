@@ -1,14 +1,15 @@
-// OWNER: UI agent. Canvas: Play.dc.html (LevelPlay, LevelHard, Hint, Hammer).
-// [board] is a ready-made widget: placed in the remaining space, never wrapped
-// in gesture detectors.
+// OWNER: UI agent. Gameplay: HUD, text line, board and booster cards.
+// Spec: specs/ui/ui-ux-screens.md §4.6. [board] is a ready-made widget: placed
+// in the remaining space, never wrapped in gesture detectors.
 import 'package:flutter/material.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';
+import '../board/board_canvas.dart' show BoardGlow;
+import '../l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
-import '../l10n.dart';
 
 class GameplayScreen extends StatelessWidget {
   const GameplayScreen({
@@ -22,7 +23,11 @@ class GameplayScreen extends StatelessWidget {
     required this.onCancelHammer,
     this.banner,
     this.bannerHeight = 0,
+    this.previewBlocked = false,
   });
+
+  /// The held snake cannot leave; explains the red preview line.
+  final bool previewBlocked;
 
   final HudData hud;
 
@@ -41,128 +46,164 @@ class GameplayScreen extends StatelessWidget {
   final Widget? banner;
   final double bannerHeight;
 
+  String _line(AppLocalizations l) {
+    if (previewBlocked) return l.blockedTip;
+    if (boosters.any((b) => b.booster == Booster.hint && b.active)) return l.hintTip;
+    final intro = l.boardTip(hud.level);
+    if (intro != null && hud.moves < 2) return intro;
+    return hud.isHard && hud.moves == 0 ? l.hardLevelTip : l.tapSnakeSlide;
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    key: AppKeys.gameplayScreen,
-    backgroundColor: AppColors.grass,
-    body: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0, -.4),
-          radius: 1.2,
-          colors: hud.isHard
-              ? const [Color(0xFF4E9A36), Color(0xFF2F7424), Color(0xFF1C5418)]
-              : const [Color(0xFF5FAE3F), Color(0xFF3C8A2E), Color(0xFF23661F)],
-          stops: const [0, .55, 1],
-        ),
-      ),
-      child: Stack(
-        children: [
-          const Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 150,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x80032312), Color(0x00032312)],
-                  ),
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final hard = hud.isHard;
+    final pills = [
+      if (hud.mongooseHp != null)
+        Semantics(
+          key: AppKeys.hudMongoose,
+          label: l.mongooseHp('${hud.mongooseHp}'),
+          excludeSemantics: true,
+          child: PlainPill(
+            height: 32,
+            text: 'HP ${hud.mongooseHp}',
+            leading: const Icon(Icons.pets_rounded, size: 18, color: Color(0xFF6E4A2A)),
           ),
-          SafeArea(
-            child: CenteredColumn(
-              child: Column(
-                children: [
-                  _Hud(hud: hud, onPause: onPause),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: AnimatedSwitcher(
-                      duration: AppMotion.base,
-                      child: hammerMode
-                          ? _HammerBanner(onCancel: onCancelHammer)
-                          : Row(
-                              key: const ValueKey('goals'),
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (hud.gemsLeft != null)
-                                  _GoalChip(
-                                    key: AppKeys.hudGems,
-                                    color: const Color(0xFF26C6DA),
-                                    icon: Icons.diamond_rounded,
-                                    text: '${hud.gemsLeft}',
-                                    label: context.l10n.gemsLeft('${hud.gemsLeft}'),
-                                  ),
-                                Flexible(
+        ),
+      if (hud.gemsLeft != null)
+        Semantics(
+          key: AppKeys.hudGems,
+          label: l.gemsLeft('${hud.gemsLeft}'),
+          excludeSemantics: true,
+          child: PlainPill(height: 32, text: '${hud.gemsLeft}', leading: const _GemIcon()),
+        ),
+    ];
+    return Scaffold(
+      key: AppKeys.gameplayScreen,
+      backgroundColor: AppColors.paper,
+      body: PaperBackground(
+        style: PaperStyle.fern,
+        child: SafeArea(
+          child: CenteredColumn(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // Short phones: smaller booster cards and no text line, so
+                // the board keeps its cells.
+                final room = box.maxHeight - bannerHeight;
+                final compact = room < 640;
+                final showLine = room >= 560 || hammerMode;
+                return Column(
+                  children: [
+                    _Hud(hud: hud, onPause: onPause),
+                    if (pills.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (final (i, p) in pills.indexed) ...[if (i > 0) const SizedBox(width: 8), p],
+                          ],
+                        ),
+                      ),
+                    if (showLine)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, pills.isEmpty ? (compact ? 12 : 30) : 10, 16, 0),
+                        child: AnimatedSwitcher(
+                          duration: AppMotion.base,
+                          child: hammerMode
+                              ? _HammerBanner(onCancel: onCancelHammer)
+                              : FittedBox(
+                                  key: ValueKey(_line(l)),
+                                  fit: BoxFit.scaleDown,
                                   child: Text(
-                                    context.l10n.tapSnakeSlide,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.nunito(12, color: const Color(0xEBFFFFFF)).copyWith(
-                                      shadows: const [
-                                        Shadow(color: Color(0x66000000), offset: Offset(0, 1), blurRadius: 2),
-                                      ],
+                                    _line(l),
+                                    maxLines: 1,
+                                    style: AppText.serif(
+                                      19,
+                                      height: 1.37,
+                                      color: hard && hud.moves == 0 ? AppColors.hardText : AppColors.ink,
                                     ),
                                   ),
                                 ),
-                                if (hud.mongooseHp != null)
-                                  _GoalChip(
-                                    key: AppKeys.hudMongoose,
-                                    color: AppColors.hardRed,
-                                    icon: Icons.favorite_rounded,
-                                    text: 'HP ${hud.mongooseHp}',
-                                    label: context.l10n.mongooseHp('${hud.mongooseHp}'),
-                                  ),
-                              ],
-                            ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: board),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 128,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final b in boosters) ...[
-                            if (b != boosters.first) const SizedBox(width: 12),
-                            Flexible(
-                              child: _Highlight(
-                                on: b.highlight,
-                                radius: 22,
-                                child: _BoosterCard(data: b, onTap: () => onBooster(b.booster)),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
+                      ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Align(
+                          alignment: const Alignment(0, -.35),
+                          child: BoardGlow(on: hard || hud.level == 500, child: board),
+                        ),
                       ),
                     ),
-                  ),
-                  if (bannerHeight > 0) ...[
-                    // ≥ 8 dp gap and a divider between the boosters and the ad.
-                    const SizedBox(height: 4),
-                    const Divider(height: 4, thickness: 1, color: Color(0x33FFFFFF)),
-                    SizedBox(height: bannerHeight, child: banner ?? const SizedBox.shrink()),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16, 9, 16, compact ? 10 : 18),
+                      child: SizedBox(
+                        height: compact ? 72 : 108,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final b in boosters) ...[
+                              if (b != boosters.first) const SizedBox(width: 13),
+                              Flexible(
+                                child: _Highlight(
+                                  on: b.highlight,
+                                  radius: 13,
+                                  child: _BoosterCard(data: b, compact: compact, onTap: () => onBooster(b.booster)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (bannerHeight > 0) ...[
+                      // ≥ 8 dp gap and a divider between the boosters and the ad.
+                      const SizedBox(height: 4),
+                      const Divider(height: 4, thickness: 1, color: AppColors.divider),
+                      SizedBox(height: bannerHeight, child: banner ?? const SizedBox.shrink()),
+                    ],
                   ],
-                ],
-              ),
+                );
+              },
             ),
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Small eight-sided ruby.
+class _GemIcon extends StatelessWidget {
+  const _GemIcon();
+  @override
+  Widget build(BuildContext context) => const CustomPaint(size: Size(18, 18), painter: _GemPainter());
+}
+
+class _GemPainter extends CustomPainter {
+  const _GemPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    Path cut(double i) => Path()
+      ..addPolygon([
+        Offset(5 + i * .4, 1 + i),
+        Offset(13 - i * .4, 1 + i),
+        Offset(17 - i, 5 + i * .4),
+        Offset(17 - i, 13 - i * .4),
+        Offset(13 - i * .4, 17 - i),
+        Offset(5 + i * .4, 17 - i),
+        Offset(1 + i, 13 - i * .4),
+        Offset(1 + i, 5 + i * .4),
+      ], true);
+    canvas.drawPath(cut(0), Paint()..color = const Color(0xFFB98A3A));
+    canvas.drawPath(cut(1.3), Paint()..color = const Color(0xFFC5132F));
+    canvas.drawPath(cut(4.2), Paint()..color = const Color(0xFFEE5A6C));
+  }
+
+  @override
+  bool shouldRepaint(_GemPainter o) => false;
 }
 
 /// Pulsing gold ring a tutorial puts around a HUD part or booster.
@@ -223,197 +264,162 @@ class _HighlightState extends State<_Highlight> with SingleTickerProviderStateMi
         );
 }
 
-class _GoalChip extends StatelessWidget {
-  const _GoalChip({super.key, required this.color, required this.icon, required this.text, required this.label});
-  final Color color;
-  final IconData icon;
-  final String text;
-  final String label;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    child: Container(
-      margin: const EdgeInsets.symmetric(horizontal: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: _pill(12),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(text, style: AppText.fredoka(13, color: Colors.white)),
-        ],
-      ),
-    ),
-  );
-}
-
-BoxDecoration _pill(double r) => BoxDecoration(
-  color: AppColors.hudPill,
-  borderRadius: BorderRadius.circular(r),
-  border: Border.all(color: const Color(0x29FFFFFF)),
-  boxShadow: AppShadows.hud,
-);
-
 class _Hud extends StatelessWidget {
   const _Hud({required this.hud, required this.onPause});
   final HudData hud;
   final VoidCallback onPause;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-    child: SizedBox(
-      height: 50,
-      child: Row(
-        children: [
-          Pressable(
-            key: AppKeys.pauseButton,
-            onTap: onPause,
-            semanticLabel: context.l10n.pause,
-            child: Container(
-              width: 50,
-              height: 50,
-              alignment: Alignment.center,
-              decoration: _pill(25),
-              child: const LineIconView(LineIcon.pause, size: 20, color: Colors.white),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Highlight(
-              on: hud.highlightMoves,
-              radius: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: _pill(14),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      child: Row(
-                        children: [
-                          Text(
-                            context.l10n.levelNUpper(hud.level),
-                            style: AppText.nunito(11, color: const Color(0xFFFFD84A), spacing: .6),
-                          ),
-                          if (hud.isHard) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: AppColors.hardRed,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(context.l10n.hard, style: AppText.nunito(10, color: Colors.white, spacing: .5)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    FittedBox(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${hud.moves} ',
-                              style: AppText.fredoka(20, color: Colors.white, height: 1),
-                            ),
-                            TextSpan(
-                              text: context.l10n.movesWord,
-                              style: AppText.fredoka(13, color: const Color(0xBFFFFFFF), height: 1),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (hud.showHearts) const SizedBox(width: 8),
-          if (hud.showHearts)
-            _Highlight(
-              on: hud.highlightHearts,
-              radius: 14,
-              child: Semantics(
-                label:
-                    context.l10n.heartsSemantic(hud.hearts, hud.maxHearts) + (hud.shieldCharges > 0 ? context.l10n.shellShieldSuffix(hud.shieldCharges) : ''),
-                child: Container(
-                  height: 50,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: _pill(14),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var i = 0; i < hud.maxHearts; i++)
-                            Padding(
-                              padding: EdgeInsets.only(left: i == 0 ? 0 : 3),
-                              child: AnimatedSwitcher(
-                                duration: AppMotion.base,
-                                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                                child: ArtIcon(
-                                  i < hud.hearts ? Art.heart : Art.heartEmpty,
-                                  key: ValueKey(i < hud.hearts),
-                                  size: 20,
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+        child: SizedBox(
+          height: 50,
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _Highlight(
+                    on: hud.highlightMoves,
+                    radius: 23,
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 22),
+                          child: SizedBox(
+                            height: 42,
+                            child: GoldEdge(
+                              fill: kSageText,
+                              radius: 21,
+                              highlight: true,
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 29, right: 13),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l.levelN(hud.level),
+                                        style: AppText.ui(15, weight: 700, color: AppColors.creamText, height: 1.2),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            '${hud.moves} ${l.movesWord}',
+                                            style: AppText.ui(12.5, color: AppColors.creamText, height: 1.2),
+                                          ),
+                                          if (hud.isHard) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.hardTag,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                l.hard,
+                                                style: AppText.ui(
+                                                  11,
+                                                  weight: 700,
+                                                  color: const Color(0xFFFFF4DC),
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                      if (hud.shieldCharges > 0)
-                        Positioned(
-                          right: -16,
-                          top: -6,
-                          child: Container(
-                            height: 24,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF3D6),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFE0A33A), width: 2),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x40000000), offset: Offset(0, 2), blurRadius: 4),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const ArtIcon(Art.shell, size: 14),
-                                Text(
-                                  '${hud.shieldCharges}',
-                                  style: AppText.fredoka(12, color: const Color(0xFF8A4A10)),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
-                    ],
+                        RoundButton(
+                          key: AppKeys.pauseButton,
+                          label: l.pause,
+                          onTap: onPause,
+                          size: 46,
+                          child: const LineIconView(LineIcon.pause, size: 22),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          const SizedBox(width: 8),
-          Container(
-            height: 50,
-            padding: const EdgeInsets.only(left: 8, right: 10),
-            decoration: _pill(14),
-            child: Row(
-              children: [
-                const ArtIcon(Art.coin, size: 22),
-                const SizedBox(width: 5),
-                Text(fmt(hud.coins), style: AppText.fredoka(16, color: Colors.white)),
+              if (hud.showHearts) ...[
+                const SizedBox(width: 6),
+                _Highlight(
+                  on: hud.highlightHearts,
+                  radius: 19,
+                  child: _Hearts(hud: hud),
+                ),
               ],
+              const SizedBox(width: 6),
+              CoinPill(coins: hud.coins),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Hearts extends StatelessWidget {
+  const _Hearts({required this.hud});
+  final HudData hud;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label:
+        context.l10n.heartsSemantic(hud.hearts, hud.maxHearts) +
+        (hud.shieldCharges > 0 ? context.l10n.shellShieldSuffix(hud.shieldCharges) : ''),
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        SizedBox(
+          height: 36,
+          child: GoldEdge(
+            fill: kPale,
+            radius: 14,
+            width: 1.5,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hud.shieldCharges > 0) ...[
+                    const ArtIcon(Art.shell, size: 20),
+                    Text('${hud.shieldCharges}', style: AppText.ui(14, weight: 700)),
+                    const SizedBox(width: 4),
+                  ],
+                  for (var i = 0; i < hud.maxHearts; i++)
+                    Padding(
+                      padding: EdgeInsets.only(left: i == 0 ? 0 : 2),
+                      child: AnimatedSwitcher(
+                        duration: AppMotion.base,
+                        transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                        child: ArtIcon(
+                          i < hud.hearts ? Art.heart : Art.heartEmpty,
+                          key: ValueKey(i < hud.hearts),
+                          size: hud.shieldCharges > 0 ? 20 : 25,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }
@@ -422,43 +428,40 @@ class _HammerBanner extends StatelessWidget {
   const _HammerBanner({required this.onCancel});
   final VoidCallback onCancel;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-    decoration: BoxDecoration(
-      color: const Color(0xC704341E),
-      borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: const Color(0x38FFFFFF)),
-      boxShadow: const [BoxShadow(color: Color(0x40000000), offset: Offset(0, 8), blurRadius: 18)],
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const ArtIcon(Art.hammer, size: 24),
-        const SizedBox(width: 8),
-        Text(context.l10n.hammerPrompt, style: AppText.fredoka(16, color: Colors.white)),
-        const SizedBox(width: 10),
-        Pressable(
-          key: AppKeys.hammerCancel,
-          onTap: onCancel,
-          semanticLabel: context.l10n.cancelHammer,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.secondary,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: AppColors.secondaryLip, offset: Offset(0, 2))],
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: GoldEdge(
+      fill: kPale,
+      radius: 24,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 5, 5, 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ArtIcon(Art.hammer, size: 28),
+            const SizedBox(width: 8),
+            Text(context.l10n.hammerPrompt, style: AppText.ui(16, weight: 700)),
+            const SizedBox(width: 12),
+            GameButton(
+              key: AppKeys.hammerCancel,
+              label: context.l10n.cancel,
+              tone: ButtonTone.gold,
+              expand: false,
+              height: 36,
+              fontSize: 15,
+              onTap: onCancel,
             ),
-            child: Text(context.l10n.cancel, style: AppText.nunito(13)),
-          ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 }
 
 class _BoosterCard extends StatelessWidget {
-  const _BoosterCard({required this.data, required this.onTap});
+  const _BoosterCard({required this.data, required this.compact, required this.onTap});
   final BoosterButtonData data;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -467,74 +470,71 @@ class _BoosterCard extends StatelessWidget {
     final l = context.l10n;
     final tappable = !b.locked && b.enabled;
     final buy = !b.locked && !b.capReached && b.count == 0;
+    final name = l.boosterShort(b.booster);
+    final label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        b.locked ? l.opensAtL(b.unlockLevel) : name,
+        maxLines: 1,
+        style: AppText.ui(
+          compact ? 14 : 16,
+          weight: 700,
+          color: b.active ? AppColors.brownOnGold : AppColors.creamText,
+          height: 1.25,
+        ),
+      ),
+    );
+    final icon = ArtIcon(ArtIcon.booster(b.booster), size: compact ? 38 : 62, dim: b.locked);
     return Pressable(
       key: AppKeys.booster(b.booster.name),
       onTap: tappable ? onTap : null,
       semanticLabel: b.locked
-          ? l.boosterOpensAt(l.boosterShort(b.booster), b.unlockLevel)
+          ? l.boosterOpensAt(name, b.unlockLevel)
           : b.capReached
-          ? l.boosterUsed(l.boosterShort(b.booster), b.used, b.cap)
+          ? l.boosterUsed(name, b.cap, b.used)
           : buy
-          ? l.boosterBuyMore(l.boosterShort(b.booster))
-          : l.boosterLeft(l.boosterShort(b.booster), b.count),
+          ? l.boosterBuyMore(name)
+          : l.boosterLeft(name, b.count),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 98),
         child: Opacity(
-          opacity: b.locked ? .82 : (!b.enabled && !b.active ? .7 : 1),
+          opacity: b.locked || (b.enabled || b.active) ? 1 : .55,
           child: Stack(
             clipBehavior: Clip.none,
+            fit: StackFit.expand,
             children: [
-              AnimatedContainer(
-                duration: AppMotion.base,
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.cardBorder),
-                  boxShadow: b.active
-                      ? const [
-                          BoxShadow(color: Color(0xFFFFE066), spreadRadius: 3),
-                          BoxShadow(color: Color(0x40000000), offset: Offset(0, 8), blurRadius: 18),
-                        ]
-                      : const [
-                          BoxShadow(color: AppColors.secondaryLip, offset: Offset(0, 4)),
-                          BoxShadow(color: Color(0x2E000000), offset: Offset(0, 8), blurRadius: 16),
-                        ],
-                ),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(child: ArtIcon(ArtIcon.booster(b.booster), size: 54, dim: b.locked)),
-                      const SizedBox(height: 4),
-                      Text(l.boosterShort(b.booster), style: AppText.fredoka(14)),
-                    ],
-                  ),
+              GoldEdge(
+                fill: b.active ? kGoldButton : kSageText,
+                radius: 13,
+                highlight: true,
+                shadow: b.active
+                    ? const [BoxShadow(color: Color(0xB3FFCD5A), blurRadius: 16, spreadRadius: 3)]
+                    : AppShadows.soft,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: compact
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            icon,
+                            const SizedBox(width: 2),
+                            Flexible(child: label),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [icon, const SizedBox(height: 3), label],
+                        ),
                 ),
               ),
               if (b.locked)
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(color: const Color(0x8C163B28), borderRadius: BorderRadius.circular(20)),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const LineIconView(LineIcon.lock, size: 22, color: Colors.white),
-                        const SizedBox(height: 2),
-                        Text(l.opensAtL(b.unlockLevel), style: AppText.nunito(12, color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                )
+                const Positioned(right: 5, top: 5, child: ArtIcon(Art.lock, size: 26))
               else
                 Positioned(
-                  top: -8,
-                  right: -6,
+                  top: -9,
+                  right: -8,
                   child: _Badge(
-                    text: b.capReached
-                        ? '${b.used}/${b.cap}'
-                        : buy
-                        ? l.buyPlus
-                        : '${b.count}',
+                    text: b.capReached ? '${b.used}/${b.cap}' : (buy ? '+' : '${b.count}'),
                     gold: buy,
                     grey: b.capReached,
                   ),
@@ -556,34 +556,18 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minWidth: 26),
     height: 26,
-    padding: const EdgeInsets.symmetric(horizontal: 7),
+    padding: const EdgeInsets.symmetric(horizontal: 6),
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      gradient: grey
-          ? const LinearGradient(colors: [Color(0xFF9AA59D), Color(0xFF7D8C80)])
-          : gold
-          ? kGoldButton
-          : const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.emeraldLight, AppColors.emerald],
-            ),
+      gradient: gold ? kGoldButton : null,
+      color: gold ? null : (grey ? AppColors.inkMuted : AppColors.countBadge),
       borderRadius: BorderRadius.circular(13),
-      border: Border.all(color: AppColors.card, width: 2),
-      boxShadow: [
-        BoxShadow(
-          color: gold
-              ? AppColors.goldLip
-              : grey
-              ? const Color(0xFF5B6B5F)
-              : AppColors.lip,
-          offset: const Offset(0, 2),
-        ),
-      ],
+      border: Border.all(color: const Color(0xFFD9B465), width: 2),
     ),
     child: Text(
       text,
-      style: gold ? AppText.nunito(12, color: const Color(0xFF5A3A00)) : AppText.fredoka(13, color: Colors.white),
+      textScaler: TextScaler.noScaling,
+      style: AppText.ui(14, weight: 700, color: gold ? AppColors.brownOnGold : const Color(0xFFFFF4D2), height: 1),
     ),
   );
 }

@@ -1,4 +1,5 @@
-// OWNER: UI agent. Canvas: Wheel.dc.html (Lucky Lily Wheel).
+// OWNER: UI agent. Lucky Spin: the daily prize wheel (spec ui-ux-screens §4.21).
+// The prize is decided before the wheel turns; the turn only shows it.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -92,15 +93,8 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     final prize = d.prizeIndex == null || !_revealed ? null : d.segments[d.prizeIndex!];
     return Scaffold(
       key: AppKeys.wheelScreen,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -.1),
-            radius: 1,
-            colors: [Color(0xFFF3FBEF), Color(0xFFDCEFDC), Color(0xFFC2E2C2)],
-            stops: [0, .55, 1],
-          ),
-        ),
+      backgroundColor: AppColors.paper,
+      body: PaperBackground(
         child: SafeArea(
           child: CenteredColumn(
             child: Stack(
@@ -108,109 +102,113 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                 Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
                       child: Row(
                         children: [
                           RoundButton(
-                            size: 46,
                             label: context.l10n.back,
                             onTap: widget.onBack,
-                            child: const LineIconView(LineIcon.back, size: 18, color: Color(0xFF4A3A25)),
+                            child: const LineIconView(LineIcon.back, size: 20),
                           ),
-                          Expanded(
-                            child: Text(
-                              context.l10n.luckyLilyWheel,
-                              textAlign: TextAlign.center,
-                              style: AppText.fredoka(22, weight: 700),
-                            ),
-                          ),
+                          const Spacer(),
                           RoundButton(
-                            size: 46,
                             label: context.l10n.showPrizeOdds,
                             onTap: () => setState(() => _showOdds = true),
-                            child: Text('i', style: AppText.fredoka(22, weight: 700, color: const Color(0xFF4A3A25))),
+                            child: Text('i', style: AppText.serif(23, color: AppColors.iconGold, height: 1)),
                           ),
                         ],
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: GoldHeading(context.l10n.luckyLilyWheel, size: 42),
+                    ),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (_, box) {
-                          final size = math.min(330.0, math.min(box.maxWidth - 40, box.maxHeight - 40));
+                          final size = math.min(380.0, math.min(box.maxWidth - 24, box.maxHeight / 1.05));
+                          Widget part(String name, double y) => Positioned(
+                            left: 0,
+                            top: size * y,
+                            width: size,
+                            height: size,
+                            child: Image.asset(
+                              'assets/images/hero/$name.webp',
+                              fit: BoxFit.fill,
+                              excludeFromSemantics: true,
+                              gaplessPlayback: true,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          );
                           return Center(
-                            child: SizedBox.square(
-                              dimension: size,
-                              child: AnimatedBuilder(
-                                animation: _spin,
-                                builder: (_, _) => CustomPaint(painter: _WheelPainter(d.segments, _angle)),
+                            child: SizedBox(
+                              width: size,
+                              height: size * 1.045,
+                              child: Stack(
+                                children: [
+                                  part('wheel_foot', .045),
+                                  Positioned(
+                                    left: size * .1928,
+                                    top: size * .1711,
+                                    width: size * .6142,
+                                    height: size * .6142,
+                                    child: AnimatedBuilder(
+                                      animation: _spin,
+                                      builder: (_, child) => Transform.rotate(angle: _angle, child: child),
+                                      child: _Disc(
+                                        segments: d.segments,
+                                        size: size * .6142,
+                                        lit: prize == null ? null : d.prizeIndex,
+                                      ),
+                                    ),
+                                  ),
+                                  part('wheel_rim', 0),
+                                ],
                               ),
                             ),
                           );
                         },
                       ),
                     ),
-                    SizedBox(
-                      height: 30,
-                      child: Text(
-                        d.timeLocked
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: PlainPill(
+                        height: 38,
+                        fontSize: 16,
+                        text: d.timeLocked
                             ? context.l10n.clockOff
                             : prize != null
                             ? context.l10n.youWon(prize.label)
-                            : '',
-                        textAlign: TextAlign.center,
-                        style: AppText.fredoka(
-                          d.timeLocked ? 15 : 20,
-                          weight: 700,
-                          color: d.timeLocked ? AppColors.danger : const Color(0xFF2E7D32),
-                        ),
+                            : d.freeUsed
+                            ? context.l10n.freeSpinUsed
+                            : context.l10n.wheelRule,
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 6, 28, 18),
+                      padding: const EdgeInsets.fromLTRB(48, 14, 48, 20),
                       child: Column(
                         children: [
-                          _SpinButton(
+                          GameButton(
+                            key: AppKeys.wheelSpinFree,
                             label: d.freeUsed ? context.l10n.freeSpinUsed : context.l10n.spinFree,
+                            height: 64,
+                            fontSize: d.freeUsed ? 19 : 26,
                             onTap: d.freeAvailable && !d.busy && _revealed ? widget.onSpinFree : null,
                           ),
                           const SizedBox(height: 12),
-                          Pressable(
-                            key: AppKeys.wheelSpinAd,
-                            onTap: d.adAvailable && !d.busy && _revealed ? widget.onSpinAd : null,
-                            semanticLabel: context.l10n.watchAdSpinSemantic,
-                            child: Opacity(
-                              opacity: d.adAvailable ? 1 : .55,
-                              child: Container(
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xD9FFFFFF),
-                                  borderRadius: BorderRadius.circular(26),
-                                  border: Border.all(color: Colors.white),
-                                  boxShadow: const [
-                                    BoxShadow(color: Color(0x1F1E3C1E), offset: Offset(0, 6), blurRadius: 16),
-                                  ],
-                                ),
-                                alignment: Alignment.center,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (!d.adUsed) ...[
-                                      const LineIconView(LineIcon.video, size: 20),
-                                      const SizedBox(width: 8),
-                                    ],
-                                    Text(
-                                      d.adUsed ? context.l10n.comeBackTomorrow : context.l10n.watchAdSpinAgain,
-                                      style: AppText.fredoka(16),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                          Semantics(
+                            label: context.l10n.watchAdSpinSemantic,
+                            child: GameButton(
+                              key: AppKeys.wheelSpinAd,
+                              tone: ButtonTone.gold,
+                              height: 54,
+                              fontSize: 18,
+                              leading: d.adUsed
+                                  ? null
+                                  : const LineIconView(LineIcon.video, size: 24, color: AppColors.brownOnGold),
+                              label: d.adUsed ? context.l10n.comeBackTomorrow : context.l10n.watchAdSpinAgain,
+                              onTap: d.adAvailable && !d.busy && _revealed ? widget.onSpinAd : null,
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            context.l10n.wheelRule,
-                            style: AppText.nunito(12, weight: 700, color: const Color(0xFF5B6B5F)),
                           ),
                         ],
                       ),
@@ -227,169 +225,125 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
   }
 }
 
-class _SpinButton extends StatelessWidget {
-  const _SpinButton({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback? onTap;
+/// The turning part: eight prizes on cream, amber and green. Names and icons
+/// are drawn here, so they follow the language.
+class _Disc extends StatelessWidget {
+  const _Disc({required this.segments, required this.size, required this.lit});
+  final List<WheelSegmentData> segments;
+  final double size;
+
+  /// Winning segment after the wheel has stopped.
+  final int? lit;
+
   @override
   Widget build(BuildContext context) {
-    final on = onTap != null;
-    return Pressable(
-      key: AppKeys.wheelSpinFree,
-      onTap: onTap,
-      semanticLabel: label,
-      child: Container(
-        height: 64,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(32),
-          color: on ? null : const Color(0xFFDDE5DE),
-          border: on ? Border.all(color: const Color(0xFFFFF3C4), width: 2) : null,
-          gradient: on
-              ? const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFFFFE082), Color(0xFFFFB300), Color(0xFFE08A00)],
-                )
-              : null,
-          boxShadow: on
-              ? const [
-                  BoxShadow(color: Color(0xFFA86300), offset: Offset(0, 5)),
-                  BoxShadow(color: Color(0x59A86300), offset: Offset(0, 14), blurRadius: 24),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: AppText.fredoka(
-            22,
-            weight: 700,
-            color: on ? AppColors.goldText : const Color(0xFF5B6B5F),
-          ).copyWith(letterSpacing: on ? 1 : 0),
-        ),
-      ),
+    final n = segments.length, sweep = 2 * math.pi / n, r = size / 2;
+    return Stack(
+      children: [
+        Positioned.fill(child: CustomPaint(painter: _DiscPainter(n, lit))),
+        for (final (i, s) in segments.indexed)
+          Positioned.fill(
+            child: Transform.rotate(
+              angle: i * sweep,
+              child: Align(
+                alignment: const Alignment(0, -.9),
+                child: SizedBox(
+                  width: r * .58,
+                  height: r * .54,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          s.label,
+                          maxLines: 1,
+                          textScaler: TextScaler.noScaling,
+                          style: AppText.ui(
+                            12,
+                            weight: 700,
+                            color: i.isEven ? AppColors.ink : AppColors.creamText,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        ArtIcon(
+                          s.booster != null ? ArtIcon.booster(s.booster!) : (s.coins >= 100 ? Art.coins : Art.coin),
+                          size: 32,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _WheelPainter extends CustomPainter {
-  _WheelPainter(this.segments, this.angle);
-  final List<WheelSegmentData> segments;
-  final double angle;
+class _DiscPainter extends CustomPainter {
+  _DiscPainter(this.n, this.lit);
+  final int n;
+  final int? lit;
 
+  // Cream, amber, cream, green. The amber is dark enough for cream text.
   static const _fills = [
-    Color(0xFFFFF3D6),
-    Color(0xFF43A047),
-    Color(0xFFFFF3D6),
-    Color(0xFFD81B60),
-    Color(0xFFFFF3D6),
-    Color(0xFF039BE5),
-    Color(0xFFFFF3D6),
-    Color(0xFFFFB300),
+    [Color(0xFFF7EFDC), Color(0xFFE9DDC0)],
+    [Color(0xFFA5651F), Color(0xFF8F561A)],
+    [Color(0xFFF7EFDC), Color(0xFFE9DDC0)],
+    [Color(0xFF247A50), Color(0xFF1B5F3D)],
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final R = size.width / 2;
-    final r = R * 130 / 165;
-    // Rim with bulbs.
-    canvas.drawCircle(c + const Offset(0, 6), R, Paint()..color = const Color(0x40000000));
-    canvas.drawCircle(
-      c,
-      R,
-      Paint()
-        ..shader = const RadialGradient(colors: [Color(0xFF2E7D32), Color(0xFF1B5E20)])
-            .createShader(Rect.fromCircle(center: c, radius: R)),
-    );
-    canvas.drawCircle(
-      c,
-      R - 3,
-      Paint()
-        ..color = const Color(0xFFFFD54F)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4,
-    );
-    for (var k = 0; k < 16; k++) {
-      final a = k * math.pi / 8 - math.pi / 2;
-      final p = c + Offset(math.cos(a), math.sin(a)) * (R * 146 / 165);
-      canvas.drawCircle(p, R * .028, Paint()..color = k.isEven ? const Color(0xFFFFF8D6) : const Color(0xFFFFCA28));
-    }
-    final n = segments.length;
+    final c = size.center(Offset.zero), r = size.width / 2;
+    final box = Rect.fromCircle(center: c, radius: r);
     final sweep = 2 * math.pi / n;
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(angle);
+    final line = Paint()
+      ..color = AppColors.gold
+      ..strokeWidth = 2;
     for (var i = 0; i < n; i++) {
       final start = -math.pi / 2 - sweep / 2 + i * sweep;
-      final fill = _fills[i % _fills.length];
-      canvas.drawArc(Rect.fromCircle(center: Offset.zero, radius: r), start, sweep, true, Paint()..color = fill);
       canvas.drawArc(
-        Rect.fromCircle(center: Offset.zero, radius: r),
+        box,
         start,
         sweep,
         true,
-        Paint()
-          ..color = const Color(0x33000000)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+        Paint()..shader = RadialGradient(colors: _fills[i % 4]).createShader(box),
       );
-      canvas.save();
-      canvas.rotate(i * sweep);
-      final light = fill == _fills[0];
-      final label = segments[i].label;
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: AppText.fredoka(
-            label.length > 6 ? r * .1 : r * .14,
-            weight: 700,
-            color: light ? const Color(0xFF3E2A00) : Colors.white,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        textAlign: TextAlign.center,
-      )..layout(maxWidth: r * .6);
-      tp.paint(canvas, Offset(-tp.width / 2, -r * .62 - tp.height / 2));
-      canvas.restore();
+      if (i == lit) {
+        canvas.drawArc(box, start, sweep, true, Paint()..color = const Color(0x66FFCD5A));
+      }
     }
-    canvas.restore();
-    // Hub.
-    final hub = R * 32 / 165;
-    canvas.drawCircle(c + const Offset(0, 4), hub + 2, Paint()..color = const Color(0x59000000));
-    canvas.drawCircle(c, hub + 2, Paint()..color = const Color(0xFF8A5A00));
-    canvas.drawCircle(c, hub, Paint()..color = Colors.white);
+    for (var i = 0; i < n; i++) {
+      final a = -math.pi / 2 - sweep / 2 + i * sweep;
+      canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r, line);
+    }
     canvas.drawCircle(
       c,
-      hub - 3,
+      r - 1,
+      Paint()
+        ..color = AppColors.goldLo
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawCircle(c, r * .17, Paint()..color = AppColors.goldLo);
+    canvas.drawCircle(
+      c,
+      r * .15,
       Paint()
         ..shader = const RadialGradient(
-          center: Alignment(-.3, -.44),
-          colors: [Color(0xFFFFF8D6), Color(0xFFFFCA28), Color(0xFFB07800)],
-          stops: [0, .45, 1],
-        ).createShader(Rect.fromCircle(center: c, radius: hub)),
-    );
-    // Pointer at the top.
-    final top = c - Offset(0, R - 4);
-    final ptr = Path()
-      ..moveTo(top.dx - 14, top.dy - 10)
-      ..lineTo(top.dx + 14, top.dy - 10)
-      ..lineTo(top.dx, top.dy + 18)
-      ..close();
-    canvas.drawPath(ptr.shift(const Offset(0, 3)), Paint()..color = const Color(0x59000000));
-    canvas.drawPath(ptr, Paint()..color = AppColors.red);
-    canvas.drawPath(
-      ptr,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
-        ..strokeJoin = StrokeJoin.round,
+          center: Alignment(-.35, -.45),
+          colors: [Color(0xFFFFF3C8), Color(0xFFE6BE69), Color(0xFFA87428)],
+          stops: [0, .5, 1],
+        ).createShader(Rect.fromCircle(center: c, radius: r * .15)),
     );
   }
 
   @override
-  bool shouldRepaint(_WheelPainter o) => o.angle != angle || o.segments != segments;
+  bool shouldRepaint(_DiscPainter o) => o.n != n || o.lit != lit;
 }
 
 class _OddsSheet extends StatelessWidget {
@@ -399,10 +353,12 @@ class _OddsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Positioned.fill(
     child: ColoredBox(
-      color: const Color(0x8C03261A),
+      color: AppColors.scrim,
       child: PopupCard(
         children: [
-          Text(context.l10n.prizeOdds, style: AppText.fredoka(24, weight: 700)),
+          InkHeading(context.l10n.prizeOdds, size: 28),
+          const SizedBox(height: 4),
+          const Flourish(),
           const SizedBox(height: 12),
           for (final s in segments)
             Padding(

@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- System splash (Android 12 SplashScreen API, backported by core-splashscreen):
-         dark canopy green with the coiled Pip mark, held until Flutter draws Home. -->
+         light paper with Pip in the gold ring, held until Flutter draws Home. -->
     <style name="LaunchTheme" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
         <item name="windowSplashScreenAnimationDuration">600</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="postSplashScreenTheme">@style/NormalTheme</item>
     </style>
     <!-- Same background as the splash, so the Flutter intro starts on the same colour. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/splash_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/splash_bg</item>
     </style>
 </resources>

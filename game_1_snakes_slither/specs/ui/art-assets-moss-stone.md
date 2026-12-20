@@ -3,7 +3,7 @@ Source docs: design/moss_stone/ (approved art), PERFORMANCE_OPTIMIZATION.md, pha
 # Spec: Art and Asset Guide "Light Moss and Natural Stone"
 
 ## Status
-Draft
+Implemented
 
 ## Type
 Improvement
@@ -133,7 +133,7 @@ The obstacle atlas `assets/images/obstacles.webp` (2048 × 2048 at most) is desc
 
 #### 4.5 Level map
 - The approved picture is one screen with 8 levels. The app needs 500 levels.
-- Draw the path as one tile that joins itself at the top and bottom: 8 levels per tile, 844 dp high.
+- Draw the path as one tile that joins itself at the top and bottom: 4 levels per repeat, 286 dp high on a 390 dp wide screen.
 - The tile holds only the path, moss and plants. Level buttons, numbers, stars, locks, chests and Pip are drawn over it.
 - The path must look like one smooth snake body. No straight zigzag.
 - Node positions for one tile are in `specs/ui/ui-ux-screens.md`, Level Map.
@@ -204,5 +204,10 @@ The app icon and store pictures in `design/brand/` still use the old look. They 
 ## Open Questions
 1. **Obstacles without a picture.** 22 of the 49 are described but not drawn. Recommended: draw them before `mechanic_art.dart` is changed.
 2. **App icon and store pictures.** Update them to the new look now or later? Recommended: after the first build in the new look.
+
+## Implementation Notes
+- 2026-12-20: Pictures are in assets/images/{bg,hero,icons,pip,board}. Pip's six clips are 2.9 MB together. Old pictures and fonts are deleted.
+- 2026-12-20: Deviation: icons are separate files, not one atlas. The map trail is drawn in code and repeats every 4 levels (286 dp on a 390 dp screen), not a picture tile of 8 levels.
+- 2026-12-20: Follow-up: Grandpa Tortoise still has his old flat picture; app icon and store pictures are unchanged; memory is not measured on a Low tier phone.
 
 ## Change Request History

@@ -37,6 +37,8 @@ import '../state/tutorial_cubit.dart';
 import '../state/wallet_cubit.dart';
 import '../state/wheel_cubit.dart';
 import '../contracts/app_keys.dart';
+import '../ui/board/board_art.dart';
+import '../ui/widgets/art.dart';
 import '../ui/intro/jungle_dawn.dart';
 import '../ui/theme/tokens.dart';
 import 'router.dart';
@@ -122,6 +124,9 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     AppLogger.instance.warn('perf', LogCodes.perfMemoryPressure, 'memory pressure, image cache cleared');
   }
 
+  /// Low tier and Battery Saver show Pip's still pictures.
+  void _applyPip(SettingsData s) => PipView.stillOnly = _perf.profile(batterySaver: s.batterySaver).tier == DeviceTier.low;
+
   /// Saves reach disk before the OS may kill a backgrounded app.
   late final AppLifecycleListener _life = AppLifecycleListener(onPause: widget.store.flush, onHide: widget.store.flush);
 
@@ -129,12 +134,14 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   void initState() {
     super.initState();
     _life;
+    _applyPip(SettingsCubit(widget.store).state);
     WidgetsBinding.instance.addObserver(_memory);
     LaunchInfo.channel.setMethodCallHandler((call) async {
       if (call.method == 'memoryPressure') _onMemoryPressure();
     });
     // Silent sign-in and the ad SDK wait until Home is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      BoardArt.load();
       _games.signIn();
       if (widget.startServices) _startServices();
       startAds(underAge: false);
@@ -316,7 +323,10 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
           BlocListener<SettingsCubit, SettingsData>(
             // Saved settings apply from the first frame, then on every change.
             listenWhen: (_, _) => true,
-            listener: (_, s) => _syncAudio(s),
+            listener: (_, s) {
+              _syncAudio(s);
+              _applyPip(s);
+            },
           ),
           BlocListener<ProgressCubit, ProgressState>(
             listenWhen: (a, b) => a.highestCleared != b.highestCleared || a.bestStars != b.bestStars,

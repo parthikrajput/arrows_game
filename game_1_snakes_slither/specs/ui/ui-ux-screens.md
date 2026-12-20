@@ -3,7 +3,7 @@ Source docs: phase_1/06_UI_UX_SCREENS.md, ../../SPLASH_AND_INSTANT_LAUNCH.md, de
 # Spec: UI/UX Screens and Navigation Flows
 
 ## Status
-Draft
+Approved
 
 ## Type
 Improvement
@@ -107,7 +107,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. Paper 
 #### 4.4 Level Map
 - Paper and fern stay fixed. The stone path scrolls. The path is one long snake-shaped trail.
 - Header: back, world name ("Garden Meadow") centred, pill with home icon and total stars.
-- One path tile is 844 dp high and holds 8 levels. Level centres, lowest level first:
+- The trail repeats every 4 levels, 286 dp high on a 390 dp wide screen (x, y up from the bottom): (133, 57.5), (257, 85.5), (257, 200.5), (133, 228.5). The approved picture had these centres for its 8 levels, lowest level first:
   `(133,668) (257,640) (257,525) (133,497) (133,382) (257,354) (257,239) (133,211)`
 - The list is virtual: only visible tiles and one on each side are built.
 
@@ -349,6 +349,9 @@ All start as **Not run**.
 - 2026-11-01: Added screens: Age Gate, Golden Slither Rush (intro, play, results), VIP paywall, Starter Pack popup, Leaderboards (+ Home Ranks tab), Phase Complete, tutorial tips and mechanic intro cards; gameplay HUD gems / Mongoose HP and reserved banner slot; Settings language, Jungle Guide, wheel odds, privacy choices, Restore, Report a problem, Brighter nights, Battery Saver, Share diagnostics; Level Failed rotating tips; level and moves on Pause/Failed.
 - 2026-11-05: Gujarati and Hindi done. All player-facing text is in lib/l10n/app_{en,gu,hi}.arb (gen-l10n, l10n.yaml); screens read context.l10n (lib/ui/l10n.dart, English fallback when no delegates). Mechanic cards, Jungle Guide and FTUE tips are translated by mechanic type / tip id; daily modifiers, weekdays, wheel prizes, store messages and report snackbars are translated in the routes (lib/features/l10n_logic.dart), so state and logs stay English. test/l10n_test.dart checks every key and placeholder exists in all three languages. All screens render at 360 dp in gu and hi without overflow (UI_SHOTS_LOCALE in test/ui_screenshots_test.dart).
 - Follow-up: native-speaker review of the Gujarati and Hindi text; canvas-painted labels (mechanic counters such as HP, Zz) stay as symbols; QA-L10N-01 on a device.
+- 2026-12-20: All existing screens and popups are in the new look; checked by test/ui_screenshots_test.dart in English at 390 dp and Gujarati at 360 dp.
+- 2026-12-20: Fixed: seven texts had their values in the wrong order (daily subtitle, streak saver, tomorrow reward, Rush rules, booster price and use).
+- 2026-12-20: Not done: the Age Gate screen (4.2) does not exist in lib yet. The status stays Approved until it does.
 
 ## Change Request History
 

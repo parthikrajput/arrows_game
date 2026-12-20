@@ -9,13 +9,7 @@ import '../widgets/common.dart';
 import '../l10n.dart';
 
 class DailyScreen extends StatelessWidget {
-  const DailyScreen({
-    super.key,
-    required this.data,
-    required this.onPlay,
-    required this.onBack,
-    this.onOpenSaver,
-  });
+  const DailyScreen({super.key, required this.data, required this.onPlay, required this.onBack, this.onOpenSaver});
 
   final DailyData data;
   final VoidCallback onPlay;
@@ -33,35 +27,24 @@ class DailyScreen extends StatelessWidget {
               children: [
                 // Header
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
-                    children: [
-                      RoundButton(
-                        label: context.l10n.back,
-                        onTap: onBack,
-                        child: const LineIconView(LineIcon.back, size: 20),
-                      ),
-                      const Spacer(),
-                      Container(
-                        height: 32,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFDF0CC),
-                          borderRadius: BorderRadius.circular(16),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
+                  child: SizedBox(
+                    height: 50,
+                    child: Row(
+                      children: [
+                        RoundButton(
+                          label: context.l10n.back,
+                          onTap: onBack,
+                          child: const LineIconView(LineIcon.back, size: 20),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF9A5B00)),
-                            const SizedBox(width: 6),
-                            Text(
-                              data.timeLeft.isNotEmpty ? data.timeLeft : context.l10n.today,
-                              style: AppText.nunito(13, color: const Color(0xFF9A5B00), weight: 800),
-                            ),
-                          ],
+                        const Spacer(),
+                        PlainPill(
+                          height: 38,
+                          leading: const _ClockIcon(),
+                          text: data.timeLeft.isNotEmpty ? data.timeLeft : context.l10n.today,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 // Content
@@ -71,41 +54,27 @@ class DailyScreen extends StatelessWidget {
                     child: Column(
                       children: [
                         // Hero Art
+                        Image.asset(
+                          'assets/images/hero/daily_slab.webp',
+                          height: 190,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                          filterQuality: FilterQuality.medium,
+                        ),
                         const SizedBox(height: 8),
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 180,
-                              height: 140,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: RadialGradient(
-                                  colors: [Color(0x70FFECA0), Color(0x00FFECA0)],
-                                ),
-                              ),
-                            ),
-                            const Bob(
-                              child: ArtIcon(Art.gift, size: 84),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          context.l10n.dailyJunglePuzzle,
-                          style: AppText.fredoka(28, color: AppColors.textPrimary, weight: 700),
-                          textAlign: TextAlign.center,
-                        ),
+                        InkHeading(context.l10n.dailyJunglePuzzle, size: 31),
                         const SizedBox(height: 4),
+                        const Flourish(leaf: true),
+                        const SizedBox(height: 6),
                         Text(
-                          context.l10n.dailySubtitle(data.dayTitle, data.modifierLabel, data.clearCoinsReward),
-                          style: AppText.nunito(15, color: AppColors.muted, weight: 700),
+                          context.l10n.dailySubtitle(data.clearCoinsReward, data.dayTitle, data.modifierLabel),
+                          style: AppText.ui(16, color: AppColors.inkMuted),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 20),
 
                         // Streak Card
-                        CreamCard(
+                        StoneCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -118,16 +87,9 @@ class DailyScreen extends StatelessWidget {
                                       style: AppText.fredoka(18, color: AppColors.textPrimary),
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFFE9D6),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      context.l10n.streakDays(data.currentStreakDays),
-                                      style: AppText.nunito(13, color: const Color(0xFFC2410C), weight: 800),
-                                    ),
+                                  PlainPill(
+                                    leading: const ArtIcon(Art.flame, size: 22),
+                                    text: context.l10n.streakDays(data.currentStreakDays),
                                   ),
                                 ],
                               ),
@@ -158,7 +120,7 @@ class DailyScreen extends StatelessWidget {
                                 key: AppKeys.dailySaver,
                                 onTap: data.saverAvailable ? onOpenSaver : null,
                                 semanticLabel: context.l10n.saverSemantic(data.saverStatus),
-                                child: CreamCard(
+                                child: StoneCard(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
@@ -181,21 +143,18 @@ class DailyScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: CreamCard(
+                              child: StoneCard(
                                 child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.l10n.cycleTrophy,
-                                        style: AppText.nunito(12, color: AppColors.muted, weight: 800),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        data.trophyTierLabel,
-                                        style: AppText.fredoka(15, color: const Color(0xFF8A6A00)),
-                                      ),
-                                    ],
-                                  ),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      context.l10n.cycleTrophy,
+                                      style: AppText.nunito(12, color: AppColors.muted, weight: 800),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(data.trophyTierLabel, style: AppText.fredoka(15, color: AppColors.bronze)),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
@@ -212,6 +171,9 @@ class DailyScreen extends StatelessWidget {
                     key: AppKeys.dailyPlay,
                     height: 58,
                     fontSize: 20,
+                    leading: data.completedToday
+                        ? null
+                        : const LineIconView(LineIcon.play, size: 22, color: AppColors.goldOnGreen),
                     label: data.completedToday ? context.l10n.completedCheck : context.l10n.playToday,
                     onTap: data.completedToday ? null : onPlay,
                   ),
@@ -226,11 +188,7 @@ class DailyScreen extends StatelessWidget {
 }
 
 class _DayStep extends StatelessWidget {
-  const _DayStep({
-    required this.dayIndex,
-    required this.currentCycleDay,
-    required this.coins,
-  });
+  const _DayStep({required this.dayIndex, required this.currentCycleDay, required this.coins});
 
   final int dayIndex;
   final int currentCycleDay;
@@ -245,68 +203,87 @@ class _DayStep extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          context.l10n.dayShort(dayIndex),
-          style: AppText.nunito(11, color: AppColors.muted, weight: 800),
+        Text(context.l10n.dayShort(dayIndex), style: AppText.nunito(11, color: AppColors.muted, weight: 800)),
+        const SizedBox(height: 4),
+        SizedBox(
+          width: 40,
+          height: 44,
+          child: isDone || isCurrent
+              ? GoldEdge(
+                  fill: isDone ? _done : kGoldButton,
+                  radius: 11,
+                  highlight: true,
+                  child: Center(
+                    child: isDone
+                        ? const SizedBox(width: 18, height: 14, child: CustomPaint(painter: _TickPainter()))
+                        : isLast
+                        ? const ArtIcon(Art.crown, size: 28)
+                        : const LineIconView(LineIcon.play, size: 18, color: AppColors.brownOnGold),
+                  ),
+                )
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: kWell,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: AppColors.innerLine),
+                  ),
+                  child: Center(child: ArtIcon(isLast ? Art.crown : Art.coin, size: isLast ? 28 : 22)),
+                ),
         ),
         const SizedBox(height: 4),
-        Container(
-          width: 36,
-          height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: isDone
-                ? const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF23A766), Color(0xFF13864D)],
-                  )
-                : isLast
-                    ? const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFFFD24A), Color(0xFFF4B72F)],
-                      )
-                    : null,
-            color: isDone || isLast
-                ? null
-                : isCurrent
-                    ? Colors.white
-                    : const Color(0xFFF5F0DF),
-            border: isCurrent ? Border.all(color: const Color(0xFFF4B72F), width: 2) : null,
-            boxShadow: isDone
-                ? const [BoxShadow(color: Color(0xFF03432A), offset: Offset(0, 3))]
-                : isCurrent
-                    ? [BoxShadow(color: const Color(0xFFF4B72F).withValues(alpha: 0.35), spreadRadius: 2)]
-                    : null,
-          ),
-          child: Text(
-            isDone
-                ? '✓'
-                : isLast
-                    ? '🏆'
-                    : isCurrent
-                        ? '▶'
-                        : '',
-            style: AppText.fredoka(
-              16,
-              color: isDone
-                  ? Colors.white
-                  : isLast
-                      ? const Color(0xFF4A2E00)
-                      : isCurrent
-                          ? const Color(0xFF9A5B00)
-                          : AppColors.muted,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '$coins',
-          style: AppText.fredoka(12, color: AppColors.textPrimary),
-        ),
+        Text('$coins', style: AppText.fredoka(12, color: AppColors.textPrimary)),
       ],
     );
   }
+}
+
+const _done = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [AppColors.doneTop, AppColors.doneBottom],
+);
+
+class _TickPainter extends CustomPainter {
+  const _TickPainter();
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    Path()
+      ..moveTo(1, size.height * .55)
+      ..lineTo(size.width * .38, size.height - 1)
+      ..lineTo(size.width - 1, 1),
+    Paint()
+      ..color = AppColors.creamText
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round,
+  );
+  @override
+  bool shouldRepaint(_TickPainter o) => false;
+}
+
+class _ClockIcon extends StatelessWidget {
+  const _ClockIcon();
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox.square(dimension: 18, child: CustomPaint(painter: _ClockPainter()));
+}
+
+class _ClockPainter extends CustomPainter {
+  const _ClockPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final p = Paint()
+      ..color = AppColors.bronze
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(c, size.width / 2 - 1, p);
+    canvas.drawLine(c, c + Offset(0, -size.height * .27), p);
+    canvas.drawLine(c, c + Offset(size.width * .2, size.height * .1), p);
+  }
+
+  @override
+  bool shouldRepaint(_ClockPainter o) => false;
 }

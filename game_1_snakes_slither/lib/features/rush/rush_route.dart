@@ -110,6 +110,7 @@ class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixi
                     reducedMotion: settings.reducedMotion,
                   ),
                   geometry: geo,
+                  golden: true,
                   onMotionDone: cubit.motionDone,
                 ),
               ),

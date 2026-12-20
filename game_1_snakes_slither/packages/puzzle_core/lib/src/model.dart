@@ -74,6 +74,7 @@ class SnakeMarks {
     this.child = false,
     this.chameleon = false,
     this.loop = false,
+    this.guarded = false,
   });
 
   /// 1 = Canopy (drawn above the ground layer).
@@ -116,6 +117,9 @@ class SnakeMarks {
 
   /// Closed Tail-Biter Loop.
   final bool loop;
+
+  /// Linked to the Grumpy Mongoose: its exit costs him one HP.
+  final bool guarded;
 }
 
 class Snake {

@@ -106,10 +106,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hard => 'HARD';
+  String get hard => 'Hard';
 
   @override
-  String get completedCheck => 'Completed ✓';
+  String get completedCheck => 'Completed';
 
   @override
   String get vipNoAdsPass => 'VIP No-Ads Pass';
@@ -168,10 +168,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get boosterHammer => 'Magic Hammer';
 
   @override
-  String get boosterHintShort => 'Firefly';
+  String get boosterHintShort => 'Hint';
 
   @override
-  String get boosterShieldShort => 'Shell';
+  String get boosterShieldShort => 'Shield';
 
   @override
   String get boosterHammerShort => 'Hammer';
@@ -408,7 +408,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String streakDays(Object days) {
-    return '🔥 $days days';
+    return '$days days';
   }
 
   @override
@@ -420,7 +420,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cycleTrophy => 'Cycle trophy';
 
   @override
-  String get playToday => '▶ Play today';
+  String get playToday => 'Play today';
 
   @override
   String dayShort(Object day) {
@@ -1509,4 +1509,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String reportCopiedNoLog(Object id) {
     return 'Report $id copied. Turn on Share diagnostics to add the log.';
   }
+
+  @override
+  String get loadingWord => 'LOADING';
+
+  @override
+  String get freeSpinTile => 'Free spin';
+
+  @override
+  String get dailyTile => 'Daily';
+
+  @override
+  String get spinTile => 'Spin';
+
+  @override
+  String get hardLevelTip => 'Hard level! Plan before you tap';
+
+  @override
+  String get blockedTip => 'Red means the path is blocked';
+
+  @override
+  String get hintTip => 'Tap the glowing snake';
+
+  @override
+  String gemsProgress(int left) {
+    return '$left gems left';
+  }
+
+  @override
+  String get boardTip31 => 'Free a neighbour to melt the ice';
+
+  @override
+  String get boardTip41 => 'Free the key snake to open its cage';
+
+  @override
+  String get boardTip61 => 'Snakes cross only along the arrow';
+
+  @override
+  String get boardTip81 => 'In one burrow, out of its twin';
+
+  @override
+  String get boardTip91 => 'Tap the lever to open the gate';
+
+  @override
+  String get boardTip101 => 'Free a snake beside the mist';
+
+  @override
+  String get boardTip131 => 'Tap the lilypad to turn its snake';
+
+  @override
+  String get boardTip161 => 'Slide past a mound to crack it';
+
+  @override
+  String get boardTip191 => 'This snake holds the gate open';
+
+  @override
+  String get boardTip251 => 'The beetle takes one step each move';
+
+  @override
+  String get boardTip261 => 'Slide over every gem to win';
+
+  @override
+  String get boardTip291 => 'No way out through the hedge';
+
+  @override
+  String get boardTip321 => 'Free the top snakes first';
+
+  @override
+  String get boardTip341 => 'Tap the stump to turn its snakes';
+
+  @override
+  String get boardTip351 => 'A baby snake hatches in the nest';
+
+  @override
+  String get boardTip401 => 'Light follows your last snake';
+
+  @override
+  String get boardTip491 => 'Free the linked snakes to tire him';
+
+  @override
+  String get boardTip500 => 'Beat the Mongoose King!';
 }

@@ -9,10 +9,7 @@ import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
 
-typedef LeaderboardFetcher = Future<LeaderboardFetchResult> Function(
-  LeaderboardTab tab,
-  int myValue,
-);
+typedef LeaderboardFetcher = Future<LeaderboardFetchResult> Function(LeaderboardTab tab, int myValue);
 
 class LeaderboardsScreen extends StatefulWidget {
   const LeaderboardsScreen({
@@ -57,8 +54,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   List<LeaderboardEntry>? _remoteEntries;
   int? _remoteRank;
 
-  bool get _usesLiveFetch =>
-      widget.entries == null && (widget.onFetch != null || LeaderboardService.isSupported);
+  bool get _usesLiveFetch => widget.entries == null && (widget.onFetch != null || LeaderboardService.isSupported);
 
   @override
   void initState() {
@@ -80,9 +76,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       _error = null;
     });
     try {
-      final fetcher = widget.onFetch ??
-          (LeaderboardTab tab, int myVal) =>
-              LeaderboardService.fetchLeaderboard(tab, myValue: myVal);
+      final fetcher =
+          widget.onFetch ?? (LeaderboardTab tab, int myVal) => LeaderboardService.fetchLeaderboard(tab, myValue: myVal);
       final res = await fetcher(_tab, _myValueFor(_tab));
       if (!mounted) return;
       setState(() {
@@ -189,78 +184,26 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
           child: CenteredColumn(
             child: Column(
               children: [
-                SizedBox(
-                  height: 56,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        RoundButton(
-                          size: 40,
-                          label: l.back,
-                          onTap: widget.onBack,
-                          child: const LineIconView(LineIcon.back, size: 18),
-                        ),
-                        Expanded(
-                          child: Text(
-                            l.leaderboards,
-                            textAlign: TextAlign.center,
-                            style: AppText.fredoka(22),
-                          ),
-                        ),
-                        if (_usesLiveFetch)
-                          RoundButton(
-                            size: 40,
-                            label: 'Refresh',
-                            onTap: _loading ? null : _loadRemote,
-                            child: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.text),
-                          )
-                        else
-                          const SizedBox(width: 40),
-                      ],
-                    ),
-                  ),
+                ScreenHeader(
+                  title: l.leaderboards,
+                  onBack: widget.onBack,
+                  trailing: _usesLiveFetch
+                      ? RoundButton(
+                          label: 'Refresh',
+                          onTap: _loading ? null : _loadRemote,
+                          child: const SizedBox.square(dimension: 20, child: CustomPaint(painter: _RefreshPainter())),
+                        )
+                      : null,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppColors.track,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        for (final (target, keyId, label) in tabs)
-                          Expanded(
-                            child: Pressable(
-                              key: AppKeys.leaderboardTab(keyId),
-                              onTap: () => _selectTab(target),
-                              semanticLabel: label,
-                              child: Container(
-                                height: 36,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: target == _tab ? AppColors.card : null,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  label,
-                                  style: AppText.nunito(
-                                    14,
-                                    color: target == _tab ? AppColors.text : AppColors.muted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: SegmentTabs<LeaderboardTab>(
+                    items: [for (final (v, id, label) in tabs) (v, AppKeys.leaderboardTab(id), label)],
+                    value: _tab,
+                    onPick: _selectTab,
                   ),
                 ),
-                Expanded(
-                  child: _buildBody(context, l, podium, rest),
-                ),
+                Expanded(child: _buildBody(context, l, podium, rest)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: _StickyYourRankCard(
@@ -283,16 +226,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
     );
   }
 
-  Widget _buildBody(
-    BuildContext context,
-    dynamic l,
-    List<LeaderboardEntry> podium,
-    List<LeaderboardEntry> rest,
-  ) {
+  Widget _buildBody(BuildContext context, dynamic l, List<LeaderboardEntry> podium, List<LeaderboardEntry> rest) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.emerald),
-      );
+      return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
     }
 
     if (_error != null) {
@@ -304,7 +240,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.muted),
+                const PipView(PipPose.sad, width: 110),
                 const SizedBox(height: 10),
                 Text(
                   _error!,
@@ -312,11 +248,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                   style: AppText.nunito(15, color: AppColors.text),
                 ),
                 const SizedBox(height: 14),
-                GameButton(
-                  key: AppKeys.leaderboardsSignIn,
-                  label: 'Retry',
-                  onTap: _loadRemote,
-                ),
+                GameButton(key: AppKeys.leaderboardsSignIn, label: 'Retry', onTap: _loadRemote),
               ],
             ),
           ),
@@ -343,11 +275,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
         _TopPodium(entries: podium, tab: _tab),
         if (rest.isNotEmpty) const SizedBox(height: 14),
         for (var i = 0; i < rest.length; i++) ...[
-          _LeaderboardRow(
-            rank: i + 4,
-            entry: rest[i],
-            tab: _tab,
-          ),
+          _LeaderboardRow(rank: i + 4, entry: rest[i], tab: _tab),
           if (i < rest.length - 1) const SizedBox(height: 8),
         ],
         if (widget.online) ...[
@@ -379,9 +307,7 @@ class _TopPodium extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: second != null
-              ? _PodiumCard(rank: 2, entry: second, tab: tab, height: 136)
-              : const SizedBox.shrink(),
+          child: second != null ? _PodiumCard(rank: 2, entry: second, tab: tab, height: 136) : const SizedBox.shrink(),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -391,9 +317,7 @@ class _TopPodium extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: third != null
-              ? _PodiumCard(rank: 3, entry: third, tab: tab, height: 126)
-              : const SizedBox.shrink(),
+          child: third != null ? _PodiumCard(rank: 3, entry: third, tab: tab, height: 126) : const SizedBox.shrink(),
         ),
       ],
     );
@@ -407,21 +331,9 @@ class _MedalBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (colors, rim, shadow) = switch (rank) {
-      1 => (
-        [const Color(0xFFFFE57F), const Color(0xFFD6A83F)],
-        const Color(0xFFB3831E),
-        const Color(0x66D6A83F),
-      ),
-      2 => (
-        [const Color(0xFFF3F6FA), const Color(0xFFB0BEC5)],
-        const Color(0xFF78909C),
-        const Color(0x4478909C),
-      ),
-      _ => (
-        [const Color(0xFFF2C18D), const Color(0xFFC67D43)],
-        const Color(0xFF8D5122),
-        const Color(0x448D5122),
-      ),
+      1 => ([const Color(0xFFFFE57F), const Color(0xFFD6A83F)], const Color(0xFFB3831E), const Color(0x66D6A83F)),
+      2 => ([const Color(0xFFF3F6FA), const Color(0xFFB0BEC5)], const Color(0xFF78909C), const Color(0x4478909C)),
+      _ => ([const Color(0xFFF2C18D), const Color(0xFFC67D43)], const Color(0xFF8D5122), const Color(0x448D5122)),
     };
     final size = rank == 1 ? 30.0 : 26.0;
     return Container(
@@ -430,20 +342,11 @@ class _MedalBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
         border: Border.all(color: rim, width: 1.5),
-        boxShadow: [
-          BoxShadow(color: shadow, blurRadius: 8, offset: const Offset(0, 2)),
-        ],
+        boxShadow: [BoxShadow(color: shadow, blurRadius: 8, offset: const Offset(0, 2))],
       ),
-      child: Text(
-        '$rank',
-        style: AppText.fredoka(rank == 1 ? 15 : 13, color: const Color(0xFF2B2111)),
-      ),
+      child: Text('$rank', style: AppText.fredoka(rank == 1 ? 15 : 13, color: const Color(0xFF2B2111))),
     );
   }
 }
@@ -468,27 +371,18 @@ class _PodiumCard extends StatelessWidget {
     final borderColor = featured
         ? AppColors.gold
         : entry.isCurrentUser
-            ? AppColors.emerald
-            : rank == 2
-                ? const Color(0xFFB0BEC5)
-                : const Color(0xFFD7A57A);
+        ? AppColors.emerald
+        : rank == 2
+        ? const Color(0xFF9AA39F)
+        : const Color(0xFFB9794A);
     return Container(
       constraints: BoxConstraints(minHeight: height),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        gradient: featured
-            ? const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [AppColors.goldWash, AppColors.card],
-              )
-            : null,
-        color: featured ? null : AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: featured ? 2 : 1.3),
-        boxShadow: const [
-          BoxShadow(color: AppColors.secondaryLip, offset: Offset(0, 3)),
-        ],
+        gradient: featured ? kPale : kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: featured ? 2.5 : 2),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -516,11 +410,7 @@ class _PodiumCard extends StatelessWidget {
 }
 
 class _LeaderboardRow extends StatelessWidget {
-  const _LeaderboardRow({
-    required this.rank,
-    required this.entry,
-    required this.tab,
-  });
+  const _LeaderboardRow({required this.rank, required this.entry, required this.tab});
 
   final int rank;
   final LeaderboardEntry entry;
@@ -532,24 +422,16 @@ class _LeaderboardRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: highlight ? AppColors.leafWash : AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: highlight ? AppColors.emerald : AppColors.cardBorder,
-          width: highlight ? 1.6 : 1,
-        ),
+        gradient: highlight ? kPale : kCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: highlight ? AppColors.emeraldGlow : AppColors.cardBorder, width: highlight ? 2 : 1.2),
+        boxShadow: AppShadows.soft,
       ),
       child: Row(
         children: [
           SizedBox(
             width: 38,
-            child: Text(
-              '#$rank',
-              style: AppText.fredoka(
-                15,
-                color: highlight ? AppColors.forest : AppColors.muted,
-              ),
-            ),
+            child: Text('#$rank', style: AppText.fredoka(15, color: highlight ? AppColors.forest : AppColors.muted)),
           ),
           _SnakeBadge(entry: entry, size: 30),
           const SizedBox(width: 10),
@@ -586,92 +468,69 @@ class _StickyYourRankCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.emeraldLight, AppColors.forest],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.emerald, width: 1.5),
-        boxShadow: const [
-          BoxShadow(color: AppColors.lip, offset: Offset(0, 4)),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0x33FFFFFF),
-              borderRadius: BorderRadius.circular(12),
+    return GoldEdge(
+      fill: kVip,
+      radius: 16,
+      shadow: AppShadows.card,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(12)),
+              child: Text(rank != null ? '#$rank' : '#—', style: AppText.fredoka(16, color: AppColors.creamText)),
             ),
-            child: Text(
-              rank != null ? '#$rank' : '#—',
-              style: AppText.fredoka(16, color: Colors.white),
-            ),
-          ),
-          const SizedBox(width: 10),
-          _SnakeBadge(entry: entry, size: 32, ringColor: Colors.white),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Your Rank',
-                style: AppText.nunito(11, color: AppColors.leafWash),
-              ),
-              Text(
-                entry.playerName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.fredoka(16, color: Colors.white),
-              ),
-            ],
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            const SizedBox(width: 10),
+            _SnakeBadge(entry: entry, size: 32, ringColor: AppColors.goldMid),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (tab == LeaderboardTab.totalStars) ...[
-                      const ArtIcon(Art.star, size: 18),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(
-                      valueLabel,
-                      style: AppText.fredoka(20, color: Colors.white),
-                    ),
-                  ],
-                ),
+                Text('Your Rank', style: AppText.nunito(11, color: AppColors.goldOnGreen)),
                 Text(
-                  subtitle,
+                  entry.playerName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.nunito(11, color: AppColors.leafWash),
+                  style: AppText.fredoka(16, color: AppColors.creamText),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (tab == LeaderboardTab.totalStars) ...[
+                        const ArtIcon(Art.star, size: 18),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(valueLabel, style: AppText.fredoka(20, color: AppColors.creamText)),
+                    ],
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.nunito(11, color: AppColors.goldOnGreen),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _MetricValue extends StatelessWidget {
-  const _MetricValue({
-    required this.entry,
-    required this.tab,
-    required this.size,
-  });
+  const _MetricValue({required this.entry, required this.tab, required this.size});
 
   final LeaderboardEntry entry;
   final LeaderboardTab tab;
@@ -683,23 +542,25 @@ class _MetricValue extends StatelessWidget {
     return switch (tab) {
       LeaderboardTab.highestLevel => Text('Lv.$val', style: AppText.fredoka(size, color: AppColors.text)),
       LeaderboardTab.totalStars => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.star_rounded, size: size, color: AppColors.gold),
-            Text(' $val', style: AppText.fredoka(size, color: AppColors.text)),
-          ],
-        ),
-      LeaderboardTab.streakDays => Text('🔥 $val', style: AppText.fredoka(size, color: AppColors.text)),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ArtIcon(Art.star, size: size + 4),
+          Text(' $val', style: AppText.fredoka(size, color: AppColors.text)),
+        ],
+      ),
+      LeaderboardTab.streakDays => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ArtIcon(Art.flame, size: size + 4),
+          Text(' $val', style: AppText.fredoka(size, color: AppColors.text)),
+        ],
+      ),
     };
   }
 }
 
 class _SnakeBadge extends StatelessWidget {
-  const _SnakeBadge({
-    required this.entry,
-    required this.size,
-    this.ringColor,
-  });
+  const _SnakeBadge({required this.entry, required this.size, this.ringColor});
 
   final LeaderboardEntry entry;
   final double size;
@@ -707,29 +568,52 @@ class _SnakeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColors.snakePalette(entry.resolvedSnakeColor);
+    final file = switch (entry.resolvedSnakeColor.name) {
+      'blue' || 'teal' => 'blue',
+      'yellow' || 'orange' => 'gold',
+      'red' || 'pink' => 'ruby',
+      'purple' => 'violet',
+      _ => 'green',
+    };
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.light, palette.body],
-        ),
-        border: Border.all(color: ringColor ?? palette.dark, width: 2),
+        gradient: kWell,
+        border: Border.all(color: ringColor ?? AppColors.gold, width: 1.6),
       ),
-      child: Center(
-        child: Container(
-          width: size * 0.34,
-          height: size * 0.34,
-          decoration: BoxDecoration(
-            color: palette.light,
-            shape: BoxShape.circle,
-          ),
-        ),
+      padding: EdgeInsets.all(size * .07),
+      child: Image.asset(
+        'assets/images/icons/face_$file.webp',
+        excludeFromSemantics: true,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
+}
+
+class _RefreshPainter extends CustomPainter {
+  const _RefreshPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    final p = Paint()
+      ..color = AppColors.iconGold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 8.4), -.5, 5.2, false, p);
+    canvas.drawPath(
+      Path()
+        ..moveTo(20.6, 2.8)
+        ..lineTo(19.6, 8)
+        ..lineTo(14.4, 7),
+      p,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RefreshPainter o) => false;
 }

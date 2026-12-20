@@ -273,6 +273,7 @@ class _GameplayViewState extends State<_GameplayView> {
           child: Stack(
             children: [
               GameplayScreen(
+                previewBlocked: s.preview != null && !s.preview!.lane.isClear,
                 hud: HudData(
                   level: lv,
                   isHard: s.level.tag == LevelTag.hard,
@@ -423,7 +424,7 @@ class _GameplayViewState extends State<_GameplayView> {
           final nextDay = streakState.currentDay >= 7 ? 1 : streakState.currentDay + 1;
           final nextReward = StreakState.ladder[(nextDay - 1).clamp(0, 6)];
           final nextBooster = nextReward.booster != null ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!)) : '';
-          final tomorrowRewardText = context.l10n.tomorrowReward(nextDay, nextReward.coins, nextBooster);
+          final tomorrowRewardText = context.l10n.tomorrowReward(nextBooster, nextReward.coins, nextDay);
 
           return DailyResultPopup(
             data: DailyResultData(

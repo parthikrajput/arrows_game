@@ -9,7 +9,16 @@ import '../../contracts/view_models.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import '../board/board_art.dart';
+import '../board/mechanic_art.dart';
 import '../l10n.dart';
+
+final _card = BoxDecoration(
+  gradient: kCard,
+  borderRadius: BorderRadius.circular(18),
+  border: Border.all(color: AppColors.gold, width: 2),
+  boxShadow: AppShadows.popup,
+);
 
 /// Grandpa Tortoise bubble at the bottom of the board. It never covers the
 /// board, so the player can do the step it describes.
@@ -30,14 +39,7 @@ class TutorialTip extends StatelessWidget {
             child: Container(
               key: AppKeys.tutorialTip,
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBF2),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x5996825A), offset: Offset(0, 4)),
-                  BoxShadow(color: Color(0x590A1E0A), offset: Offset(0, 24), blurRadius: 48),
-                ],
-              ),
+              decoration: _card,
               child: Material(
                 type: MaterialType.transparency,
                 child: Row(
@@ -57,10 +59,18 @@ class TutorialTip extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(context.l10n.tip(data.id)?.$1 ?? data.title, style: AppText.fredoka(19, height: 1.15)),
                           const SizedBox(height: 4),
-                          Text(context.l10n.tip(data.id)?.$2 ?? data.body, style: AppText.nunito(14, color: const Color(0xFF3B5240))),
+                          Text(
+                            context.l10n.tip(data.id)?.$2 ?? data.body,
+                            style: AppText.nunito(14, color: AppColors.ink),
+                          ),
                           if (data.showGotIt) ...[
                             const SizedBox(height: 10),
-                            GameButton(key: AppKeys.tutorialGotIt, label: context.l10n.gotIt, height: 44, onTap: onGotIt),
+                            GameButton(
+                              key: AppKeys.tutorialGotIt,
+                              label: context.l10n.gotIt,
+                              height: 44,
+                              onTap: onGotIt,
+                            ),
                           ],
                         ],
                       ),
@@ -95,15 +105,7 @@ class MechanicIntroCard extends StatelessWidget {
           child: Container(
             key: AppKeys.introCard,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFFBF2),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(color: Color(0xFFFFFFFF), offset: Offset(0, -1)),
-                BoxShadow(color: Color(0x5996825A), offset: Offset(0, 4)),
-                BoxShadow(color: Color(0x590A1E0A), offset: Offset(0, 24), blurRadius: 48),
-              ],
-            ),
+            decoration: _card,
             child: Material(
               type: MaterialType.transparency,
               child: Column(
@@ -122,37 +124,42 @@ class MechanicIntroCard extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 10),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2E7D32),
+                                color: AppColors.emerald,
                                 borderRadius: BorderRadius.circular(11),
                               ),
                               child: Text(
-                                fromGuide ? context.l10n.guideLevel(data.level) : context.l10n.newLevelBadge(data.level),
+                                fromGuide
+                                    ? context.l10n.guideLevel(data.level)
+                                    : context.l10n.newLevelBadge(data.level),
                                 style: AppText.nunito(11, color: Colors.white, spacing: .5),
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(context.l10n.mechanic(data.type)?.$1 ?? data.name, style: AppText.fredoka(26, height: 1.1)),
+                            Text(
+                              context.l10n.mechanic(data.type)?.$1 ?? data.name,
+                              style: AppText.fredoka(26, height: 1.1),
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text('"${context.l10n.mechanic(data.type)?.$2 ?? data.rule}"', style: AppText.nunito(16, color: const Color(0xFF3B5240), height: 1.45)),
+                  Text(
+                    '"${context.l10n.mechanic(data.type)?.$2 ?? data.rule}"',
+                    style: AppText.nunito(16, color: AppColors.ink, height: 1.45),
+                  ),
                   const SizedBox(height: 12),
                   _IntroLoop(type: data.type),
                   if (data.heartNote != null) ...[
                     const SizedBox(height: 8),
-                    Text(context.l10n.heartNote(data.heartNote)!, style: AppText.nunito(14, color: const Color(0xFF5B6B5F))),
+                    Text(context.l10n.heartNote(data.heartNote)!, style: AppText.nunito(14, color: AppColors.inkMuted)),
                   ],
                   const SizedBox(height: 14),
                   GameButton(key: AppKeys.introGotIt, label: context.l10n.gotIt, onTap: onGotIt),
                   if (!fromGuide) ...[
                     const SizedBox(height: 8),
-                    Text(
-                      context.l10n.seeAgainGuide,
-                      style: AppText.nunito(12, color: const Color(0xFF5B6B5F)),
-                    ),
+                    Text(context.l10n.seeAgainGuide, style: AppText.nunito(12, color: AppColors.inkMuted)),
                   ],
                 ],
               ),
@@ -196,14 +203,17 @@ class _IntroLoopState extends State<_IntroLoop> with SingleTickerProviderStateMi
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(18)),
+    decoration: BoxDecoration(color: AppColors.wellSoft, borderRadius: BorderRadius.circular(18)),
     child: Column(
       children: [
         SizedBox(
           height: 96,
           child: AnimatedBuilder(
             animation: _c,
-            builder: (_, _) => CustomPaint(size: const Size(double.infinity, 96), painter: _LoopPainter(_c.value)),
+            builder: (_, _) => CustomPaint(
+              size: const Size(double.infinity, 96),
+              painter: _LoopPainter(_c.value, widget.type, BoardArt.ready.value),
+            ),
           ),
         ),
         AnimatedBuilder(
@@ -221,7 +231,7 @@ class _IntroLoopState extends State<_IntroLoop> with SingleTickerProviderStateMi
                       width: i == frame ? 22 : 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: i == frame ? const Color(0xFF2E7D32) : const Color(0xFFA5D6A7),
+                        color: i == frame ? AppColors.emerald : AppColors.sageTop,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -236,38 +246,38 @@ class _IntroLoopState extends State<_IntroLoop> with SingleTickerProviderStateMi
 }
 
 class _LoopPainter extends CustomPainter {
-  _LoopPainter(this.t);
+  _LoopPainter(this.t, this.type, this.art);
   final double t;
+  final String type;
+  final BoardArt? art;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final cell = math.min(size.height / 2.2, size.width / 7);
+    final cell = math.min(size.height / 1.5, size.width / 6.4);
     final origin = Offset((size.width - cell * 6) / 2, (size.height - cell) / 2);
-    final tile = Paint()..color = const Color(0xFFFDFBF5);
+    final joint = Paint()
+      ..color = AppColors.tileJoint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
     for (var x = 0; x < 6; x++) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(origin.dx + x * cell + 2, origin.dy + 2, cell - 4, cell - 4),
-          const Radius.circular(6),
-        ),
-        tile,
+      final tile = RRect.fromRectAndRadius(
+        Rect.fromLTWH(origin.dx + x * cell, origin.dy, cell, cell).deflate(1),
+        const Radius.circular(4),
       );
+      canvas.drawRRect(tile, Paint()..color = x.isEven ? AppColors.tile : const Color(0xFFD1C7B1));
+      canvas.drawRRect(tile, joint);
     }
-    // Mechanic stand-in on cell 3, snake slides out to the right.
-    final m = origin + Offset(3.5 * cell, cell / 2);
-    canvas.drawCircle(m, cell * .32, Paint()..color = const Color(0xFF8D6E63).withValues(alpha: t < 2 / 3 ? 1 : .25));
-    final travel = t < 1 / 3 ? 0.0 : (t < 2 / 3 ? 1.6 : 1.6 + (t - 2 / 3) * 3 * 4);
-    final body = Paint()
-      ..color = const Color(0xFF7CB342)
-      ..strokeWidth = cell * .55
-      ..strokeCap = StrokeCap.round;
-    final head = origin + Offset((1.5 + travel) * cell, cell / 2);
+    final a = art;
+    if (a == null) return;
+    // The obstacle waits on cell 5, then lets the snake pass.
+    paintIntroSprite(canvas, a, type, origin + Offset(4.5 * cell, cell / 2), cell, t < 2 / 3 ? 1 : .3);
+    final travel = t < 1 / 3 ? 0.0 : (t < 2 / 3 ? .75 : .75 + (t - 2 / 3) * 3 * 5.6);
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(origin.dx, origin.dy - cell, cell * 6, cell * 3));
-    canvas.drawLine(head - Offset(cell, 0), head, body);
-    canvas.drawCircle(head, cell * .32, Paint()..color = const Color(0xFF558B2F));
+    paintIntroSnake(canvas, origin + Offset((1.5 + travel) * cell, cell / 2), cell);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_LoopPainter o) => o.t != t;
+  bool shouldRepaint(_LoopPainter o) => o.t != t || o.art != art || o.type != type;
 }

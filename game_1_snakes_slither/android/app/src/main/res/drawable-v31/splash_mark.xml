@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Animated splash mark (API 31+). Ends on the rest pose drawn by drawable/splash_mark.xml:
-     eyes open, tongue in, hat straight. Plays once in 600 ms; the outer coil never moves,
-     so the system can cut it at any frame. -->
+     eye open, tongue in, no light on the ring. Plays once in 600 ms; the ring and the coil
+     never move, so the system can cut it at any frame. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -10,62 +10,84 @@
             android:height="288dp"
             android:viewportWidth="288"
             android:viewportHeight="288">
-            <path android:fillColor="#7CB342"
-                android:pathData="M144,64a80,80 0,1 1,-0.1 0zM144,100a44,44 0,1 0,0.1 0z" />
-            <path android:fillColor="#9CCC65"
-                android:pathData="M144,72a72,72 0,0 1,72 72h-12a60,60 0,0 0,-60 -60z" />
+            <path
+                android:fillColor="#C9973F"
+                android:pathData="M51.5,144a92.5,92.5 0,1 1,185.0 0a92.5,92.5 0,1 1,-185.0 0z" />
+            <path
+                android:fillColor="#C9D6C4"
+                android:pathData="M75,144a69,69 0,1 1,138 0a69,69 0,1 1,-138 0z" />
+            <path
+                android:name="light"
+                android:strokeColor="#F8F5EA"
+                android:strokeWidth="9"
+                android:strokeAlpha="0"
+                android:strokeLineCap="round"
+                android:trimPathStart="0"
+                android:trimPathEnd="0.14"
+                android:pathData="M63.5,144a80.5,80.5 0,1 1,161 0a80.5,80.5 0,1 1,-161 0" />
+            <path
+                android:fillColor="#0D5634"
+                android:pathData="M94,180a50,19 0,1 1,100 0a50,19 0,1 1,-100 0z" />
+            <path
+                android:fillColor="#1F8050"
+                android:pathData="M94,175a50,19 0,1 1,100 0a50,19 0,1 1,-100 0z" />
+            <path
+                android:fillColor="#0D5634"
+                android:pathData="M110,166a36,14 0,1 1,72 0a36,14 0,1 1,-72 0z" />
+            <path
+                android:fillColor="#1F8050"
+                android:pathData="M110,161a36,14 0,1 1,72 0a36,14 0,1 1,-72 0z" />
+            <path
+                android:strokeColor="#0D5634"
+                android:strokeWidth="20"
+                android:strokeLineCap="round"
+                android:pathData="M152,166C178,156 176,138 156,131C146,127 141,122 141,114" />
+            <path
+                android:strokeColor="#1F8050"
+                android:strokeWidth="16"
+                android:strokeLineCap="round"
+                android:pathData="M152,166C178,156 176,138 156,131C146,127 141,122 141,114" />
+            <path
+                android:strokeColor="#F8F5EA"
+                android:strokeWidth="5"
+                android:strokeLineCap="round"
+                android:pathData="M162,156C170,147 164,139 152,135C143,131 137,126 136,119" />
             <group
                 android:name="tongue"
-                android:pivotX="196"
-                android:pivotY="162"
-                android:scaleY="0">
-                <path android:fillColor="#E53935"
-                    android:pathData="M194,162h4v12l5,7h-3l-4,-5l-4,5h-3l5,-7z" />
+                android:pivotX="119"
+                android:pivotY="112"
+                android:scaleX="0">
+                <path
+                    android:strokeColor="#D99A1C"
+                    android:strokeWidth="2.6"
+                    android:strokeLineCap="round"
+                    android:pathData="M119,112L108,114M108,114L102,111M108,114L103,118" />
             </group>
-            <path android:fillColor="#8BC34A"
-                android:pathData="M196,106a30,30 0,1 1,-0.1 0z" />
-            <path android:fillColor="#FFFFFF"
-                android:pathData="M186,128a7,7 0,1 1,-0.1 0zM208,128a7,7 0,1 1,-0.1 0z" />
-            <path android:fillColor="#163B28"
-                android:pathData="M188,129a3.5,3.5 0,1 1,-0.1 0zM210,129a3.5,3.5 0,1 1,-0.1 0z" />
             <path
-                android:name="lid_left"
-                android:fillColor="#8BC34A"
-                android:pathData="M178,120C178,120 194,120 194,120C194,120 178,120 178,120Z" />
+                android:fillColor="#1F8050"
+                android:pathData="M117,108a20,13 0,1 1,40 0a20,13 0,1 1,-40 0z" />
             <path
-                android:name="lid_right"
-                android:fillColor="#8BC34A"
-                android:pathData="M200,120C200,120 216,120 216,120C216,120 200,120 200,120Z" />
-            <group
-                android:name="hat"
-                android:pivotX="198"
-                android:pivotY="100">
-                <path android:fillColor="#9CCC65"
-                    android:pathData="M176,96c8,-22 32,-26 44,-14c-12,2 -26,8 -44,14z" />
-            </group>
+                android:fillColor="#D99A1C"
+                android:pathData="M126.4,105a4.6,4.6 0,1 1,9.2 0a4.6,4.6 0,1 1,-9.2 0z" />
+            <path
+                android:fillColor="#0D5634"
+                android:pathData="M128.4,105a2,3.4 0,1 1,4 0a2,3.4 0,1 1,-4 0z" />
+            <path
+                android:name="lid"
+                android:fillColor="#1F8050"
+                android:pathData="M126,100C126,100 136,100 136,100C136,100 126,100 126,100Z" />
         </vector>
     </aapt:attr>
 
-    <!-- 0–200 ms: eyelids open (same outline, closed lid shrinks to a line at the top). -->
-    <target android:name="lid_left">
+    <!-- 0–200 ms: the eyelid opens (same outline, closed lid shrinks to a line at the top). -->
+    <target android:name="lid">
         <aapt:attr name="android:animation">
             <objectAnimator
                 android:duration="200"
                 android:interpolator="@android:interpolator/fast_out_slow_in"
                 android:propertyName="pathData"
-                android:valueFrom="M178,128C178,118 194,118 194,128C194,138 178,138 178,128Z"
-                android:valueTo="M178,120C178,120 194,120 194,120C194,120 178,120 178,120Z"
-                android:valueType="pathType" />
-        </aapt:attr>
-    </target>
-    <target android:name="lid_right">
-        <aapt:attr name="android:animation">
-            <objectAnimator
-                android:duration="200"
-                android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:propertyName="pathData"
-                android:valueFrom="M200,128C200,118 216,118 216,128C216,138 200,138 200,128Z"
-                android:valueTo="M200,120C200,120 216,120 216,120C216,120 200,120 200,120Z"
+                android:valueFrom="M125,105C125,98 137,98 137,105C137,112 125,112 125,105Z"
+                android:valueTo="M126,100C126,100 136,100 136,100C136,100 126,100 126,100Z"
                 android:valueType="pathType" />
         </aapt:attr>
     </target>
@@ -76,36 +98,42 @@
             <set android:ordering="sequentially">
                 <objectAnimator
                     android:duration="90"
-                    android:propertyName="scaleY"
+                    android:propertyName="scaleX"
                     android:startOffset="200"
                     android:valueFrom="0"
                     android:valueTo="1" />
                 <objectAnimator
                     android:duration="90"
-                    android:propertyName="scaleY"
+                    android:propertyName="scaleX"
                     android:valueFrom="1"
                     android:valueTo="0" />
             </set>
         </aapt:attr>
     </target>
 
-    <!-- 300–600 ms: leaf hat tilts 0° → −8° → 0°. -->
-    <target android:name="hat">
+    <!-- 300–600 ms: a soft light passes once along the gold ring. -->
+    <target android:name="light">
         <aapt:attr name="android:animation">
-            <set android:ordering="sequentially">
+            <set>
                 <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="rotation"
+                    android:duration="300"
+                    android:propertyName="trimPathOffset"
                     android:startOffset="300"
                     android:valueFrom="0"
-                    android:valueTo="-8" />
-                <objectAnimator
-                    android:duration="150"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:propertyName="rotation"
-                    android:valueFrom="-8"
-                    android:valueTo="0" />
+                    android:valueTo="0.9" />
+                <set android:ordering="sequentially">
+                    <objectAnimator
+                        android:duration="100"
+                        android:propertyName="strokeAlpha"
+                        android:startOffset="300"
+                        android:valueFrom="0"
+                        android:valueTo="0.7" />
+                    <objectAnimator
+                        android:duration="200"
+                        android:propertyName="strokeAlpha"
+                        android:valueFrom="0.7"
+                        android:valueTo="0" />
+                </set>
             </set>
         </aapt:attr>
     </target>

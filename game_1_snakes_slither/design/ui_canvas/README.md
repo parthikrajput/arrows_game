@@ -1,5 +1,7 @@
 # Snake Slither — UI design canvas
 
+> **Replaced on 2026-12-20.** The app now uses the look in `design/moss_stone/` (specs/ui/design-system-moss-stone.md). This folder is kept for history only.
+
 Source files for the Snake Slither UI design canvas. It has only the screens the docs describe: every Phase 1 screen from [06 UI/UX Screens](../../phases/phase_1/06_UI_UX_SCREENS.md), in the new look, plus the two Phase 2 cosmetic screens.
 
 Related docs: [README](../../README.md) · [Brand assets](../brand/README.md) · [Phase 1 index](../../phases/phase_1/README.md) · [06 UI/UX Screens](../../phases/phase_1/06_UI_UX_SCREENS.md) · [04 Boosters, Coins, Shop](../../phases/phase_1/04_BOOSTERS_COINS_SHOP.md)

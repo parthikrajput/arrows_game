@@ -3,7 +3,7 @@ Source docs: design/moss_stone/ (approved look), phase_1/03_OBSTACLE_CATALOG_PHA
 # Spec: Obstacle Look "Light Moss and Natural Stone" (M001 to M049)
 
 ## Status
-Draft
+Implemented
 
 ## Type
 Improvement
@@ -201,5 +201,9 @@ All start as **Not run**.
 ## Open Questions
 1. 22 obstacles have no picture. Should they be drawn before the code is written? Recommended: yes.
 2. The stone gate (M019) replaces the vine curtain named in the old catalog. Is that fine?
+
+## Implementation Notes
+- 2026-12-20: All 49 mechanics use pictures from assets/images/board (obstacles.webp, obstacles_big.webp) or markers drawn in lib/ui/board/mechanic_art.dart. The 22 without a canvas picture were made in the same style and have not been approved one by one.
+- 2026-12-20: Intro cards show the real sprite and snake.
 
 ## Change Request History

@@ -109,7 +109,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get hard => 'कठिन';
 
   @override
-  String get completedCheck => 'पूरा ✓';
+  String get completedCheck => 'पूरा';
 
   @override
   String get vipNoAdsPass => 'VIP नो-ऐड्स पास';
@@ -168,10 +168,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get boosterHammer => 'जादुई हथौड़ा';
 
   @override
-  String get boosterHintShort => 'जुगनू';
+  String get boosterHintShort => 'संकेत';
 
   @override
-  String get boosterShieldShort => 'शंख';
+  String get boosterShieldShort => 'कवच';
 
   @override
   String get boosterHammerShort => 'हथौड़ा';
@@ -409,7 +409,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String streakDays(Object days) {
-    return '🔥 $days दिन';
+    return '$days दिन';
   }
 
   @override
@@ -421,7 +421,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get cycleTrophy => 'साइकिल ट्रॉफ़ी';
 
   @override
-  String get playToday => '▶ आज खेलें';
+  String get playToday => 'आज खेलें';
 
   @override
   String dayShort(Object day) {
@@ -1508,4 +1508,84 @@ class AppLocalizationsHi extends AppLocalizations {
   String reportCopiedNoLog(Object id) {
     return 'रिपोर्ट $id कॉपी हो गई। लॉग जोड़ने के लिए \"डायग्नोस्टिक्स शेयर करें\" चालू करें।';
   }
+
+  @override
+  String get loadingWord => 'लोड हो रहा है';
+
+  @override
+  String get freeSpinTile => 'फ्री स्पिन';
+
+  @override
+  String get dailyTile => 'दैनिक';
+
+  @override
+  String get spinTile => 'स्पिन';
+
+  @override
+  String get hardLevelTip => 'मुश्किल लेवल! सोचकर टैप करें';
+
+  @override
+  String get blockedTip => 'लाल मतलब रास्ता बंद है';
+
+  @override
+  String get hintTip => 'चमकते साँप को टैप करें';
+
+  @override
+  String gemsProgress(int left) {
+    return '$left रत्न बाकी';
+  }
+
+  @override
+  String get boardTip31 => 'बर्फ पिघलाने को पास का साँप छोड़ें';
+
+  @override
+  String get boardTip41 => 'पिंजरा खोलने को चाबी वाला साँप छोड़ें';
+
+  @override
+  String get boardTip61 => 'साँप सिर्फ़ तीर की दिशा में जाता है';
+
+  @override
+  String get boardTip81 => 'एक बिल में जाए, दूसरे से निकले';
+
+  @override
+  String get boardTip91 => 'दरवाज़ा खोलने को लीवर टैप करें';
+
+  @override
+  String get boardTip101 => 'धुंध के पास का साँप छोड़ें';
+
+  @override
+  String get boardTip131 => 'साँप घुमाने को कमल-पत्ता टैप करें';
+
+  @override
+  String get boardTip161 => 'टीला तोड़ने को पास से सरकाएँ';
+
+  @override
+  String get boardTip191 => 'यह साँप दरवाज़ा खुला रखता है';
+
+  @override
+  String get boardTip251 => 'हर चाल पर भृंग एक कदम चलता है';
+
+  @override
+  String get boardTip261 => 'जीतने को हर रत्न पर से सरकें';
+
+  @override
+  String get boardTip291 => 'बाड़ से बाहर नहीं निकल सकते';
+
+  @override
+  String get boardTip321 => 'पहले ऊपर वाले साँप छोड़ें';
+
+  @override
+  String get boardTip341 => 'साँप घुमाने को ठूँठ टैप करें';
+
+  @override
+  String get boardTip351 => 'घोंसले में नन्हा साँप निकलता है';
+
+  @override
+  String get boardTip401 => 'रोशनी आख़िरी साँप के साथ रहती है';
+
+  @override
+  String get boardTip491 => 'नेवले को थकाने को पंजे वाले साँप छोड़ें';
+
+  @override
+  String get boardTip500 => 'नेवला राजा को हराओ!';
 }

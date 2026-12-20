@@ -14,6 +14,8 @@
 5. **Ads never surprise:** Rewarded હંમેશા 🎬 icon + reward text; interstitial માત્ર §5.10 ના "Next" પછી.
 
 ## 2. Design Tokens
+
+> **2026-12-20:** Colours and fonts in this section are replaced by `specs/ui/design-system-moss-stone.md`.
 ### 2.1 Colours
 | Token | Hex | Use |
 |---|---|---|
