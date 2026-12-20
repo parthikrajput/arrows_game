@@ -44,8 +44,8 @@ Event names are the same as in SOUND_EFFECTS_IMPLEMENTATION.md section 5, so sou
 
 | Event | Effect | Colours |
 |---|---|---|
-| `path_tap` | The snake lifts by 4% and its shadow grows, within 50 ms | — |
-| `path_exit` | The body flows out along its lane; 6 gold dust points from the board edge, 400 ms | `#F6DF9E`, `#D9AA4D` |
+| `path_tap` | The head swells for 170 ms (13% wider, 9% shorter) and the shadow lifts a little, within 50 ms | — |
+| `path_exit` | The head leads along a curve with rounded bends and a soft side-to-side sway (0.1 cell); every part of the body passes where the head went, and the head always looks along the curve. 380–720 ms by distance; 6 gold dust points from the board edge, 400 ms | `#F6DF9E`, `#D9AA4D` |
 | `path_exit_combo` | Steps 1 to 5: 6, 8, 10, 12, 14 points; from step 3 two small moss leaves | gold + `#83A852` |
 | `bump` | Snake hits and returns; shake 0 / 4 / 6 dp by tier; soft red edge on the board at 35% for 180 ms; 5 stone chips | `#A3230F`, `#B9B3A2` |
 | `heart_lost` | The heart cracks and fades; 6 small petals | `#B3122A`, `#E9A792` |
@@ -62,7 +62,7 @@ Event names are the same as in SOUND_EFFECTS_IMPLEMENTATION.md section 5, so sou
 | Group | Effect |
 |---|---|
 | Gates and cages | Part slides open, 4 leaves |
-| Burrows | Dark ring closes and opens, small dust cloud |
+| Burrows | The head sinks into the hole and the body follows part by part, darker with depth. About 0.9 cell later the head comes out of the twin. Both rings light up, one ripple each (460 ms), and a thin trail of light runs from hole to hole, all in the ring colour of the pair: gold `#FFC65A`, teal `#63E6CF`, ruby `#FF8C86`. One light haptic when the head comes out. 900–1,400 ms |
 | Turning parts | Turn 250 ms, gold centre shines once |
 | Ice | 6 pale blue pieces (`#CFE3E8`) |
 | Mist | Mist fades in 350 ms |
@@ -71,6 +71,34 @@ Event names are the same as in SOUND_EFFECTS_IMPLEMENTATION.md section 5, so sou
 | Mongoose | Pulls back, HP goes down by one; at HP 0 he vanishes in a puff of leaves |
 
 A new mechanic uses an effect from this list first. A new effect is added only when it has a new meaning.
+
+#### 3.1 Snake motion
+- One curve is worked out for each move: the resting body, then the lane. The body is a window that slides along this curve, so every part passes where the head went. The first frame is exactly the resting snake.
+- Lane bends are rounded. The sway is a sine of 0.1 cell, one wave every 1.9 cells. It starts softly and is zero at holes and at the last cell.
+- The head turns with the last 0.24 cell of the curve, never in steps.
+- A blocked snake goes up to the blocker and comes back the same way in 380 ms, or 800 ms through a burrow. A locked snake shivers along its body and stays in place.
+- A snake that stops on new cells ends in its resting curve.
+
+| Move | Time |
+|---|---|
+| Exit, stop on new cells | 300 ms + 38 ms per cell, 380 to 720 ms |
+| Through a burrow | 480 ms + 70 ms per cell, 900 to 1,400 ms |
+| Golden Slither Rush | 250 to 450 ms, as before |
+| Reduce Motion | 150 ms, no sway, ripple or trail |
+
+#### 3.2 Burrows
+| Step | What the player sees |
+|---|---|
+| Head is 0.9 cell from the hole | Both the ring of this hole and the trail begin to light up |
+| Head goes in | It gets up to 24% smaller and darker, and the far rim cuts it off. Ripple 1 starts, 460 ms |
+| Body follows | Each part fades into the dark (`#1F1A17`) before the centre of the hole |
+| 0.9 cell later | Head comes out of the twin, from dark to light. Ripple 2 and one light haptic |
+| Tail has gone in | Rings and trail fade out |
+
+- The trail is a soft S-curve with small lights that run from the first hole to its twin.
+- If the twin leads straight into another burrow, the same steps happen again with the ring colour of that pair (Level 82: gold, then teal).
+- Badges and wraps on the snake are hidden while its body is cut in two.
+- Home Burrow (M020): the snake goes in and does not come out.
 
 ### 4. Screen effects
 | Place | Effect |
@@ -131,8 +159,11 @@ A new mechanic uses an effect from this list first. A new effect is added only w
 - Pending device checks: VFX-06 (60 fps on a Low device during win).
 - 2026-12-20: Colours of the four existing board effects, win confetti, map glow, hard glow, sparkles and button shine are changed. Pip uses still pictures on Low tier and with Battery Saver.
 - 2026-12-20: Not done: the new effects of section 3 (combo steps, red board edge, hammer swing, firefly, per-mechanic effects) and the effects atlas. Status stays Approved.
+- 2026-12-20 (code is ready but not committed yet): Snake motion rebuilt in lib/ui/board/snake_motion.dart (one curve for each move, the body is a window that slides along it) and burrow effects in board_canvas.dart. Home Burrow: the snake now disappears into the hole. The dark edge of snakes is thinner and lighter. test/snake_motion_test.dart checks every move of all 500 levels.
+- Deviation: a move through a burrow takes up to 1,400 ms and a long exit up to 720 ms; SHARED_CORE_STANDARD.md rule 8 says 450 ms at most. The input queue of one tap still works. Golden Slither Rush keeps 250–450 ms. Not checked: frame rate on a Low tier phone.
 
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-20 | All effect looks and colours redefined for the light moss and stone design; triggers and tier limits unchanged; status back to Draft | New approved design | user
+- 2026-12-20 | Realistic slither along the head's path, burrow entry and exit with ripple and light trail, longer move times | Moves looked stiff and linked holes were not clear | user

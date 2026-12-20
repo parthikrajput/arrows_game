@@ -70,7 +70,7 @@ A marker is a round badge with a gold edge. Size 43% of a cell, and never under 
 | Id | Look | States | Picture |
 |---|---|---|---|
 | M006 Bamboo One-Way | Flat wooden planks with a large emerald arrow | Wrong way: arrow shakes once | L61, L291 |
-| M008 Rabbit Burrows | Dark hole with a stone rim and grass. Both holes of a pair have the same ring: gold, teal, then ruby | Blocked exit: ring fades to 50% | L81, L101 |
+| M008 Rabbit Burrows | Dark hole with a stone rim and grass. Both holes of a pair have the same ring: gold, teal, then ruby | In use: both rings and a trail between them light up, see `specs/ui/vfx-and-juice.md` 3.2. Blocked exit: ring fades to 50% | L81, L101 |
 | M014 Mushroom Bumper | Three red mushrooms with cream dots on a diagonal twig | Hit: caps press down for 150 ms | L261 |
 | M015 Root Bridge | Two thick roots with a flat deck, shadow on both sides | Same look always | No picture |
 | M018 Fern Fork Switch | Stone tile with one fern leaf that points left or right, gold stem | Points left · points right | No picture |

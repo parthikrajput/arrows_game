@@ -268,7 +268,7 @@ Each button has these states: normal, pressed, disabled (45% opacity, no shadow)
 | `fast` | 150 ms | easeOut | Switch, tab change |
 | `base` | 250 ms | easeOutCubic | Card and page changes |
 | `popupIn` | 300 ms | easeOutBack | Popup appears |
-| `move` | 250–450 ms | easeInOutCubic | Snake slides out |
+| `move` | 380–720 ms; burrow 900–1,400 ms; Rush 250–450 ms | soft start, quick end | Snake slithers out |
 | `bonk` | 380 ms | easeOut, then elasticOut | Blocked snake |
 | `twinkle` | 2.6 s loop | easeInOut | Four small sparkles round Pip |
 | `pulse` | 2.4 s loop | easeInOut | Glow on the current and hard level |
