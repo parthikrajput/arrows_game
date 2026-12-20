@@ -93,3 +93,30 @@ class LeaderboardEntry {
     return trimmed.length > 32 ? trimmed.substring(0, 32) : trimmed;
   }
 }
+
+/// Name and colour for a player who hasn't picked any: stable per account
+/// and different between players, so the board isn't a list of identical
+/// names. Built from the account id only (no personal data).
+({String name, String color}) defaultIdentityFor(String uid) {
+  var h = 0;
+  for (final c in uid.codeUnits) {
+    h = (h * 31 + c) & 0x7FFFFFFF;
+  }
+  final tag = uid.replaceAll(RegExp('[^A-Za-z0-9]'), '');
+  final short = (tag.length >= 4 ? tag.substring(0, 4) : tag.padRight(4, '0')).toUpperCase();
+  return (
+    name: 'Explorer $short',
+    color: LeaderboardEntry.validSnakeColors[h % LeaderboardEntry.validSnakeColors.length],
+  );
+}
+
+/// Top 50 rows of one leaderboard tab and the current player's rank.
+class LeaderboardFetchResult {
+  const LeaderboardFetchResult({
+    required this.top50,
+    this.userRank,
+  });
+
+  final List<LeaderboardEntry> top50;
+  final int? userRank;
+}

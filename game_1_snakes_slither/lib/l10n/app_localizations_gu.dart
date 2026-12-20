@@ -1584,4 +1584,53 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get boardTip500 => 'નોળિયા રાજાને હરાવો!';
+
+  @override
+  String get trophyBronze => '🥉 કાંસ્ય કૉઇલ';
+
+  @override
+  String get trophySilver => '🥈 ચાંદી કૉઇલ';
+
+  @override
+  String get trophyGold => '🥇 સોનેરી કૉઇલ';
+
+  @override
+  String get trophyPlatinum => '💎 પ્લેટિનમ કૉઇલ';
+
+  @override
+  String get trophyDiamond => '👑 હીરા કૉઇલ';
+
+  @override
+  String hoursMinutesLeft(int hours, int minutes) {
+    return '$hours ક $minutes મિ બાકી';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours ક $minutes મિ';
+  }
+
+  @override
+  String get leaderboardError => 'વૈશ્વિક લીડરબોર્ડ લોડ થઈ શક્યું નહીં.';
+
+  @override
+  String get leaderboardEmpty =>
+      'હજી કોઈ સ્કોર નથી. #1 બનવા માટે એક લેવલ પૂરું કરો!';
+
+  @override
+  String get yourRank => 'તમારો ક્રમ';
+
+  @override
+  String get restoredFromBackup =>
+      'તમારી પ્રગતિ બેકઅપમાંથી પાછી લાવવામાં આવી છે.';
+
+  @override
+  String get nothingToRestore => 'પાછી લાવવા માટે કોઈ ખરીદી નથી.';
+
+  @override
+  String get startupFailed =>
+      'ગેમ શરૂ થઈ શકી નહીં. કૃપા કરીને બંધ કરીને ફરી પ્રયાસ કરો.';
+
+  @override
+  String get refresh => 'તાજું કરો';
 }

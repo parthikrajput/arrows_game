@@ -458,5 +458,21 @@
   "boardTip351": "घोंसले में नन्हा साँप निकलता है",
   "boardTip401": "रोशनी आख़िरी साँप के साथ रहती है",
   "boardTip491": "नेवले को थकाने को पंजे वाले साँप छोड़ें",
-  "boardTip500": "नेवला राजा को हराओ!"
+  "boardTip500": "नेवला राजा को हराओ!",
+  "trophyBronze": "🥉 कांस्य कॉइल",
+  "trophySilver": "🥈 रजत कॉइल",
+  "trophyGold": "🥇 स्वर्ण कॉइल",
+  "trophyPlatinum": "💎 प्लैटिनम कॉइल",
+  "trophyDiamond": "👑 हीरा कॉइल",
+  "hoursMinutesLeft": "{hours} घं {minutes} मि बाकी",
+  "@hoursMinutesLeft": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "hoursMinutes": "{hours} घं {minutes} मि",
+  "@hoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "leaderboardError": "वैश्विक लीडरबोर्ड लोड नहीं हो सका।",
+  "leaderboardEmpty": "अभी कोई स्कोर नहीं। #1 बनने के लिए एक लेवल पूरा करें!",
+  "yourRank": "आपकी रैंक",
+  "restoredFromBackup": "आपकी प्रगति बैकअप से वापस लाई गई है।",
+  "nothingToRestore": "वापस लाने के लिए कोई खरीदारी नहीं है।",
+  "startupFailed": "गेम शुरू नहीं हो सका। कृपया बंद करके फिर से कोशिश करें।",
+  "refresh": "रीफ़्रेश करें"
 }

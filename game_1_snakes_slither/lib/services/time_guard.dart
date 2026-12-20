@@ -39,10 +39,31 @@ class TimeGuard {
   late final String installId;
 
   /// Local date YYYY-MM-DD; rolls over at local midnight.
-  String dayKey() {
+  String dayKey() => keyOf(clock.now());
+
+  /// Day key of the local day before today.
+  String yesterdayKey() {
     final n = clock.now();
+    return keyOf(DateTime(n.year, n.month, n.day - 1));
+  }
+
+  static String keyOf(DateTime n) {
     String two(int v) => v.toString().padLeft(2, '0');
     return '${n.year}-${two(n.month)}-${two(n.day)}';
+  }
+
+  /// Whole calendar days from day key [from] to [to]. Counted on UTC dates,
+  /// so a daylight-saving change never makes a day 23 or 25 hours long.
+  /// Null when either key can't be read.
+  static int? daysBetween(String from, String to) {
+    DateTime? utc(String k) {
+      final d = DateTime.tryParse(k);
+      return d == null ? null : DateTime.utc(d.year, d.month, d.day);
+    }
+
+    final a = utc(from), b = utc(to);
+    if (a == null || b == null) return null;
+    return b.difference(a).inDays;
   }
 
   bool get isTimeTravel {

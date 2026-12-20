@@ -46,13 +46,24 @@ Future<void> main(List<String> args) async {
   await SystemChrome.setPreferredOrientations(
     shortest >= 600 ? DeviceOrientation.values : [DeviceOrientation.portraitUp],
   );
-  final store = await SaveStore.open();
-  final perf = PerfSettings(store, detected: launch.tier);
-  PaintingBinding.instance.imageCache.maximumSizeBytes =
-      QualityProfile.of(perf.tier).imageCacheMb * 1024 * 1024;
-  // Economy numbers and level swaps fetched on the previous launch.
-  FirebaseServices.applyCachedConfig(store);
-  final levels = await LevelRepository.loadAsset(overrides: RemoteValues.levelOverrides);
+  final SaveStore store;
+  final PerfSettings perf;
+  final LevelRepository levels;
+  try {
+    store = await SaveStore.open();
+    perf = PerfSettings(store, detected: launch.tier);
+    PaintingBinding.instance.imageCache.maximumSizeBytes =
+        QualityProfile.of(perf.tier).imageCacheMb * 1024 * 1024;
+    // Economy numbers and level swaps fetched on the previous launch.
+    FirebaseServices.applyCachedConfig(store);
+    levels = await LevelRepository.loadAsset(overrides: RemoteValues.levelOverrides);
+  } catch (e, st) {
+    // Without a save or the level file the game can't run; say so instead
+    // of leaving the player on the splash screen.
+    AppLogger.instance.fatal('game', LogCodes.startupFailure, 'startup failed: $e', {'stack': '$st'});
+    runApp(const StartupErrorApp());
+    return;
+  }
   runApp(SnakesSlitherApp(store: store, levels: levels, perf: perf, startServices: true));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     LaunchInfo.reportFirstFrame();

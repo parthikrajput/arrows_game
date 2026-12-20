@@ -1,5 +1,7 @@
 import '../state/daily_cubit.dart' show DailyModifier;
+import '../state/iap_cubit.dart' show IapMessage;
 import '../state/rewards.dart' show WheelPrize;
+import '../state/streak_cubit.dart' show TrophyTier;
 import '../ui/l10n.dart';
 
 export '../ui/l10n.dart';
@@ -31,6 +33,14 @@ extension L10nLogic on AppLocalizations {
   String weekdayName(int weekday) =>
       [monday, tuesday, wednesday, thursday, friday, saturday, sunday][(weekday - 1) % 7];
 
+  String trophyName(TrophyTier t) => switch (t) {
+    TrophyTier.bronze => trophyBronze,
+    TrophyTier.silver => trophySilver,
+    TrophyTier.gold => trophyGold,
+    TrophyTier.platinum => trophyPlatinum,
+    TrophyTier.diamond => trophyDiamond,
+  };
+
   /// Wheel slice text: the coin amount, or the booster's short name.
   String wheelPrize(WheelPrize p) => switch (p.booster) {
     null => p.label,
@@ -41,17 +51,15 @@ extension L10nLogic on AppLocalizations {
     },
   };
 
-  /// Store messages come from the purchase cubit in English; unknown ones
-  /// are shown as they are.
-  String? storeMessage(String? english) => switch (english) {
+  String? storeMessage(IapMessage? m) => switch (m) {
     null => null,
-    'Purchase failed. Please try again.' => purchaseFailed,
-    'Purchases restored' => purchasesRestored,
-    'Could not restore purchases. Check your connection.' => restoreFailed,
-    'Waiting for the store…' => waitingStore,
-    'Your purchase will arrive once it is verified.' => purchasePending,
-    'This purchase could not be verified.' => purchaseUnverified,
-    'Thank you!' => thankYou,
-    final other => other,
+    IapMessage.failed => purchaseFailed,
+    IapMessage.restored => purchasesRestored,
+    IapMessage.restoreFailed => restoreFailed,
+    IapMessage.waiting => waitingStore,
+    IapMessage.pendingVerify => purchasePending,
+    IapMessage.unverified => purchaseUnverified,
+    IapMessage.thanks => thankYou,
+    IapMessage.nothingToRestore => nothingToRestore,
   };
 }

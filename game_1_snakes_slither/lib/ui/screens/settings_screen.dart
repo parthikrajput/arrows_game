@@ -1,6 +1,7 @@
 // OWNER: UI agent. Canvas: Settings.dc.html.
 import 'package:flutter/material.dart';
 
+import '../../contracts/app_info.dart';
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';
 import '../popups/popups.dart';
@@ -134,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Snake Slither · v1.0.0',
+                      'Snake Slither · v$appVersion',
                       textAlign: TextAlign.center,
                       style: AppText.nunito(12, color: AppColors.muted),
                     ),

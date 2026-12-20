@@ -4,6 +4,10 @@ import 'package:flutter/widgets.dart';
 
 class AppKeys {
   const AppKeys._();
+  // Age gate (first launch)
+  static const ageGateScreen = Key('age.screen');
+  static const ageGateWheel = Key('age.wheel');
+  static const ageGateContinue = Key('age.continue');
   // Home
   static const homeScreen = Key('home.screen');
   static const homePlay = Key('home.play');

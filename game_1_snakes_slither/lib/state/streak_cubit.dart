@@ -113,10 +113,8 @@ class StreakCubit extends Cubit<StreakState> {
     bool hasSaverOffer = false;
 
     if (lastKey.isNotEmpty && lastKey != dayKey) {
-      final lastDate = DateTime.tryParse(lastKey);
-      final todayDate = DateTime.tryParse(dayKey);
-      if (lastDate != null && todayDate != null) {
-        final diffDays = todayDate.difference(lastDate).inDays;
+      final diffDays = TimeGuard.daysBetween(lastKey, dayKey);
+      if (diffDays != null) {
         if (diffDays == 2 && !cycleSaverUsed) {
           // Missed exactly 1 day -> offer Streak Saver
           hasSaverOffer = true;
@@ -148,19 +146,32 @@ class StreakCubit extends Cubit<StreakState> {
     });
   }
 
+  /// Re-reads the streak for today (app back in front, midnight passed).
+  void refresh() {
+    if (isClosed) return;
+    final next = _load(_store, _time);
+    if (next != state) emit(next);
+  }
+
+  /// The Leaf covers the missed day: it counts as yesterday's clear, so the
+  /// saved streak also survives an app restart before today's Daily.
+  void _saved() {
+    final next = state.copyWith(
+      hasSaverOffer: false,
+      cycleSaverUsed: true,
+      lastClearedDayKey: _time.yesterdayKey(),
+    );
+    emit(next);
+    _persist(next);
+  }
+
   /// Use Streak Saver Leaf via Rewarded Ad
   Future<bool> saveStreakWithAd() async {
     if (!state.hasSaverOffer) return false;
     final ok = await _ads.showRewarded('streak_saver');
-    if (!ok) return false;
+    if (!ok || !state.hasSaverOffer) return false;
     onTrack?.call('streak_saver', {'via': 'ad', 'day': state.currentDay});
-
-    final next = state.copyWith(
-      hasSaverOffer: false,
-      cycleSaverUsed: true,
-    );
-    emit(next);
-    _persist(next);
+    _saved();
     return true;
   }
 
@@ -170,13 +181,7 @@ class StreakCubit extends Cubit<StreakState> {
     if (_wallet.state.coins < Economy.streakSaverCoins) return false;
     if (!_wallet.spend(Economy.streakSaverCoins, sink: 'streak_saver')) return false;
     onTrack?.call('streak_saver', {'via': 'coins', 'day': state.currentDay});
-
-    final next = state.copyWith(
-      hasSaverOffer: false,
-      cycleSaverUsed: true,
-    );
-    emit(next);
-    _persist(next);
+    _saved();
     return true;
   }
 
@@ -184,10 +189,17 @@ class StreakCubit extends Cubit<StreakState> {
   void declineSaver() {
     if (!state.hasSaverOffer) return;
     onTrack?.call('streak_saver', {'via': 'decline', 'day': state.currentDay});
+    _resetCycle();
+  }
+
+  /// Back to Day 1. The old clear date is dropped so the Saver isn't offered
+  /// again for the same missed day.
+  void _resetCycle() {
     final next = state.copyWith(
       currentDay: 1,
       hasSaverOffer: false,
       cycleSaverUsed: false,
+      lastClearedDayKey: '',
     );
     emit(next);
     _persist(next);
@@ -195,11 +207,16 @@ class StreakCubit extends Cubit<StreakState> {
 
   /// Called upon completing today's Daily Jungle Challenge
   StreakReward? onDailyCompleted() {
+    _time.observe();
+    if (_time.isTimeTravel) return null;
+    refresh();
     final todayKey = _time.dayKey();
     if (state.lastClearedDayKey == todayKey) {
       // Already completed today
       return null;
     }
+    // Playing on without the Leaf means the missed day breaks the streak.
+    if (state.hasSaverOffer) _resetCycle();
 
     final reward = state.todayReward;
 

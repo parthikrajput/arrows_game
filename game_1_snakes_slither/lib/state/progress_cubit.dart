@@ -9,6 +9,7 @@ class ProgressState extends Equatable {
     this.bestStars = const {},
     this.threeStarBonusClaimed = const {},
     this.adReviveUsed = const {},
+    this.pendingRush,
   });
 
   final int highestCleared;
@@ -18,42 +19,68 @@ class ProgressState extends Equatable {
   /// One ad revive per level number; not reset by restart, reset on clear.
   final Set<int> adReviveUsed;
 
+  /// Golden Slither Rush earned after this level and not played yet. Kept
+  /// across launches so closing the app mid-way doesn't lose the round.
+  final int? pendingRush;
+
   int get nextLevel => highestCleared + 1;
   bool isCleared(int level) => bestStars.containsKey(level);
   int starsFor(int level) => bestStars[level] ?? 0;
-  bool isUnlocked(int level) => level <= nextLevel;
+  bool isUnlocked(int level) => level >= 1 && level <= nextLevel;
+
+  /// Stars of numbered levels 1…[upTo] (the Daily is not a level).
+  int totalStars({int upTo = 500}) =>
+      bestStars.entries.where((e) => e.key >= 1 && e.key <= upTo).fold(0, (a, e) => a + e.value);
 
   Map<String, dynamic> toJson() => {
     'highestCleared': highestCleared,
     'bestStars': {for (final e in bestStars.entries) '${e.key}': e.value},
     'threeStarBonusClaimed': threeStarBonusClaimed.toList(),
     'adReviveUsed': adReviveUsed.toList(),
+    'pendingRush': pendingRush,
   };
 
-  factory ProgressState.fromJson(Map<String, dynamic> j) => ProgressState(
-    highestCleared: j['highestCleared'] as int? ?? 0,
-    bestStars: {
-      for (final e in ((j['bestStars'] as Map?) ?? {}).entries)
-        int.parse(e.key as String): e.value as int,
-    },
-    threeStarBonusClaimed: {...((j['threeStarBonusClaimed'] as List?) ?? []).cast<int>()},
-    adReviveUsed: {...((j['adReviveUsed'] as List?) ?? []).cast<int>()},
-  );
+  /// Tolerant of damaged values. Level 0 entries were written by older
+  /// builds that saved the Daily as a level; they are dropped here.
+  factory ProgressState.fromJson(Map<String, dynamic> j) {
+    Set<int> ints(Object? v) => {
+      for (final x in (v is List ? v : const [])) if (x is int && x >= 1) x,
+    };
+    final stars = <int, int>{};
+    final raw = j['bestStars'];
+    if (raw is Map) {
+      for (final e in raw.entries) {
+        final n = int.tryParse('${e.key}');
+        final s = e.value;
+        if (n != null && n >= 1 && s is int) stars[n] = s.clamp(0, 3);
+      }
+    }
+    final rush = j['pendingRush'];
+    return ProgressState(
+      highestCleared: j['highestCleared'] is int ? j['highestCleared'] as int : 0,
+      bestStars: stars,
+      threeStarBonusClaimed: ints(j['threeStarBonusClaimed']),
+      adReviveUsed: ints(j['adReviveUsed']),
+      pendingRush: rush is int && rush >= 1 ? rush : null,
+    );
+  }
 
   ProgressState copyWith({
     int? highestCleared,
     Map<int, int>? bestStars,
     Set<int>? threeStarBonusClaimed,
     Set<int>? adReviveUsed,
+    int? Function()? pendingRush,
   }) => ProgressState(
     highestCleared: highestCleared ?? this.highestCleared,
     bestStars: bestStars ?? this.bestStars,
     threeStarBonusClaimed: threeStarBonusClaimed ?? this.threeStarBonusClaimed,
     adReviveUsed: adReviveUsed ?? this.adReviveUsed,
+    pendingRush: pendingRush != null ? pendingRush() : this.pendingRush,
   );
 
   @override
-  List<Object?> get props => [highestCleared, bestStars, threeStarBonusClaimed, adReviveUsed];
+  List<Object?> get props => [highestCleared, bestStars, threeStarBonusClaimed, adReviveUsed, pendingRush];
 }
 
 /// What a win changed, so the reward screen knows what to show.
@@ -98,4 +125,10 @@ class ProgressCubit extends Cubit<ProgressState> {
 
   void markAdRevive(int level) =>
       emit(state.copyWith(adReviveUsed: {...state.adReviveUsed, level}));
+
+  void setPendingRush(int afterLevel) => emit(state.copyWith(pendingRush: () => afterLevel));
+
+  void clearPendingRush() {
+    if (state.pendingRush != null) emit(state.copyWith(pendingRush: () => null));
+  }
 }

@@ -16,37 +16,13 @@ import '../l10n_logic.dart';
 class DailyRoute extends StatelessWidget {
   const DailyRoute({super.key});
 
-  static String dayTitle(DateTime date, DailyModifier modifier, [AppLocalizations? l]) {
-    if (l != null) return '${l.weekdayName(date.weekday)} · ${l.modifierName(modifier)}';
-    const days = [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday'
-    ];
-    final d = days[date.weekday - 1];
-    return '$d · ${modifier.label}';
-  }
+  static String dayTitle(DateTime date, DailyModifier modifier, AppLocalizations l) =>
+      '${l.weekdayName(date.weekday)} · ${l.modifierName(modifier)}';
 
-  static String trophyName(TrophyTier tier) {
-    return switch (tier) {
-      TrophyTier.bronze => '🥉 Bronze Coil',
-      TrophyTier.silver => '🥈 Silver Coil',
-      TrophyTier.gold => '🥇 Gold Coil',
-      TrophyTier.platinum => '💎 Platinum Coil',
-      TrophyTier.diamond => '👑 Diamond Coil',
-    };
-  }
-
-  static String timeLeft(DateTime now) {
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    final diff = tomorrow.difference(now);
-    final hours = diff.inHours;
-    final minutes = diff.inMinutes % 60;
-    return '${hours}h ${minutes}m left';
+  /// Hours and minutes until local midnight, when the next Daily starts.
+  static (int, int) untilMidnight(DateTime now) {
+    final diff = DateTime(now.year, now.month, now.day + 1).difference(now);
+    return (diff.inHours, diff.inMinutes % 60);
   }
 
   void _showSaverDialog(
@@ -119,6 +95,7 @@ class DailyRoute extends StatelessWidget {
         : saverUsed
             ? context.l10n.saverUsedCycle
             : context.l10n.saverAvailable;
+    final (h, m) = untilMidnight(now);
 
     final data = DailyData(
       dayTitle: dayTitle(now, dState.modifier, context.l10n),
@@ -126,18 +103,32 @@ class DailyRoute extends StatelessWidget {
       modifierDescription: context.l10n.modifierDescription(dState.modifier),
       currentStreakDays: sState.totalStreakDays,
       currentCycleDay: sState.currentDay,
-      clearCoinsReward: 100,
+      clearCoinsReward: Economy.dailyClearCoins,
       completedToday: dState.completed,
       saverAvailable: saverOffer,
       saverStatus: saverStatus,
-      trophyTierLabel: trophyName(sState.trophyTier),
-      timeLeft: timeLeft(now),
+      trophyTierLabel: context.l10n.trophyName(sState.trophyTier),
+      timeLeft: context.l10n.hoursMinutesLeft(h, m),
       ladderCoins: StreakState.ladder.map((r) => r.coins).toList(),
     );
 
     return DailyScreen(
       data: data,
-      onPlay: () => context.go('/daily/play'),
+      onPlay: () {
+        if (dState.timeLocked) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(context.l10n.clockOff)));
+          return;
+        }
+        // A missed day is decided before playing: playing on without the
+        // Leaf resets the streak, so the player gets the choice first.
+        if (sState.hasSaverOffer) {
+          _showSaverDialog(context, streak, wallet, ads);
+          return;
+        }
+        context.go('/daily/play');
+      },
       onBack: () => context.go('/'),
       onOpenSaver: sState.hasSaverOffer
           ? () => _showSaverDialog(context, streak, wallet, ads)

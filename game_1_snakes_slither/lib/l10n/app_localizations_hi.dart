@@ -1588,4 +1588,52 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get boardTip500 => 'नेवला राजा को हराओ!';
+
+  @override
+  String get trophyBronze => '🥉 कांस्य कॉइल';
+
+  @override
+  String get trophySilver => '🥈 रजत कॉइल';
+
+  @override
+  String get trophyGold => '🥇 स्वर्ण कॉइल';
+
+  @override
+  String get trophyPlatinum => '💎 प्लैटिनम कॉइल';
+
+  @override
+  String get trophyDiamond => '👑 हीरा कॉइल';
+
+  @override
+  String hoursMinutesLeft(int hours, int minutes) {
+    return '$hours घं $minutes मि बाकी';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours घं $minutes मि';
+  }
+
+  @override
+  String get leaderboardError => 'वैश्विक लीडरबोर्ड लोड नहीं हो सका।';
+
+  @override
+  String get leaderboardEmpty =>
+      'अभी कोई स्कोर नहीं। #1 बनने के लिए एक लेवल पूरा करें!';
+
+  @override
+  String get yourRank => 'आपकी रैंक';
+
+  @override
+  String get restoredFromBackup => 'आपकी प्रगति बैकअप से वापस लाई गई है।';
+
+  @override
+  String get nothingToRestore => 'वापस लाने के लिए कोई खरीदारी नहीं है।';
+
+  @override
+  String get startupFailed =>
+      'गेम शुरू नहीं हो सका। कृपया बंद करके फिर से कोशिश करें।';
+
+  @override
+  String get refresh => 'रीफ़्रेश करें';
 }

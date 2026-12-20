@@ -109,3 +109,12 @@ Three platform leaderboards using Google Play Games Services / Apple Game Center
 
 ## Open Questions
 - In `phase_1/05 §7` wireframe ASCII art, Day 4 had a typo showing 125 coins; the text in §6 and SHARED_CORE_STANDARD §8.2 specify Day 4 is 150 coins. Standard wins.
+
+## Change Log
+- 2026-12-20: Audit fixes in code.
+  - The Daily is no longer saved as "level 0": it pays only the Daily coins and the streak reward, never level coins or the 3-star bonus, and its stars don't count on the Total Stars leaderboard.
+  - Its one ad revive is remembered per day. Boosters unlock by the player's map progress.
+  - Modifiers now apply: One Heart starts with 1 heart. Par Moves gives 3 stars only within par. Fog Day, Key Hunt and Mini Boss replay a validated map level with Jungle Mist (M010), Bamboo Cage & Key (M004) or Grumpy Mongoose (M049) that the player has already reached, chosen by the day; that keeps the "solvable with 0 hearts lost and 0 boosters" rule.
+  - The board seed is a stable hash of the day key, so every player gets the same board.
+  - The Daily unlocks right after the L15 clear, rolls over at local midnight while the app stays open, and pays nothing while the device clock has been moved back.
+  - Streak Saver: playing on without the Leaf after a missed day restarts at Day 1. A saved streak survives an app restart. A declined offer isn't shown again. Day gaps ignore daylight-saving changes.

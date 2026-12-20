@@ -106,6 +106,8 @@ void main() {
   });
 
   testWidgets('3 bonks → Second Chance → No thanks → Failed → Try again', (t) async {
+    final p = ProgressCubit(store)..levelWon(1, 3);
+    await p.close();
     await boot(t);
     GoRouter.of(t.element(find.byKey(AppKeys.homeScreen))).go('/play/2');
     await t.pumpAndSettle();

@@ -79,7 +79,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,7 +88,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2850,6 +2853,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Beat the Mongoose King!'**
   String get boardTip500;
+
+  /// No description provided for @trophyBronze.
+  ///
+  /// In en, this message translates to:
+  /// **'🥉 Bronze Coil'**
+  String get trophyBronze;
+
+  /// No description provided for @trophySilver.
+  ///
+  /// In en, this message translates to:
+  /// **'🥈 Silver Coil'**
+  String get trophySilver;
+
+  /// No description provided for @trophyGold.
+  ///
+  /// In en, this message translates to:
+  /// **'🥇 Gold Coil'**
+  String get trophyGold;
+
+  /// No description provided for @trophyPlatinum.
+  ///
+  /// In en, this message translates to:
+  /// **'💎 Platinum Coil'**
+  String get trophyPlatinum;
+
+  /// No description provided for @trophyDiamond.
+  ///
+  /// In en, this message translates to:
+  /// **'👑 Diamond Coil'**
+  String get trophyDiamond;
+
+  /// No description provided for @hoursMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m left'**
+  String hoursMinutesLeft(int hours, int minutes);
+
+  /// No description provided for @hoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} m'**
+  String hoursMinutes(int hours, int minutes);
+
+  /// No description provided for @leaderboardError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load global leaderboard.'**
+  String get leaderboardError;
+
+  /// No description provided for @leaderboardEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No scores yet. Clear a level to claim #1!'**
+  String get leaderboardEmpty;
+
+  /// No description provided for @yourRank.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Rank'**
+  String get yourRank;
+
+  /// No description provided for @restoredFromBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress was restored from a backup.'**
+  String get restoredFromBackup;
+
+  /// No description provided for @nothingToRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'No purchases to restore.'**
+  String get nothingToRestore;
+
+  /// No description provided for @startupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The game could not start. Please close it and try again.'**
+  String get startupFailed;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
 }
 
 class _AppLocalizationsDelegate

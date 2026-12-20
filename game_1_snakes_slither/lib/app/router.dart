@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../contracts/app_info.dart';
 import '../contracts/view_models.dart';
 import '../data/daily_level_factory.dart';
 import '../data/level_repository.dart';
@@ -17,6 +18,9 @@ import '../features/meta/wheel_route.dart';
 import '../features/rush/rush_route.dart';
 import '../logging/app_logger.dart';
 import '../services/games_service.dart';
+import '../services/leaderboard_service.dart';
+import '../state/compliance_cubit.dart';
+import '../ui/screens/age_gate_screen.dart';
 import '../services/firebase_services.dart';
 import '../services/time_guard.dart';
 import '../state/economy.dart';
@@ -38,7 +42,24 @@ import '../ui/screens/vip_screen.dart';
 import '../ui/theme/tokens.dart';
 
 GoRouter buildRouter() => GoRouter(
+  // First launch answers the neutral age question before anything else.
+  redirect: (c, st) {
+    final done = c.read<ComplianceCubit>().state.ageGateDone;
+    if (!done && st.matchedLocation != '/age') return '/age';
+    if (done && st.matchedLocation == '/age') return '/';
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: '/age',
+      builder: (c, _) => AgeGateScreen(
+        currentYear: c.read<TimeGuard>().clock.now().year,
+        onSubmit: (y) {
+          c.read<ComplianceCubit>().submitBirthYear(y, currentYear: c.read<TimeGuard>().clock.now().year);
+          c.go('/');
+        },
+      ),
+    ),
     GoRoute(path: '/', builder: (c, _) => const _HomeRoute()),
     GoRoute(path: '/map', builder: (c, _) => const _MapRoute()),
     GoRoute(path: '/settings', builder: (c, _) => const _SettingsRoute()),
@@ -54,6 +75,12 @@ GoRouter buildRouter() => GoRouter(
     GoRoute(path: '/phase-complete', builder: (c, _) => const _PhaseCompleteRoute()),
     GoRoute(
       path: '/daily/play',
+      // Only today's open Daily: not before L15, not twice, not on a
+      // clock that was moved back.
+      redirect: (c, _) {
+        final s = c.read<DailyCubit>().state;
+        return (!s.unlocked || s.completed || s.timeLocked) ? '/daily' : null;
+      },
       builder: (c, _) {
         final daily = c.read<DailyCubit>();
         final time = c.read<TimeGuard>();
@@ -64,6 +91,7 @@ GoRouter buildRouter() => GoRouter(
           date: date,
           modifier: daily.state.modifier,
           highestCleared: progress.state.highestCleared,
+          levels: c.read<LevelRepository>(),
         );
         return GameplayRoute(levelNumber: 0, customLevel: level, isDaily: true);
       },
@@ -106,7 +134,8 @@ class _HomeRoute extends StatelessWidget {
         dailyStreak: streak.totalStreakDays,
         dailyCompleted: daily.completed,
       ),
-      onPlay: () => context.go('/play/$next'),
+      // An earned Golden Slither Rush that was interrupted comes first.
+      onPlay: () => context.go(progress.pendingRush != null ? '/rush/${progress.pendingRush}' : '/play/$next'),
       onOpenMap: () => context.go('/map'),
       onOpenSettings: () => context.go('/settings'),
       onOpenShop: () => context.go('/shop'),
@@ -206,7 +235,7 @@ Future<void> reportProblem(BuildContext context) async {
   final b = StringBuffer()
     ..writeln('Snakes Slither problem report')
     ..writeln('Report ID: $reportId')
-    ..writeln('Version: 1.0.0')
+    ..writeln('Version: $appVersion')
     ..writeln('Platform: ${defaultTargetPlatform.name}')
     ..writeln('Highest level: ${progress.highestCleared}')
     ..writeln('Language: ${settings.language}');
@@ -259,15 +288,15 @@ class _RanksRoute extends StatelessWidget {
     final p = context.watch<ProgressCubit>().state;
     final streak = context.watch<StreakCubit>().state;
     final games = context.read<GamesService>();
-    var stars = 0;
-    for (final e in p.bestStars.entries) {
-      if (e.key <= 500) stars += e.value;
-    }
     return LeaderboardsScreen(
       highestLevel: p.highestCleared,
-      totalStars: stars,
+      totalStars: p.totalStars(),
       streakDays: streak.totalStreakDays,
       online: games.available,
+      currentUid: LeaderboardService.currentUid,
+      onFetch: LeaderboardService.isSupported
+          ? (tab, myValue) => LeaderboardService.fetchLeaderboard(tab, myValue: myValue)
+          : null,
       onOpenBoard: (i) => games.show(Board.values[i]),
       onBack: () => context.go('/'),
     );

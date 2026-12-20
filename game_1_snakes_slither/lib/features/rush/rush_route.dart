@@ -7,6 +7,7 @@ import '../../contracts/view_models.dart';
 import '../../data/level_repository.dart';
 import '../../services/analytics.dart';
 import '../../services/time_guard.dart';
+import '../../state/progress_cubit.dart';
 import '../../state/settings_cubit.dart';
 import '../../state/wallet_cubit.dart';
 import '../../ui/board/board_canvas.dart';
@@ -23,16 +24,28 @@ class RushRoute extends StatelessWidget {
   final int afterLevel;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    key: ValueKey('rush$afterLevel'),
-    create: (c) => RushCubit(
-      level: afterLevel,
-      wallet: c.read<WalletCubit>(),
-      clock: c.read<TimeGuard>().clock,
-      onTrack: c.read<Analytics>().log,
-    ),
-    child: const _RushView(),
-  );
+  Widget build(BuildContext context) {
+    // Only the round actually earned can be played, and only once: a link
+    // or a back step can't open it again for more coins.
+    final progress = context.read<ProgressCubit>();
+    if (progress.state.pendingRush != afterLevel) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) GoRouter.of(context).go('/map');
+      });
+      return const Scaffold(backgroundColor: AppColors.scrim);
+    }
+    return BlocProvider(
+      key: ValueKey('rush$afterLevel'),
+      create: (c) => RushCubit(
+        level: afterLevel,
+        wallet: c.read<WalletCubit>(),
+        clock: c.read<TimeGuard>().clock,
+        onTrack: c.read<Analytics>().log,
+        onFinish: progress.clearPendingRush,
+      ),
+      child: const _RushView(),
+    );
+  }
 }
 
 class _RushView extends StatefulWidget {
@@ -44,8 +57,21 @@ class _RushView extends StatefulWidget {
 class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker((_) => context.read<RushCubit>().tick());
 
+  /// A phone call or the home button must not eat the 30 seconds.
+  late final AppLifecycleListener _life = AppLifecycleListener(
+    onHide: () => context.read<RushCubit>().pause(),
+    onShow: () => context.read<RushCubit>().resume(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _life; // start listening
+  }
+
   @override
   void dispose() {
+    _life.dispose();
     _ticker.dispose();
     super.dispose();
   }
@@ -128,7 +154,14 @@ class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixi
               if (s.phase == RushPhase.intro || s.phase == RushPhase.done) ...[
                 const ModalBarrier(color: AppColors.scrim, dismissible: false),
                 if (s.phase == RushPhase.intro)
-                  RushIntroPopup(data: data, onStart: cubit.start, onSkip: () => _leave(context, s.level))
+                  RushIntroPopup(
+                    data: data,
+                    onStart: cubit.start,
+                    onSkip: () {
+                      context.read<ProgressCubit>().clearPendingRush();
+                      _leave(context, s.level);
+                    },
+                  )
                 else
                   RushResultsPopup(
                     data: RushResultData(

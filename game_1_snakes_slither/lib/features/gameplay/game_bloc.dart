@@ -6,6 +6,7 @@ import 'package:puzzle_core/puzzle_core.dart';
 
 import '../../contracts/view_models.dart';
 import '../../state/ads_cubit.dart';
+import '../../state/daily_cubit.dart';
 import '../../state/economy.dart';
 import '../../state/progress_cubit.dart';
 import '../../state/rewards.dart';
@@ -264,9 +265,18 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     this.tracker,
     this.guidedTaps = false,
     this.savesProgress = true,
+    this.daily,
+    this.startHearts = AttemptRules.startHearts,
+    int? boosterLevel,
+    this.parMovesForThreeStars = false,
   }) : _hasNext = hasNextLevel,
+       boosterLevel = boosterLevel ?? level.number,
        super(
-         GameState(level: level, attempt: Attempt.forLevel(level), status: GameStatus.playing),
+         GameState(
+           level: level,
+           attempt: Attempt.forLevel(level, hearts: startHearts),
+           status: GameStatus.playing,
+         ),
        ) {
     if (savesProgress) _wallet.grantTutorialBoosters(level.number);
     on<SnakeTapped>(_onSnakeTapped);
@@ -282,7 +292,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     on<ReviveWithAd>(_onReviveAd);
     on<ReviveWithCoins>(_onReviveCoins);
     on<ReviveDeclined>((e, emit) {
-      if (state.status == GameStatus.secondChance) {
+      // While the revive ad is on screen the choice is already being made.
+      if (state.status == GameStatus.secondChance && !state.adBusy) {
         emit(state.copyWith(status: GameStatus.failed));
         tracker?.fail(state.attempt, reason: 'declined');
       }
@@ -326,8 +337,32 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   /// False for bot runs: a win then leaves progress and coins untouched, so
   /// a bot clearing a locked level can't unlock the map or pay out.
   final bool savesProgress;
+
+  /// Set for today's Daily: its ad revive is remembered per day, not per
+  /// level number.
+  final DailyCubit? daily;
+
+  /// Hearts each attempt starts with (Daily One Heart gives 1).
+  final int startHearts;
+
+  /// Level number that decides which boosters are unlocked. The Daily has no
+  /// level number of its own, so it uses the player's map progress.
+  final int boosterLevel;
+
+  /// Daily Par Moves: three stars only within par.
+  final bool parMovesForThreeStars;
+
+  bool get adReviveUsed =>
+      daily != null ? daily!.state.adReviveUsed : _progress.state.adReviveUsed.contains(state.level.number);
+
+  void _markAdRevive() => daily != null ? daily!.markAdRevive() : _progress.markAdRevive(state.level.number);
+
   int _motionSeq = 0;
   int _hintSeq = 0;
+
+  /// The attempt a running Hint search started from. A move made while it
+  /// searches makes its answer stale.
+  Attempt? _hintFrom;
 
   void closeMiniShop() => add(const _MiniShopClosed());
 
@@ -443,7 +478,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         _win(emit);
         return true;
       case AttemptStatus.outOfHearts:
-        final canAd = !_progress.state.adReviveUsed.contains(state.level.number);
+        final canAd = !adReviveUsed;
         final canRefill = state.attempt.refillsLeft > 0;
         emit(
           state.copyWith(
@@ -464,10 +499,13 @@ class GameBloc extends Bloc<GameEvent, GameState> {
 
   void _win(Emitter<GameState> emit) {
     final lv = state.level;
-    final stars = state.attempt.stars;
+    var stars = state.attempt.stars;
+    if (parMovesForThreeStars && stars == 3 && state.attempt.moves > lv.parMoves) stars = 2;
     final rec = savesProgress
         ? _progress.levelWon(lv.number, stars)
         : const ClearRecord(firstClear: false, firstThreeStar: false);
+    final rushNext = rec.firstClear && Rewards.rushAfter(lv.number);
+    if (rushNext) _progress.setPendingRush(lv.number);
     final clear = rec.firstClear ? Economy.clearCoins(lv.tag) : 0;
     final bonus = rec.firstThreeStar ? Economy.threeStarBonus : 0;
     _wallet.earn(clear + bonus, source: 'level_clear');
@@ -501,7 +539,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
                   boosters: basket.boosters,
                   isChest: basket.isChest,
                 ),
-          rushNext: rec.firstClear && Rewards.rushAfter(lv.number),
+          rushNext: rushNext,
         ),
       ),
     );
@@ -571,7 +609,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
       return;
     }
     if (!state.acceptsBoosters || state.hintBusy) return;
-    if (!Economy.isUnlocked(b, state.level.number)) return;
+    if (!Economy.isUnlocked(b, boosterLevel)) return;
     if (state.attempt.capReached(b)) return;
     if (b == Booster.shield && state.attempt.shieldActive) return;
     if (_wallet.state.count(b) <= 0) {
@@ -595,6 +633,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     final a = state.attempt;
     final sol = state.level.solution;
     final seq = ++_hintSeq;
+    _hintFrom = a;
     // On the stored solution the answer is instant; otherwise search off the
     // UI isolate so a hard board never drops frames.
     final onPath = a.boosterUses[Booster.hammer] == null &&
@@ -617,7 +656,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
 
   void _onHintFound(_HintFound e, Emitter<GameState> emit) {
     if (e.seq != _hintSeq) return;
-    if (!state.acceptsBoosters) {
+    if (!state.acceptsBoosters || !identical(state.attempt, _hintFrom)) {
       emit(state.copyWith(hintBusy: false));
       return;
     }
@@ -643,14 +682,15 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   // ---- second chance
   Future<void> _onReviveAd(ReviveWithAd e, Emitter<GameState> emit) async {
     if (state.status != GameStatus.secondChance || state.adBusy) return;
-    if (_progress.state.adReviveUsed.contains(state.level.number)) return;
+    if (adReviveUsed) return;
     emit(state.copyWith(adBusy: true));
     final rewarded = await _ads.showRewarded('revive');
-    if (!rewarded) {
+    // The popup may have closed meanwhile (restart, leaving the level).
+    if (!rewarded || state.status != GameStatus.secondChance) {
       emit(state.copyWith(adBusy: false));
       return;
     }
-    _progress.markAdRevive(state.level.number);
+    _markAdRevive();
     tracker?.revive('ad');
     emit(
       state.copyWith(
@@ -719,7 +759,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     emit(
       GameState(
         level: state.level,
-        attempt: Attempt.forLevel(state.level),
+        attempt: Attempt.forLevel(state.level, hearts: startHearts),
         status: GameStatus.playing,
         cueSeq: state.cueSeq,
       ),

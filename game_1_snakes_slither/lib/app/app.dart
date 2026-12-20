@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
@@ -26,6 +26,7 @@ import '../services/perf/perf.dart';
 import '../services/store_service.dart';
 import '../services/time_guard.dart';
 import '../state/ads_cubit.dart';
+import '../state/compliance_cubit.dart';
 import '../services/admob_service.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
@@ -87,12 +88,15 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   late final AudioService _audio = widget.audio ?? (AudioService()..init());
   late final Analytics _analytics = widget.analytics ?? Analytics(store: widget.store);
 
-  // Consent input: "Share diagnostics" (Settings).
+  // Consent inputs: "Share diagnostics" (Settings) and the age gate.
   bool _diagnostics = true;
+  late bool _ageGateDone = ComplianceCubit(widget.store).state.ageGateDone;
 
+  /// Analytics waits for the age gate; with diagnostics off nothing leaves.
   void _applyConsent() {
-    _analytics.setCollection(enabled: _diagnostics);
-    FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: _diagnostics);
+    final on = _diagnostics && _ageGateDone;
+    if (_ageGateDone || !_diagnostics) _analytics.setCollection(enabled: on);
+    FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: on);
   }
   late final GamesService _games =
       widget.games ?? (PlatformGamesService.configured ? PlatformGamesService() : LocalGamesService());
@@ -127,8 +131,13 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   /// Low tier and Battery Saver show Pip's still pictures.
   void _applyPip(SettingsData s) => PipView.stillOnly = _perf.profile(batterySaver: s.batterySaver).tier == DeviceTier.low;
 
-  /// Saves reach disk before the OS may kill a backgrounded app.
-  late final AppLifecycleListener _life = AppLifecycleListener(onPause: widget.store.flush, onHide: widget.store.flush);
+  /// Saves reach disk before the OS may kill a backgrounded app. Coming
+  /// back, day-based features look at the date again.
+  late final AppLifecycleListener _life = AppLifecycleListener(
+    onPause: widget.store.flush,
+    onHide: widget.store.flush,
+    onResume: () => _checkDay(force: true),
+  );
 
   @override
   void initState() {
@@ -144,8 +153,27 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       BoardArt.load();
       _games.signIn();
       if (widget.startServices) _startServices();
-      startAds(underAge: false);
+      // Ads start only once the age question is answered (first launch).
+      final c = ComplianceCubit(widget.store).state;
+      if (c.ageGateDone) startAds(underAge: c.underAge);
     });
+    _dayTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDay());
+  }
+
+  /// Day-based features read "today" once; this tells them when local
+  /// midnight passes or the app comes back after a while.
+  Timer? _dayTimer;
+  String? _lastDayKey;
+  final _dayRefreshers = <void Function()>[];
+
+  void _checkDay({bool force = false}) {
+    final now = (widget.clock ?? SystemClock()).now();
+    final key = TimeGuard.keyOf(now);
+    if (!force && key == _lastDayKey) return;
+    _lastDayKey = key;
+    for (final r in _dayRefreshers) {
+      r();
+    }
   }
 
   /// Log file and Firebase start after Home is on screen, never before it.
@@ -160,17 +188,15 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       store: widget.store,
       analytics: _analytics,
       diagnostics: _diagnostics,
-      analyticsOn: _diagnostics,
+      analyticsOn: _diagnostics && _ageGateDone,
     );
     if (LeaderboardService.isSupported) {
       final p = ProgressCubit(widget.store).state;
       final streakDays = widget.store.read('streak')?['totalStreakDays'] as int? ?? 0;
       unawaited(
         LeaderboardService.syncEntry(
-          playerName: 'Jungle Explorer',
-          snakeColor: 'green',
           highestLevel: p.highestCleared,
-          totalStars: _totalStars(p),
+          totalStars: p.totalStars(),
           streakDays: streakDays,
         ),
       );
@@ -179,10 +205,8 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   Future<void> _syncLeaderboard(ProgressState p, StreakState s) {
     return LeaderboardService.syncEntry(
-      playerName: 'Jungle Explorer',
-      snakeColor: 'green',
       highestLevel: p.highestCleared,
-      totalStars: _totalStars(p),
+      totalStars: p.totalStars(),
       streakDays: s.totalStreakDays,
     );
   }
@@ -195,12 +219,14 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     if (!widget.store.restoredFromBackup) return;
     final c = _router.routerDelegate.navigatorKey.currentContext;
     if (c == null) return;
-    ScaffoldMessenger.maybeOf(c)
-        ?.showSnackBar(const SnackBar(content: Text('Your progress was restored from a backup.')));
+    final text = AppLocalizations.of(c)?.restoredFromBackup;
+    if (text == null) return;
+    ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// Consent, then ads. Runs once after Home is on screen.
+  /// Consent, then ads. Runs once, after the age gate.
   void startAds({required bool underAge}) {
+    _ageGateDone = true;
     _analytics.setChildDirected(underAge);
     _analytics.setUserProperty('audience', underAge ? 'child' : 'general');
     _applyConsent();
@@ -208,8 +234,6 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   }
 
   bool _consentApplied = false;
-
-  int _totalStars(ProgressState p) => p.bestStars.entries.where((e) => e.key <= 500).fold(0, (a, e) => a + e.value);
 
   void _syncAudio(SettingsData s) {
     _audio.soundEnabled = s.sound;
@@ -225,6 +249,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   @override
   void dispose() {
+    _dayTimer?.cancel();
     _life.dispose();
     WidgetsBinding.instance.removeObserver(_memory);
     _audio.dispose();
@@ -250,6 +275,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     ],
     child: MultiBlocProvider(
       providers: [
+        BlocProvider(create: (_) => ComplianceCubit(widget.store)),
         BlocProvider(create: (_) => ProgressCubit(widget.store)),
         BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
         BlocProvider(create: (_) => SettingsCubit(widget.store)),
@@ -312,6 +338,13 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       ],
       child: MultiBlocListener(
         listeners: [
+          BlocListener<ComplianceCubit, ComplianceState>(
+            listenWhen: (a, b) => !a.ageGateDone && b.ageGateDone,
+            listener: (_, c) {
+              _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
+              startAds(underAge: c.underAge);
+            },
+          ),
           BlocListener<IapCubit, IapState>(
             listenWhen: (a, b) => a.granted.isEmpty != b.granted.isEmpty,
             listener: (_, i) => _analytics.setUserProperty('payer', i.granted.isEmpty ? 'no' : 'yes'),
@@ -333,7 +366,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
             listener: (c, p) {
               _analytics.setUserProperty('level_band', Analytics.levelBand(p.highestCleared));
               _games.submit(Board.highestLevel, p.highestCleared);
-              _games.submit(Board.totalStars, _totalStars(p));
+              _games.submit(Board.totalStars, p.totalStars());
               unawaited(_syncLeaderboard(p, c.read<StreakCubit>().state));
             },
           ),
@@ -346,7 +379,18 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
           ),
         ],
         child: _InitialSync(
-          onReady: _syncAudio,
+          onReady: (s, c) {
+            _syncAudio(s);
+            _dayRefreshers
+              ..clear()
+              ..addAll([
+                c.read<DailyCubit>().refresh,
+                c.read<StreakCubit>().refresh,
+                c.read<WheelCubit>().refreshDay,
+                c.read<ShopCubit>().refreshDay,
+              ]);
+            _lastDayKey = TimeGuard.keyOf((widget.clock ?? SystemClock()).now());
+          },
           child: UiFeedbackScope(
             feedback: _audio,
             child: TapLoggerScope(
@@ -383,7 +427,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
 class _InitialSync extends StatefulWidget {
   const _InitialSync({required this.onReady, required this.child});
-  final void Function(SettingsData) onReady;
+  final void Function(SettingsData, BuildContext) onReady;
   final Widget child;
   @override
   State<_InitialSync> createState() => _InitialSyncState();
@@ -393,7 +437,7 @@ class _InitialSyncState extends State<_InitialSync> {
   @override
   void initState() {
     super.initState();
-    widget.onReady(context.read<SettingsCubit>().state);
+    widget.onReady(context.read<SettingsCubit>().state, context);
   }
 
   @override
@@ -409,4 +453,31 @@ class _MemoryObserver with WidgetsBindingObserver {
   final VoidCallback onPressure;
   @override
   void didHaveMemoryPressure() => onPressure();
+}
+
+/// Shown when the save or the level file can't be loaded at launch.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: buildAppTheme(),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: Builder(
+      builder: (c) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              AppLocalizations.of(c)?.startupFailed ?? 'The game could not start. Please close it and try again.',
+              textAlign: TextAlign.center,
+              style: AppText.ui(18),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../services/remote_config.dart';
@@ -39,10 +38,6 @@ class Economy {
 
   static int get dailyClearCoins => RemoteValues.i('daily_clear_coins');
   static int get streakSaverCoins => RemoteValues.i('streak_saver_coins');
-
-  /// Only test boards 1–5 exist right now, so Shield (L15) and Hammer (L25)
-  /// could never be tried. Debug builds unlock everything for testing.
-  static bool get unlockAllBoosters => kDebugMode;
 
   static bool isUnlocked(Booster b, int level) => level >= unlockLevel[b]!;
 }

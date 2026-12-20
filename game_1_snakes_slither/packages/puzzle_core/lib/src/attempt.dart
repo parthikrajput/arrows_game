@@ -58,9 +58,10 @@ class Attempt {
     this.history = const [],
   });
 
-  factory Attempt.forLevel(Level level) {
+  /// [hearts] below the standard start is for challenge modes (Daily One Heart).
+  factory Attempt.forLevel(Level level, {int hearts = AttemptRules.startHearts}) {
     final p = PlayLevel.of(level);
-    return Attempt._(play: p, st: p.initial());
+    return Attempt._(play: p, st: p.initial(), hearts: hearts.clamp(1, AttemptRules.maxHearts));
   }
 
   /// Continues from an engine state (used to run the Hint solver elsewhere).
@@ -190,7 +191,7 @@ class Attempt {
       final ps = parts(st);
       final primary = ps.isEmpty ? const LaneTrace(cells: [], blocker: null) : ps.first.lane;
       final (a, lost, absorbed) = _loseHearts(
-        copyWith(st: b.next, history: [...history, id]),
+        copyWith(st: b.next),
         1 + b.heartEvents,
       );
       return TapOutcome(

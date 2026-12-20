@@ -16,9 +16,7 @@ import 'package:snakes_slither/ui/board/board_art.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
-import 'package:snakes_slither/ui/popups/daily_result_popup.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
-import 'package:snakes_slither/ui/popups/streak_saver_dialog.dart';
 import 'package:snakes_slither/ui/popups/tutorial_popups.dart';
 import 'package:snakes_slither/ui/screens/daily_screen.dart';
 import 'package:snakes_slither/ui/screens/gameplay_screen.dart';
@@ -515,8 +513,9 @@ void main() {
     await t.runAsync(() async {
       final ctx = t.element(find.byType(SizedBox));
       for (final f in Directory('assets/images').listSync(recursive: true).whereType<File>()) {
-        if (f.path.endsWith('.webp') && (!f.path.contains('/pip/') || f.path.contains('still_')))
+        if (f.path.endsWith('.webp') && (!f.path.contains('/pip/') || f.path.contains('still_'))) {
           await precacheImage(AssetImage(f.path), ctx);
+        }
       }
     });
     await t.pumpWidget(

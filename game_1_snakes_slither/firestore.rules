@@ -29,10 +29,19 @@ service cloud.firestore {
         && request.resource.data.snakeColor in ['green', 'red', 'blue', 'yellow', 'purple']
         && request.resource.data.highestLevel is int
         && request.resource.data.highestLevel >= 0
+        // Phase plan tops out at 10,000 levels.
+        && request.resource.data.highestLevel <= 10000
         && request.resource.data.totalStars is int
         && request.resource.data.totalStars >= 0
+        // At most 3 stars for each level up to the highest one cleared.
+        && request.resource.data.totalStars <= request.resource.data.highestLevel * 3
         && request.resource.data.streakDays is int
         && request.resource.data.streakDays >= 0
+        // A streak grows by at most one day per day since the last update.
+        && (resource == null
+            || request.resource.data.streakDays
+                 <= resource.data.streakDays
+                    + (request.time.toMillis() - resource.data.updatedAt.toMillis()) / 86400000 + 1)
         && request.resource.data.updatedAt == request.time;
     }
 

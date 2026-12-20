@@ -458,5 +458,21 @@
   "boardTip351": "માળામાં નાનો સાપ જન્મે છે",
   "boardTip401": "પ્રકાશ છેલ્લા સાપ સાથે રહે છે",
   "boardTip491": "નોળિયાને થકવવા પંજાવાળા સાપ છોડો",
-  "boardTip500": "નોળિયા રાજાને હરાવો!"
+  "boardTip500": "નોળિયા રાજાને હરાવો!",
+  "trophyBronze": "🥉 કાંસ્ય કૉઇલ",
+  "trophySilver": "🥈 ચાંદી કૉઇલ",
+  "trophyGold": "🥇 સોનેરી કૉઇલ",
+  "trophyPlatinum": "💎 પ્લેટિનમ કૉઇલ",
+  "trophyDiamond": "👑 હીરા કૉઇલ",
+  "hoursMinutesLeft": "{hours} ક {minutes} મિ બાકી",
+  "@hoursMinutesLeft": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "hoursMinutes": "{hours} ક {minutes} મિ",
+  "@hoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "leaderboardError": "વૈશ્વિક લીડરબોર્ડ લોડ થઈ શક્યું નહીં.",
+  "leaderboardEmpty": "હજી કોઈ સ્કોર નથી. #1 બનવા માટે એક લેવલ પૂરું કરો!",
+  "yourRank": "તમારો ક્રમ",
+  "restoredFromBackup": "તમારી પ્રગતિ બેકઅપમાંથી પાછી લાવવામાં આવી છે.",
+  "nothingToRestore": "પાછી લાવવા માટે કોઈ ખરીદી નથી.",
+  "startupFailed": "ગેમ શરૂ થઈ શકી નહીં. કૃપા કરીને બંધ કરીને ફરી પ્રયાસ કરો.",
+  "refresh": "તાજું કરો"
 }

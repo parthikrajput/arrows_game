@@ -22,9 +22,35 @@ class SaveStore {
 
   static Future<SaveStore> open() async {
     await Hive.initFlutter();
-    final box = await Hive.openBox<String>('save_v$schemaVersion');
-    final backup = await Hive.openBox<String>('save_backup_v$schemaVersion');
-    return SaveStore._(box, backup)..migrate();
+    final backup = await _openOrNull('save_backup_v$schemaVersion');
+    final name = 'save_v$schemaVersion';
+    var box = await _openOrNull(name);
+    var rebuilt = false;
+    if (box == null) {
+      // The main file can't be opened at all: start it over and refill it
+      // from the backup copy rather than leaving the game on the splash.
+      AppLogger.instance.error('save', LogCodes.saveOpenFailure, 'save box unreadable, rebuilding from backup');
+      try {
+        await Hive.deleteBoxFromDisk(name);
+      } catch (_) {}
+      box = await Hive.openBox<String>(name);
+      if (backup != null && backup.isNotEmpty) {
+        await box.putAll({for (final k in backup.keys) '$k': backup.get(k)!});
+        rebuilt = true;
+      }
+    }
+    return SaveStore._(box, backup)
+      ..restoredFromBackup = rebuilt
+      ..migrate();
+  }
+
+  static Future<Box<String>?> _openOrNull(String name) async {
+    try {
+      return await Hive.openBox<String>(name);
+    } catch (e) {
+      AppLogger.instance.error('save', LogCodes.saveOpenFailure, 'open $name failed', {'error': '$e'});
+      return null;
+    }
   }
 
   /// Throwaway store in [dir] for tests.

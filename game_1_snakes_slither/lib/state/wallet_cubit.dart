@@ -27,16 +27,26 @@ class WalletState extends Equatable {
     'grantsGiven': [for (final b in grantsGiven) b.name],
   };
 
-  factory WalletState.fromJson(Map<String, dynamic> j) => WalletState(
-    coins: j['coins'] as int? ?? Economy.startingCoins,
-    boosters: {
-      for (final e in ((j['boosters'] as Map?) ?? {}).entries)
-        Booster.values.byName(e.key as String): e.value as int,
-    },
-    grantsGiven: {
-      for (final n in ((j['grantsGiven'] as List?) ?? [])) Booster.values.byName(n as String),
-    },
-  );
+  /// Unknown booster names or wrong types (a damaged or newer save) are
+  /// skipped instead of stopping the app from starting.
+  factory WalletState.fromJson(Map<String, dynamic> j) {
+    Booster? named(Object? n) => Booster.values.where((b) => b.name == n).firstOrNull;
+    final rawBoosters = j['boosters'];
+    final rawGrants = j['grantsGiven'];
+    final coins = j['coins'];
+    return WalletState(
+      coins: coins is int && coins >= 0 ? coins : Economy.startingCoins,
+      boosters: {
+        if (rawBoosters is Map)
+          for (final e in rawBoosters.entries)
+            if (named(e.key) case final b? when e.value is int) b: (e.value as int).clamp(0, 1 << 30),
+      },
+      grantsGiven: {
+        if (rawGrants is List)
+          for (final n in rawGrants) ?named(n),
+      },
+    );
+  }
 
   WalletState copyWith({int? coins, Map<Booster, int>? boosters, Set<Booster>? grantsGiven}) =>
       WalletState(

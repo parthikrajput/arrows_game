@@ -30,6 +30,9 @@ class StoreCatalog {
   static const starterUnlockLevel = 15;
 }
 
+/// One-off notes for the UI; the screen turns them into translated text.
+enum IapMessage { failed, restored, restoreFailed, waiting, pendingVerify, unverified, thanks, nothingToRestore }
+
 class IapState extends Equatable {
   const IapState({
     this.available = false,
@@ -58,7 +61,7 @@ class IapState extends Equatable {
   final List<Map<String, String>> pending;
 
   /// One-off note for the UI ("Purchases restored", "Verifying…").
-  final String? message;
+  final IapMessage? message;
 
   IapState copyWith({
     bool? available,
@@ -68,7 +71,7 @@ class IapState extends Equatable {
     bool? starterBought,
     DateTime? Function()? starterStartUtc,
     List<Map<String, String>>? pending,
-    String? Function()? message,
+    IapMessage? Function()? message,
   }) => IapState(
     available: available ?? this.available,
     prices: prices ?? this.prices,
@@ -150,6 +153,7 @@ class IapCubit extends Cubit<IapState> {
       AppLogger.instance.warn('iap', LogCodes.iapPurchaseError, 'store init failed', {'error': '$e'});
     }
     await retryPending();
+    await _refreshVip();
   }
 
   void _maybeOpenStarter(int highest) {
@@ -185,26 +189,57 @@ class IapCubit extends Cubit<IapState> {
     } catch (e) {
       AppLogger.instance.error('iap', LogCodes.iapPurchaseError, 'buy failed', {'product': productId, 'error': '$e'});
       onTrack?.call('iap_fail', {'product': productId, 'reason': 'error', 'source': source});
-      emit(state.copyWith(busy: () => null, message: () => 'Purchase failed. Please try again.'));
+      emit(state.copyWith(busy: () => null, message: () => IapMessage.failed));
     }
   }
 
-  Future<void> restore() async {
-    emit(state.copyWith(message: () => null));
+  /// Restored purchases seen since the last [restore] call.
+  int _restoredSeen = 0;
+
+  /// A background restore (VIP renewal check): no messages for the player.
+  bool _silent = false;
+  Timer? _restoreCheck;
+
+  /// How long the store gets to send restored purchases before the player
+  /// is told there was nothing to restore.
+  static const restoreWait = Duration(seconds: 4);
+
+  Future<void> restore({bool silent = false}) async {
+    _silent = silent;
+    _restoredSeen = 0;
+    if (!silent) emit(state.copyWith(message: () => null));
     try {
       await _store.restore();
-      emit(state.copyWith(message: () => 'Purchases restored'));
+      // Restored purchases arrive on the purchase stream; each one shows
+      // its own "restored" note. Only an empty answer needs a message.
+      _restoreCheck?.cancel();
+      _restoreCheck = Timer(restoreWait, () {
+        if (isClosed) return;
+        if (!_silent && _restoredSeen == 0) emit(state.copyWith(message: () => IapMessage.nothingToRestore));
+        _silent = false;
+      });
     } catch (e) {
       AppLogger.instance.error('iap', LogCodes.iapRestoreFailure, 'restore failed', {'error': '$e'});
-      emit(state.copyWith(message: () => 'Could not restore purchases. Check your connection.'));
+      if (!silent) emit(state.copyWith(message: () => IapMessage.restoreFailed));
+      _silent = false;
     }
+  }
+
+  /// A renewing VIP pass doesn't announce itself, so once the saved expiry
+  /// has passed the store is asked again before ads come back.
+  Future<void> _refreshVip() async {
+    final until = _ads.state.vipActiveUntil;
+    if (until == null || _ads.vipActive) return;
+    await restore(silent: true);
   }
 
   Future<void> _onPurchases(List<StorePurchase> list) async {
     for (final p in list) {
       switch (p.status) {
         case StorePurchaseStatus.pending:
-          emit(state.copyWith(message: () => 'Waiting for the store…'));
+          // The payment finishes outside the app (cash, family approval);
+          // the shop must not stay blocked meanwhile.
+          emit(state.copyWith(busy: () => null, message: () => IapMessage.waiting));
         case StorePurchaseStatus.error || StorePurchaseStatus.canceled:
           onTrack?.call('iap_fail', {
             'product': p.productId,
@@ -220,9 +255,16 @@ class IapCubit extends Cubit<IapState> {
   }
 
   Future<void> _handle(StorePurchase p) async {
+    if (p.status == StorePurchaseStatus.restored) _restoredSeen++;
     if (state.granted.contains(p.purchaseId)) {
+      // A VIP pass seen again may carry a later renewal date.
+      if (p.productId == StoreIds.vipMonthly) {
+        final v = await _verifier.verify(p);
+        if (v.valid) _ads.setVipUntil(v.expiresUtc ?? _time.clock.now().toUtc().add(const Duration(days: 30)));
+      }
       await _store.complete(p);
-      emit(state.copyWith(busy: () => null));
+      final note = p.status == StorePurchaseStatus.restored && !_silent;
+      emit(state.copyWith(busy: () => null, message: note ? () => IapMessage.restored : null));
       return;
     }
     final v = await _verifier.verify(p);
@@ -236,12 +278,16 @@ class IapCubit extends Cubit<IapState> {
           if (x['purchaseId'] != p.purchaseId) x,
         keep,
       ];
-      emit(state.copyWith(pending: pending, busy: () => null, message: () => 'Your purchase will arrive once it is verified.'));
+      emit(state.copyWith(pending: pending, busy: () => null, message: () => IapMessage.pendingVerify));
+      // Confirm with the store now: Google Play refunds a purchase left
+      // unconfirmed for 3 days. The receipt is kept, and the coins are
+      // paid once the server has verified it.
+      await _store.complete(p);
     } else {
       AppLogger.instance.error('iap', LogCodes.iapVerificationFailure, 'receipt rejected', {'product': p.productId});
       onTrack?.call('iap_fail', {'product': p.productId, 'reason': 'not_verified', 'source': _sourceOf[p.productId] ?? 'unknown'});
       await _store.complete(p);
-      emit(state.copyWith(busy: () => null, message: () => 'This purchase could not be verified.'));
+      emit(state.copyWith(busy: () => null, message: () => IapMessage.unverified));
     }
   }
 
@@ -297,13 +343,14 @@ class IapCubit extends Cubit<IapState> {
         starterBought: starter,
         busy: () => null,
         pending: [for (final y in state.pending) if (y['purchaseId'] != p.purchaseId) y],
-        message: () => p.status == StorePurchaseStatus.restored ? 'Purchases restored' : 'Thank you!',
+        message: _silent ? null : () => p.status == StorePurchaseStatus.restored ? IapMessage.restored : IapMessage.thanks,
       ),
     );
   }
 
   @override
   Future<void> close() async {
+    _restoreCheck?.cancel();
     await _sub?.cancel();
     await _progressSub?.cancel();
     return super.close();

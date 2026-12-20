@@ -272,11 +272,20 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
   int _left = SecondChancePopup.countdown.inSeconds;
   Timer? _t;
 
+  /// The ring only counts while the player can see it; Android keeps timers
+  /// running in the background, which would decline for them.
+  bool _visible = true;
+  late final AppLifecycleListener _life = AppLifecycleListener(
+    onHide: () => _visible = false,
+    onShow: () => _visible = true,
+  );
+
   @override
   void initState() {
     super.initState();
+    _life; // start listening
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (widget.paused) return;
+      if (widget.paused || !_visible) return;
       setState(() => _left--);
       if (_left > 0 && _left <= 3) UiFeedback.of(context).sound(UiSound.countdown);
       if (_left <= 0) {
@@ -288,6 +297,7 @@ class _SecondChancePopupState extends State<SecondChancePopup> {
 
   @override
   void dispose() {
+    _life.dispose();
     _t?.cancel();
     super.dispose();
   }

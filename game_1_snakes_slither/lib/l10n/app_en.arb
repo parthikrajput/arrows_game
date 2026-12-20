@@ -459,5 +459,21 @@
   "boardTip351": "A baby snake hatches in the nest",
   "boardTip401": "Light follows your last snake",
   "boardTip491": "Free the linked snakes to tire him",
-  "boardTip500": "Beat the Mongoose King!"
+  "boardTip500": "Beat the Mongoose King!",
+  "trophyBronze": "🥉 Bronze Coil",
+  "trophySilver": "🥈 Silver Coil",
+  "trophyGold": "🥇 Gold Coil",
+  "trophyPlatinum": "💎 Platinum Coil",
+  "trophyDiamond": "👑 Diamond Coil",
+  "hoursMinutesLeft": "{hours}h {minutes}m left",
+  "@hoursMinutesLeft": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "hoursMinutes": "{hours} h {minutes} m",
+  "@hoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "leaderboardError": "Unable to load global leaderboard.",
+  "leaderboardEmpty": "No scores yet. Clear a level to claim #1!",
+  "yourRank": "Your Rank",
+  "restoredFromBackup": "Your progress was restored from a backup.",
+  "nothingToRestore": "No purchases to restore.",
+  "startupFailed": "The game could not start. Please close it and try again.",
+  "refresh": "Refresh"
 }

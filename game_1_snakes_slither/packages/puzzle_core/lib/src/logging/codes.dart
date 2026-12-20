@@ -35,6 +35,15 @@ abstract final class LogCodes {
   static const iapVerificationFailure = 'E-IAP-002';
   static const iapPendingTimeout = 'E-IAP-003';
   static const iapRestoreFailure = 'E-IAP-004';
+  static const iapVerifierMissing = 'E-IAP-005';
+
+  // Leaderboard & remote config
+  static const leaderboardAuthFailure = 'W-LB-AUTH';
+  static const leaderboardSyncFailure = 'W-LB-001';
+  static const remoteConfigBadValue = 'W-RC-001';
+
+  // Startup
+  static const startupFailure = 'E-START-001';
 
   // Network & Time
   static const netServerTimeFailure = 'W-NET-001';

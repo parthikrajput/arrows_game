@@ -192,9 +192,20 @@ class UnconfiguredVerifier implements PurchaseVerifier {
   Future<Verification> verify(StorePurchase p) async => const Verification(valid: false, retryLater: true);
 }
 
-PurchaseVerifier defaultVerifier() => CloudFunctionVerifier.configuredUrl.isEmpty
-    ? UnconfiguredVerifier()
-    : CloudFunctionVerifier(CloudFunctionVerifier.configuredUrl);
+PurchaseVerifier defaultVerifier() {
+  if (CloudFunctionVerifier.configuredUrl.isNotEmpty) {
+    return CloudFunctionVerifier(CloudFunctionVerifier.configuredUrl);
+  }
+  // A store build without the server would take money and pay nothing out.
+  if (kReleaseMode) {
+    AppLogger.instance.error(
+      'iap',
+      LogCodes.iapVerifierMissing,
+      'VERIFY_PURCHASE_URL missing in a release build: purchases cannot be delivered',
+    );
+  }
+  return UnconfiguredVerifier();
+}
 
 /// Test and preview store: every product exists and every purchase works.
 class FakeStoreService implements StoreService {

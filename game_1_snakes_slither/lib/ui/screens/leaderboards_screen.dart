@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../models/leaderboard_entry.dart';
-import '../../services/leaderboard_service.dart';
 import '../l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
@@ -24,7 +23,11 @@ class LeaderboardsScreen extends StatefulWidget {
     this.entries,
     this.currentUserRank,
     this.onFetch,
+    this.currentUid,
   });
+
+  /// The signed-in player's account id, to find their own row.
+  final String? currentUid;
 
   final int highestLevel;
   final int totalStars;
@@ -50,11 +53,15 @@ class LeaderboardsScreen extends StatefulWidget {
 class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   late LeaderboardTab _tab = widget.initialTab;
   bool _loading = false;
-  String? _error;
+  bool _failed = false;
   List<LeaderboardEntry>? _remoteEntries;
   int? _remoteRank;
 
-  bool get _usesLiveFetch => widget.entries == null && (widget.onFetch != null || LeaderboardService.isSupported);
+  /// Numbers each fetch, so a slow answer for a tab the player already left
+  /// can't replace the rows of the tab on screen.
+  int _request = 0;
+
+  bool get _usesLiveFetch => widget.entries == null && widget.onFetch != null;
 
   @override
   void initState() {
@@ -71,24 +78,27 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   };
 
   Future<void> _loadRemote() async {
+    final fetch = widget.onFetch;
+    if (fetch == null) return;
+    final request = ++_request;
     setState(() {
       _loading = true;
-      _error = null;
+      _failed = false;
+      _remoteEntries = null;
+      _remoteRank = null;
     });
     try {
-      final fetcher =
-          widget.onFetch ?? (LeaderboardTab tab, int myVal) => LeaderboardService.fetchLeaderboard(tab, myValue: myVal);
-      final res = await fetcher(_tab, _myValueFor(_tab));
-      if (!mounted) return;
+      final res = await fetch(_tab, _myValueFor(_tab));
+      if (!mounted || request != _request) return;
       setState(() {
         _remoteEntries = res.top50;
         _remoteRank = res.userRank;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
-        _error = 'Unable to load global leaderboard.';
+        _failed = true;
         _loading = false;
       });
     }
@@ -103,7 +113,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   }
 
   LeaderboardEntry _currentUserEntry() => LeaderboardEntry(
-    uid: LeaderboardService.currentUid ?? 'local-user',
+    uid: widget.currentUid ?? 'local-user',
     playerName: context.l10n.you,
     snakeColor: 'green',
     highestLevel: widget.highestLevel,
@@ -113,7 +123,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   );
 
   List<LeaderboardEntry> _resolvedEntries(LeaderboardEntry me) {
-    final source = widget.entries ?? _remoteEntries ?? _buildPreviewEntries(me);
+    // Offline or not signed in: only the player's own row, never sample names.
+    final source = widget.entries ?? _remoteEntries ?? [me];
     final sorted = List<LeaderboardEntry>.from(source);
     sorted.sort((a, b) {
       final primary = b.primaryValue(_tab).compareTo(a.primaryValue(_tab));
@@ -128,39 +139,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
     if (_remoteRank != null) return _remoteRank;
     final idx = top50.indexWhere((e) => e.isCurrentUser || e.uid == me.uid);
     if (idx >= 0) return idx + 1;
-    return _myValueFor(_tab) > 0 ? top50.length + 12 : null;
+    return null;
   }
 
-  List<LeaderboardEntry> _buildPreviewEntries(LeaderboardEntry me) {
-    const colors = ['green', 'red', 'blue', 'yellow', 'purple'];
-    const names = [
-      'EmeraldViper',
-      'JungleKing',
-      'GoldCobra',
-      'MossRunner',
-      'CanopyFox',
-      'LeafDash',
-      'RiverBoa',
-      'SunAdder',
-      'VineTail',
-      'FernSlither',
-    ];
-    final samples = <LeaderboardEntry>[
-      for (var i = 0; i < names.length; i++)
-        LeaderboardEntry(
-          uid: 'sample-$i',
-          playerName: names[i],
-          snakeColor: colors[i % colors.length],
-          highestLevel: 240 - (i * 18),
-          totalStars: 620 - (i * 45),
-          streakDays: 42 - (i * 3),
-        ),
-    ];
-    if (!samples.any((e) => e.uid == me.uid)) {
-      samples.add(me);
-    }
-    return samples;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +170,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                   onBack: widget.onBack,
                   trailing: _usesLiveFetch
                       ? RoundButton(
-                          label: 'Refresh',
+                          label: l.refresh,
                           onTap: _loading ? null : _loadRemote,
                           child: const SizedBox.square(dimension: 20, child: CustomPaint(painter: _RefreshPainter())),
                         )
@@ -231,7 +212,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       return const Center(child: CircularProgressIndicator(color: AppColors.emerald));
     }
 
-    if (_error != null) {
+    if (_failed) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -243,12 +224,12 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                 const PipView(PipPose.sad, width: 110),
                 const SizedBox(height: 10),
                 Text(
-                  _error!,
+                  l.leaderboardError,
                   textAlign: TextAlign.center,
                   style: AppText.nunito(15, color: AppColors.text),
                 ),
                 const SizedBox(height: 14),
-                GameButton(key: AppKeys.leaderboardsSignIn, label: 'Retry', onTap: _loadRemote),
+                GameButton(key: AppKeys.leaderboardsSignIn, label: l.retry, onTap: _loadRemote),
               ],
             ),
           ),
@@ -261,7 +242,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'No scores yet. Clear a level to claim #1!',
+            l.leaderboardEmpty,
             textAlign: TextAlign.center,
             style: AppText.nunito(15, color: AppColors.muted),
           ),
@@ -488,7 +469,7 @@ class _StickyYourRankCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Your Rank', style: AppText.nunito(11, color: AppColors.goldOnGreen)),
+                Text(context.l10n.yourRank, style: AppText.nunito(11, color: AppColors.goldOnGreen)),
                 Text(
                   entry.playerName,
                   maxLines: 1,
@@ -540,7 +521,7 @@ class _MetricValue extends StatelessWidget {
   Widget build(BuildContext context) {
     final val = fmt(entry.primaryValue(tab));
     return switch (tab) {
-      LeaderboardTab.highestLevel => Text('Lv.$val', style: AppText.fredoka(size, color: AppColors.text)),
+      LeaderboardTab.highestLevel => Text(context.l10n.levelShortDot(val), style: AppText.fredoka(size, color: AppColors.text)),
       LeaderboardTab.totalStars => Row(
         mainAxisSize: MainAxisSize.min,
         children: [

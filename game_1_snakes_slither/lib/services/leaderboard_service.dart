@@ -1,21 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
 
 import '../logging/app_logger.dart';
 import '../models/leaderboard_entry.dart';
 import 'firebase_services.dart';
 
-/// Result of fetching the global Top 50 leaderboard and current user's rank.
-class LeaderboardFetchResult {
-  const LeaderboardFetchResult({
-    required this.top50,
-    this.userRank,
-  });
-
-  final List<LeaderboardEntry> top50;
-  final int? userRank;
-}
+export '../models/leaderboard_entry.dart' show LeaderboardFetchResult;
 
 /// Global Firestore Leaderboard service (`leaderboard/{uid}`).
 ///
@@ -49,7 +40,7 @@ class LeaderboardService {
       final cred = await FirebaseAuth.instance.signInAnonymously().timeout(_timeout);
       return cred.user?.uid;
     } catch (e) {
-      AppLogger.instance.warn('leaderboard', 'W-LB-AUTH', 'anonymous sign-in failed', {'error': '$e'});
+      AppLogger.instance.warn('leaderboard', LogCodes.leaderboardAuthFailure, 'anonymous sign-in failed', {'error': '$e'});
       return null;
     }
   }
@@ -70,8 +61,8 @@ class LeaderboardService {
 
   /// Writes or updates `leaderboard/{uid}` for the current user.
   static Future<bool> syncEntry({
-    required String playerName,
-    required String snakeColor,
+    String? playerName,
+    String? snakeColor,
     required int highestLevel,
     required int totalStars,
     required int streakDays,
@@ -83,10 +74,11 @@ class LeaderboardService {
     if (uid == null || uid.isEmpty) return false;
 
     try {
+      final id = defaultIdentityFor(uid);
       final entry = LeaderboardEntry(
         uid: uid,
-        playerName: playerName,
-        snakeColor: snakeColor,
+        playerName: playerName ?? id.name,
+        snakeColor: snakeColor ?? id.color,
         highestLevel: highestLevel,
         totalStars: totalStars,
         streakDays: streakDays,
@@ -100,7 +92,7 @@ class LeaderboardService {
           .timeout(_timeout);
       return true;
     } catch (e) {
-      debugPrint('[LeaderboardService] syncEntry error: $e');
+      AppLogger.instance.warn('leaderboard', LogCodes.leaderboardSyncFailure, 'sync failed', {'error': '$e'});
       return false;
     }
   }

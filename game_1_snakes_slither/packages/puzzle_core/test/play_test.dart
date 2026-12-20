@@ -75,6 +75,19 @@ void main() {
     expect(h, isNotNull);
   });
 
+  test('a bump does not pollute solution history for Hint', () {
+    final level = _lv(all, 21);
+    var a = Attempt.forLevel(level);
+    final blocked = a.board.snakes.keys.firstWhere(
+      (s) => a.play.sim.tapSnake(a.st, s).kind < 0 && a.play.sim.lockReason(a.st, s) == null,
+    );
+    a = a.tapSnake(blocked).attempt;
+    expect(a.history, isEmpty);
+    final h = a.nextHint(solution: level.solution)!;
+    final hid = h.snakeId != null ? a.play.lv.snakes[h.snakeId!].id : a.play.lv.mechs[h.obstacleId!].id;
+    expect(hid, level.solution.first);
+  });
+
   test('a bump is a Move, ticks counters and costs one heart', () {
     final level = _with(all, 'M007');
     var a = Attempt.forLevel(level);

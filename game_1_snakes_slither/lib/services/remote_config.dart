@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:puzzle_core/puzzle_core.dart' show AttemptRules;
+import 'package:puzzle_core/puzzle_core.dart' show AttemptRules, LogCodes;
 
 import '../logging/app_logger.dart';
 
@@ -58,7 +58,7 @@ class RemoteValues {
       if (d == null) continue;
       final v = _coerce(d, e.value);
       if (v == null) {
-        AppLogger.instance.warn('config', 'W-RC-001', 'bad remote value ignored', {
+        AppLogger.instance.warn('config', LogCodes.remoteConfigBadValue, 'bad remote value ignored', {
           'key': e.key,
           'value': '${e.value}',
         });

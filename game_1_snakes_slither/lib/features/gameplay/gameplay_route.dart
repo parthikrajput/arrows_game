@@ -5,7 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
-import '../../contracts/app_keys.dart';
+import 'package:intl/intl.dart' show DateFormat;
+
 import '../../contracts/view_models.dart';
 import '../../data/level_repository.dart';
 import '../../data/save_store.dart';
@@ -30,16 +31,7 @@ import 'game_bloc.dart';
 import 'play_tracker.dart';
 import 'tutorials.dart';
 import '../l10n_logic.dart';
-
-/// Rotating tips on the Level Failed popup.
-const failTips = [
-  'Tip: hold a snake to preview its path',
-  'Tip: free the snake that blocks the most others first',
-  'Tip: the Glow Firefly shows the next safe move',
-  'Tip: the Safety Shell Shield blocks your next 2 bonks',
-  'Tip: a curvy snake still leaves straight from its head',
-  'Tip: Retry is always free',
-];
+import '../meta/daily_route.dart';
 
 /// Loads a level and connects GameBloc to the gameplay screen and popups.
 class GameplayRoute extends StatelessWidget {
@@ -57,44 +49,65 @@ class GameplayRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.read<LevelRepository>();
+    final progress = context.read<ProgressCubit>();
+    // Never skip or auto-clear a broken level; offer a way out instead.
+    Widget unavailable() => Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.l10n.levelUnavailable),
+            TextButton(onPressed: () => context.go('/'), child: Text(context.l10n.home)),
+          ],
+        ),
+      ),
+    );
     final Level level;
     if (customLevel != null) {
       level = customLevel!;
     } else {
+      // A link can't skip ahead to a level the map hasn't opened yet.
+      if (!progress.state.isUnlocked(levelNumber)) return unavailable();
       try {
         level = repo.load(levelNumber);
       } catch (_) {
-        // Never skip or auto-clear a broken level; offer a way out instead.
-        return Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(context.l10n.levelUnavailable),
-                TextButton(onPressed: () => context.go('/'), child: Text(context.l10n.home)),
-              ],
-            ),
-          ),
-        );
+        return unavailable();
       }
     }
+    final daily = isDaily ? context.read<DailyCubit>() : null;
+    final dailyState = daily?.state;
     return BlocProvider(
       key: ValueKey(isDaily ? 'daily' : levelNumber),
       create: (c) => GameBloc(
         level: level,
         wallet: c.read<WalletCubit>(),
-        progress: c.read<ProgressCubit>(),
+        progress: progress,
         ads: c.read<AdsCubit>(),
         hasNextLevel: isDaily ? false : repo.exists(levelNumber + 1),
         guidedTaps: !isDaily && Tutorials.guidedTaps(level.number, c.read<TutorialCubit>().state),
         tracker: _trackerFor(c, level, isDaily: isDaily),
-        savesProgress: true,
+        // The Daily pays through the Daily and streak, never as a level.
+        savesProgress: !isDaily,
+        daily: daily,
+        startHearts: dailyState?.initialHearts ?? AttemptRules.startHearts,
+        boosterLevel: isDaily ? progress.state.nextLevel : null,
+        parMovesForThreeStars: dailyState?.modifier == DailyModifier.parMoves,
       ),
       child: _GameplayView(
         isDaily: isDaily,
         introType: isDaily ? null : repo.introducesMechanic(level.number),
       ),
     );
+  }
+}
+
+/// "20 Dec" in the player's language; English if that language's date
+/// names aren't loaded.
+String _shortDate(DateTime d, String locale) {
+  try {
+    return DateFormat('d MMM', locale).format(d);
+  } catch (_) {
+    return DateFormat('d MMM', 'en').format(d);
   }
 }
 
@@ -140,6 +153,9 @@ class _GameplayViewState extends State<_GameplayView> {
 
   bool _showGift = false;
   bool _winRecorded = false;
+
+  /// What today's Daily paid when it was won (shown on its result card).
+  DailyPayout? _dailyPayout;
 
   WinContext _winContext(LevelCompleteData r) => WinContext(
     level: r.level,
@@ -206,10 +222,20 @@ class _GameplayViewState extends State<_GameplayView> {
       );
       if (ok != true) return;
     }
+    _restartNow(bloc);
+  }
+
+  void _restartNow(GameBloc bloc) {
     _winRecorded = false;
     _showGift = false;
     _frames.start();
     bloc.add(const Restarted());
+  }
+
+  /// Back on a finished board leaves it, like the popup's map/home button.
+  void _leaveFinished(BuildContext context, GameStatus s) {
+    if (widget.isDaily) return context.go('/daily');
+    context.go(s == GameStatus.won ? '/map' : '/');
   }
 
   @override
@@ -241,7 +267,7 @@ class _GameplayViewState extends State<_GameplayView> {
           // Every win refreshes the backup copy of the save.
           context.read<SaveStore>().backup();
           if (widget.isDaily) {
-            context.read<DailyCubit>().completeDaily();
+            _dailyPayout = context.read<DailyCubit>().completeDaily();
           } else {
             context.read<AdsCubit>().recordWin(_winContext(s.result!));
           }
@@ -264,6 +290,8 @@ class _GameplayViewState extends State<_GameplayView> {
             if (didPop) return;
             if (s.status == GameStatus.secondChance) {
               bloc.add(const ReviveDeclined());
+            } else if (s.status == GameStatus.won || s.status == GameStatus.failed) {
+              _leaveFinished(context, s.status);
             } else if (s.status == GameStatus.paused) {
               bloc.add(const Resumed());
             } else {
@@ -293,7 +321,7 @@ class _GameplayViewState extends State<_GameplayView> {
                     BoosterButtonData(
                       booster: b,
                       count: wallet.count(b),
-                      locked: !Economy.isUnlocked(b, lv),
+                      locked: !Economy.isUnlocked(b, bloc.boosterLevel),
                       unlockLevel: Economy.unlockLevel[b]!,
                       used: a.usesOf(b),
                       cap: AttemptRules.boosterCap[b]!,
@@ -388,7 +416,7 @@ class _GameplayViewState extends State<_GameplayView> {
           key: ValueKey('sc-${s.attempt.adRevives}-${s.attempt.refills}'),
           data: SecondChanceData(
             adAvailable: ads.rewardedReady,
-            adUsedForLevel: progress.adReviveUsed.contains(lv),
+            adUsedForLevel: bloc.adReviveUsed,
             refillsLeft: s.attempt.refillsLeft,
             refillCost: AttemptRules.refillCost,
             coins: wallet.coins,
@@ -402,8 +430,8 @@ class _GameplayViewState extends State<_GameplayView> {
         return LevelFailedPopup(
           level: widget.isDaily ? null : lv,
           moves: s.attempt.moves,
-          tip: context.l10n.failTips[(lv + s.attempt.moves) % failTips.length],
-          onRetry: () => bloc.add(const Restarted()),
+          tip: context.l10n.failTips[(lv + s.attempt.moves) % context.l10n.failTips.length],
+          onRetry: () => _restartNow(bloc),
           onHome: () => context.go(widget.isDaily ? '/daily' : '/'),
         );
       case GameStatus.won:
@@ -412,32 +440,32 @@ class _GameplayViewState extends State<_GameplayView> {
           final now = time.clock.now();
           final dailyState = context.read<DailyCubit>().state;
           final streakState = context.read<StreakCubit>().state;
-          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          final stamped = '${now.day} ${months[now.month - 1]}';
-          final reward = streakState.todayReward;
+          final day = DateTime.tryParse(dailyState.dayKey) ?? now;
+          final stamped = _shortDate(day, Localizations.localeOf(context).toLanguageTag());
           final r = s.result!;
+          final (h, m) = DailyRoute.untilMidnight(now);
 
-          final tomorrow = DateTime(now.year, now.month, now.day + 1);
-          final diff = tomorrow.difference(now);
-          final nextTime = '${diff.inHours} h ${diff.inMinutes % 60} m';
-
-          final nextDay = streakState.currentDay >= 7 ? 1 : streakState.currentDay + 1;
+          // The streak has already moved on to tomorrow when this shows, so
+          // the day just cleared comes from what the win paid.
+          final paid = _dailyPayout;
+          final cleared = paid?.streak;
+          final nextDay = streakState.currentDay;
           final nextReward = StreakState.ladder[(nextDay - 1).clamp(0, 6)];
           final nextBooster = nextReward.booster != null ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!)) : '';
           final tomorrowRewardText = context.l10n.tomorrowReward(nextBooster, nextReward.coins, nextDay);
 
           return DailyResultPopup(
             data: DailyResultData(
-              dayTitle: '${dailyState.dayKey} · ${context.l10n.modifierName(dailyState.modifier)}',
+              dayTitle: DailyRoute.dayTitle(day, dailyState.modifier, context.l10n),
               stampedDate: stamped,
               stars: r.stars,
               moves: s.attempt.moves,
               parMoves: s.level.parMoves,
-              clearCoins: 100,
-              streakDay: streakState.currentDay,
-              streakCoins: reward.coins,
+              clearCoins: paid?.clearCoins ?? 0,
+              streakDay: cleared?.day ?? streakState.currentDay,
+              streakCoins: cleared?.coins ?? 0,
               tomorrowRewardText: tomorrowRewardText,
-              nextDailyTimeLeft: nextTime,
+              nextDailyTimeLeft: context.l10n.hoursMinutes(h, m),
             ),
             onCollect: () => context.go('/daily'),
           );

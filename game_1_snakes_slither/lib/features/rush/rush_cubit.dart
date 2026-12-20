@@ -130,8 +130,30 @@ class RushState extends Equatable {
 /// A blocked tap is a soft wobble and costs nothing. The round is timed
 /// from the clock, so a slow frame never adds time.
 class RushCubit extends Cubit<RushState> {
-  RushCubit({required int level, required this.wallet, required this.clock, this.onTrack})
+  RushCubit({required int level, required this.wallet, required this.clock, this.onTrack, this.onFinish})
     : super(_start(level));
+
+  /// Told once when the round ends (paid, skipped or timed out).
+  final void Function()? onFinish;
+
+  /// Set while the app is in the background: the clock stands still.
+  DateTime? _pausedAt;
+
+  /// App went to the background (a call, the home button): stop the clock.
+  void pause() {
+    final running = state.phase == RushPhase.countdown || state.phase == RushPhase.playing;
+    if (running && _pausedAt == null) _pausedAt = clock.now();
+  }
+
+  /// Back in front: the time away is added to the start, so none is lost.
+  void resume() {
+    final p = _pausedAt;
+    if (p == null) return;
+    _pausedAt = null;
+    final away = clock.now().difference(p);
+    if (_countdownAt != null) _countdownAt = _countdownAt!.add(away);
+    if (_startedAt != null) _startedAt = _startedAt!.add(away);
+  }
 
   static RushState _start(int level) {
     final b = RushRules.board(level);
@@ -154,6 +176,7 @@ class RushCubit extends Cubit<RushState> {
 
   /// Called every frame or so by the screen.
   void tick() {
+    if (_pausedAt != null) return;
     final now = clock.now();
     switch (state.phase) {
       case RushPhase.countdown:
@@ -222,5 +245,6 @@ class RushCubit extends Cubit<RushState> {
       'skipped': skipped,
     });
     emit(state.copyWith(phase: RushPhase.done, msLeft: msLeft, paid: pay, skipped: skipped, motion: () => null));
+    onFinish?.call();
   }
 }

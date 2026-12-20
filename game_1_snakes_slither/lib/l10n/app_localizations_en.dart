@@ -1589,4 +1589,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get boardTip500 => 'Beat the Mongoose King!';
+
+  @override
+  String get trophyBronze => '🥉 Bronze Coil';
+
+  @override
+  String get trophySilver => '🥈 Silver Coil';
+
+  @override
+  String get trophyGold => '🥇 Gold Coil';
+
+  @override
+  String get trophyPlatinum => '💎 Platinum Coil';
+
+  @override
+  String get trophyDiamond => '👑 Diamond Coil';
+
+  @override
+  String hoursMinutesLeft(int hours, int minutes) {
+    return '${hours}h ${minutes}m left';
+  }
+
+  @override
+  String hoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes m';
+  }
+
+  @override
+  String get leaderboardError => 'Unable to load global leaderboard.';
+
+  @override
+  String get leaderboardEmpty => 'No scores yet. Clear a level to claim #1!';
+
+  @override
+  String get yourRank => 'Your Rank';
+
+  @override
+  String get restoredFromBackup => 'Your progress was restored from a backup.';
+
+  @override
+  String get nothingToRestore => 'No purchases to restore.';
+
+  @override
+  String get startupFailed =>
+      'The game could not start. Please close it and try again.';
+
+  @override
+  String get refresh => 'Refresh';
 }
