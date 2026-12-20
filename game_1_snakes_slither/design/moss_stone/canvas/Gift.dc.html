@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gift Basket</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@500;700&family=Source+Serif+4:wght@700&display=swap">
+<style>
+body{margin:0}
+@keyframes fill{from{width:4%}70%{width:84%}90%,to{width:100%}}
+@keyframes dot{0%,60%,to{opacity:1}30%{opacity:.2}}
+@keyframes tw{0%,to{opacity:.95}50%{opacity:.25}}
+@keyframes halo{0%,to{opacity:.95}50%{opacity:.45}}
+@keyframes sway{0%,to{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.fill{animation:fill 3s ease-out infinite}
+.dot{animation:dot 1.2s ease-in-out infinite}
+.tw{animation:tw 2.6s ease-in-out infinite}
+.halo{animation:halo 2.4s ease-in-out infinite}
+.sway{animation:sway 5s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.fill,.dot,.tw,.halo,.sway{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F3F1E9; font-family: 'Roboto', sans-serif; font-weight: 500; color: #4B4726">
+<img src="./img/lt-floor.webp" alt="" style="position: absolute; left: 0; top: 0; width: 390px; height: 844px">
+<div style="position: absolute; left: 26px; top: 226px; width: 338px; height: 432px; box-sizing: border-box; border-radius: 22px; border: 3px solid transparent; background: linear-gradient(rgba(250,248,240,.6), rgba(250,248,240,.6)), url(./img/lt-paper.webp) center / 100% 100% padding-box, linear-gradient(170deg, #F7E3AC, #C9973F 38%, #F0D48C 62%, #A87428) border-box; box-shadow: 0 14px 34px rgba(60,48,20,.42)"><span aria-hidden="true" style="position: absolute; inset: 7px; border: 1px solid rgba(176,134,62,.5); border-radius: 14px; pointer-events: none"></span></div><div style="position: absolute; left: 0px; top: 207px; width: 390px"><div style="display: flex; align-items: center; justify-content: center; gap: 7px; height: 34px; box-sizing: border-box; padding: 0 16px; border-radius: 17px; border: 1.5px solid transparent; background: linear-gradient(#FBF7EA, #EBE3CE) padding-box, linear-gradient(170deg, #F7E3AC, #C9973F 38%, #F0D48C 62%, #A87428) border-box; box-shadow: 0 2px 6px rgba(90,70,30,.2); font-size: 16px; line-height: 20px; white-space: nowrap; color: #4B4726; width: 124px; margin: 0 auto; height: 38px; font-size: 18px; font-weight: 700">Level 40</div></div><div style="position: absolute; left: 26px; top: 226px; width: 338px; height: 432px; box-sizing: border-box; padding: 42px 28px 0; display: flex; flex-direction: column; align-items: center; gap: 13px">
+<h1 style="margin: 0; font-family: 'Source Serif 4', serif; font-weight: 700; font-size: 28px; line-height: 34px; text-align: center; color: #4B4726">Jungle Gift Basket</h1><svg aria-hidden="true" width="170" height="19" viewBox="0 0 180 20" style="display: block"><path d="M0 10h54l4 .5-4 .5zM180 10h-54l-4 .5 4 .5z" fill="#B58A3E" stroke="#B58A3E" stroke-width=".700"/><path d="M90 2l4 8-4 8-4-8z" fill="#B58A3E"/><path d="M84 10q-7-9-14-3 1 5 6 3M96 10q7-9 14-3-1 5-6 3M72 10q-8 5-14 0M108 10q8 5 14 0" fill="none" stroke="#B58A3E" stroke-width="1.400" stroke-linecap="round"/></svg><div style="position: relative; display: flex; justify-content: center; width: 200px; height: 156px"><div aria-hidden="true" style="position: absolute; left: -24px; top: -44px; width: 248px; height: 248px; background: radial-gradient(closest-side, rgba(255,206,96,.6), rgba(255,206,96,0))"></div><img src="./img/hgift.webp" alt="" style="display: block; width: 156px; height: 156px; flex: none; position: relative; filter: drop-shadow(0 10px 8px rgba(90,60,16,.35))"></div><div style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 19px; background: linear-gradient(#DDD5BC, #E9E2CD); box-shadow: inset 0 1px 3px rgba(90,74,36,.35); font-size: 19px; line-height: 24px; white-space: nowrap"><img src="./img/hcoin.webp" alt="" style="display: block; width: 25px; height: 25px; flex: none">150<img src="./img/px-hammer.webp" alt="" style="display: block; width: 28px; height: 28px; flex: none; margin-left: 12px">1</div><button style="width: 100%; height: 58px; box-sizing: border-box; padding: 0; display: block; border-radius: 29px; border: 3px solid transparent; background: linear-gradient(#0B4A2C, #0B4A2C) padding-box, linear-gradient(170deg, #F7E3AC, #C9973F 38%, #F0D48C 62%, #A87428) border-box; box-shadow: 0 6px 14px rgba(70,58,26,.4); cursor: pointer"><span style="width: 100%; height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 11px; border-radius: 29px; background: radial-gradient(60% 55% at 50% 0%, rgba(190,240,200,.5), rgba(190,240,200,0)), radial-gradient(120% 80% at 50% 120%, #37A067, rgba(55,160,103,0) 60%), linear-gradient(#1F8050, #0D5634 55%, #0B4A2C); box-shadow: inset 0 2px 3px rgba(255,255,255,.45), inset 0 -2px 6px rgba(0,30,14,.6); color: #FBE9BC; font-family: 'Roboto', sans-serif; font-weight: 500; font-weight: 700; font-size: 24px; line-height: 30px; white-space: nowrap; text-shadow: 0 2px 2px rgba(0,32,16,.7)">Collect</span></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
