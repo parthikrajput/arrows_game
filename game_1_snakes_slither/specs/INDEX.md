@@ -17,17 +17,20 @@ Group | File Path | Description | Status
 |---|---|---|---|
 | gameplay | specs/gameplay/core-concept-and-rules.md | Core puzzle rules, board/snake models, turn resolution pipeline, and win/fail/stars logic | Implemented |
 | gameplay | specs/gameplay/level-progression-0001-0500.md | 500-level progression architecture, tiers, 10-level block patterns, FTUE onboarding, and L500 Finale | Implemented |
-| gameplay | specs/gameplay/obstacle-catalog-phase-1.md | Catalog of 49 jungle mechanics (M001–M049) and Phase 1 Finale with collision, hammer, and solver rules | Implemented |
+| gameplay | specs/gameplay/obstacle-catalog-phase-1.md | Catalog of 49 jungle mechanics (M001–M049) and Phase 1 Finale with collision, hammer, and solver rules | Draft |
 | economy | specs/economy/boosters-coins-shop.md | Boosters, coins inflow/outflow, Gift Baskets, Golden Slither Rush, Lucky Lily Wheel, Shop, ads, and VIP | Implemented |
 | meta | specs/meta/daily-challenge-and-streak.md | Daily Jungle Puzzle, 7 weekday modifiers, silhouettes, 7-day streak ladder, Saver Leaf, and leaderboards | Implemented |
-| ui | specs/ui/ui-ux-screens.md | Design tokens, color-blind palette, responsive layout rules, and wireframes for all 18 screens and dialogs | Implemented |
+| ui | specs/ui/design-system-moss-stone.md | Light Moss and Natural Stone design system: colours, gradients, type, shapes, shadows, motion, shared widgets, and old-to-new token map | Draft |
+| ui | specs/ui/art-assets-moss-stone.md | Art style, Pip and snake rules, obstacle materials, full asset list, export rules, and size budgets | Draft |
+| ui | specs/ui/obstacle-look-moss-stone.md | Look, states, markers, intro texts, and checks for all 49 Phase 1 obstacles in the new style | Draft |
+| ui | specs/ui/ui-ux-screens.md | Layout, states, and checks for every Phase 1 screen and popup in the new look | Draft |
 | tech | specs/tech/frontend-implementation-and-qa.md | Flutter architecture, pure-Dart puzzle_core engine, BLoCs, CustomPainter renderer, persistence, and QA matrix | Implemented |
 | tech | specs/tech/analytics.md | Product analytics for GA4: question list, event and user-property inventory, consent hold, custom definitions checklist | Implemented |
 | audio | specs/audio/sound-effects.md | Audio engine, audioplayers setup, jungle ASMR sound effects, music loops, ducking, and audio QA checklist | Implemented |
 | tech | specs/tech/logging-and-error-tracking.md | AppLogger ring buffer and file sink, Crashlytics, tap tracing, deterministic replay, and problem reporting | Implemented |
 | tech | specs/tech/performance-optimization.md | 60 fps low-tier performance budgets, on-demand Ticker, static layer caching, device tiers, and perf monitor | Implemented |
-| tech | specs/tech/splash-and-instant-launch.md | Instant launch pipeline with zero loading screens, native Android/iOS splash, and Jungle Dawn intro | Implemented |
-| ui | specs/ui/vfx-and-juice.md | Particle, shake, flash and trail effects with tier limits, per-event effect catalog, and VFX QA checklist | Implemented |
+| tech | specs/tech/splash-and-instant-launch.md | Instant launch pipeline, native Android/iOS splash, and light paper intro with medallion, Pip, and loading bar | Draft |
+| ui | specs/ui/vfx-and-juice.md | Particle, glow, and shake effects for the light look, with tier limits, per-event effect list, and checklist | Draft |
 | gameplay | specs/gameplay/phase-2-scope-and-rules.md | Pinch-zoom and pan, diagonal snakes, 3 layers, push physics, sunbeams, and Remote Config rollout | Draft |
 | gameplay | specs/gameplay/level-progression-0501-1000.md | Levels 501–1000 progression, P2-A/P2-B tiers, zoom onboarding (L501–510), and L1000 Finale | Draft |
 | gameplay | specs/gameplay/obstacle-catalog-phase-2.md | Catalog of 49 mechanics (M051–M099), push blocks, periodic gates, beams, and L1000 boss rules | Draft |

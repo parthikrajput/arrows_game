@@ -1,27 +1,24 @@
-Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, phase_1/07_FRONTEND_IMPLEMENTATION_AND_QA.md
+Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, phase_1/07_FRONTEND_IMPLEMENTATION_AND_QA.md, design/moss_stone/ (approved Splash). Depends on: specs/ui/design-system-moss-stone.md, specs/ui/art-assets-moss-stone.md.
 
-# Spec: Splash and Instant Launch ("Jungle Dawn")
+# Spec: Splash and Instant Launch ("Paper Garden" intro)
 
 ## Status
-Implemented
+Draft
 
 ## Type
-New Feature
+Improvement
 
 ## Goal
-Implement instant application startup for Snakes Slither with zero loading screens, native Android/iOS system splash handoff, and the game-themed "Jungle Dawn" Flutter intro animation, achieving Time-To-Interactive <= 600 ms on mid-tier devices.
+Keep the instant start (Home ready in 600 ms or less on a mid-tier phone) and give the launch the new light look: paper background, gold medallion, Pip waking up, game name and a gold loading bar.
 
 ## Current State
-Design documented in ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06, and phase_1/07, not yet implemented.
-- State on 2026-10-31: Not built: no native splash setup and no Jungle Dawn intro in lib/.
-- Old pattern of a Flutter loading route with a progress bar is abolished.
-- System draws initial pixels immediately via Android 12 SplashScreen API and iOS `LaunchScreen.storyboard`.
-- Flutter first frame IS Home (or Age Gate on fresh install).
-- "Jungle Dawn" intro animation plays on top of a fully laid out, tappable Home screen with 0 ms added to interactivity.
-- Full intro runs 1,200 ms on the day's first cold start; short intro runs 450 ms thereafter; 150 ms crossfade for Reduce Motion.
+- Instant start is built: early engine start, system splash, first frame is Home, tap catcher, jank guard.
+- The launch still uses the old dark "Jungle Dawn" look: dark green `#12301F`, leaves that open, sun rays, letters that pop in, a tagline.
+- The new Splash is approved: `design/moss_stone/screens/splash.webp`.
+- The shared launch standard says no loading screen may make the player wait. The approved Splash has a loading bar. Section 5 keeps both: the bar is part of the animation and never adds waiting time.
 
 ## Proposed Change
-Implement the native startup components, early engine initialization, and the "Jungle Dawn" intro engine:
+Implement the native startup components, early engine initialization, and the "Paper Garden" intro:
 
 ### 1. Launch Budgets
 | Metric | Low Tier (Redmi 9A, 2 GB) | Mid Tier (Galaxy A14 / Redmi Note 12) | High Tier (Pixel 8 / Galaxy S23) |
@@ -39,7 +36,7 @@ Implement the native startup components, early engine initialization, and the "J
 ### 2. Native Android Launch Architecture (Kotlin)
 - **Dependencies:** `androidx.core:core-splashscreen:1.0.1`.
 - **System Theme:**
-  - `windowSplashScreenBackground`: `@color/splash_bg` (`#FF12301F`, `splashCanopy`).
+  - `windowSplashScreenBackground`: `@color/splash_bg` (`#FFF3F1E9`, `paper`).
   - `windowSplashScreenAnimatedIcon`: `@drawable/splash_mark` (vector on API 23–30, AVD on API 31+). Duration <= 700 ms.
   - `postSplashScreenTheme`: `@style/Theme.Game.Normal` with identical window background color.
 - **Early Engine Boot (`GameApp.kt`):**
@@ -54,12 +51,12 @@ Implement the native startup components, early engine initialization, and the "J
 
 ### 3. Native Animated Vector Drawable (AVD)
 - Canvas: 288x288 dp viewport, artwork contained within the central 192 dp circle.
-- Silhouette: Pip coiled into a ring with a leaf hat. Outer silhouette remains static while secondary parts animate.
+- Picture: Pip's coil and head in flat emerald (`#1F8050`, `#0D5634`), cream belly (`#F8F5EA`), amber eyes (`#D99A1C`), inside a gold ring (`#C9973F`). At most 6 colours. No hat. The outer shape does not move.
 - Timeline (<= 600 ms):
   - 0–200 ms: Eyelids open via path morph.
   - 200–380 ms: Tongue flicks out and back.
-  - 300–600 ms: Leaf hat tilts 0° -> -8° -> 0°.
-- Rest pose (eyes open, tongue in, hat straight) exactly matches Flutter frame 0.
+  - 300–600 ms: A soft light passes once along the gold ring.
+- The rest pose (eyes open, tongue in) has the same place and size as the medallion in Flutter frame 0. Android always puts the system splash mark in the centre of the screen, so frame 0 shows the medallion in the centre too. It then moves up to its final place.
 
 ### 4. Flutter Startup Pipeline (`main()`)
 1. **Pre-`runApp` (strictly <= 50 ms):**
@@ -72,24 +69,50 @@ Implement the native startup components, early engine initialization, and the "J
    - *Stage A (Light, post-frame callback):* Attach Crashlytics to buffered errors; activate cached Remote Config values; listen to IAP purchase stream; record `StartupTrace`.
    - *Stage B (Heavy, runs after intro completes or at 1,500 ms):* UMP consent update; MobileAds initialization and ad preload; Remote Config background fetch (applies next session); Home audio and music preload; silent `games_services` sign-in; next-level data prefetch.
 
-### 5. "Jungle Dawn" Intro Timeline (Game 1)
-- **Intro Modes:**
-  - *Full (1,200 ms):* Played on fresh install and on the first cold start of each local calendar day (`dayKey`).
-  - *Short (450 ms):* Played on subsequent cold starts during the same day. Omits rays, leaf bursts, and letter staggers.
-  - *Fade (150 ms):* Clean crossfade from `splashCanopy` to Home when Reduce Motion is enabled.
-- **Full Mode Timeline Tracks (1,200 ms):**
-  - `uncoil` (0–380 ms): Pip's coiled body unrolls into an S-curve, travelling along a pre-built vector track to Pip's perch beside the logo (`easeInOutCubic`).
-  - `canopyFront` (120–700 ms): Front deep-green foliage splits and slides off-screen left and right (`easeInOutCubic`).
-  - `canopyMid` (160–760 ms): Mid-canopy foliage slides outward with parallax (`easeInOutCubic`).
-  - `dawn` (200–900 ms): Background color transitions from `splashCanopy` (`#12301F`) to `bgSage` (`#E8F5E9`).
-  - `rays` (350–1,000 ms): 3 diagonal sunbeams sweep across the scene with additive blending.
-  - `play` (380–600 ms): Primary Play button pops in at its final position (`easeOutBack`). Light haptic pulse at 600 ms.
-  - `leafBurst` (600–900 ms): Burst of green leaf particles erupts from the Play button (12/24/40 particles by tier).
-  - `wordmark` (420–820 ms): "SNAKES SLITHER" letters pop in with 30 ms stagger.
-  - `subtitle` (700–1,000 ms): Localized tagline fades into position.
-  - `settle` (900–1,200 ms): Pip blinks; ambient dew sparkles glint on leaves.
-- **First Run Behavior:**
-  - Full intro runs; at 380–600 ms, the Age Gate card slides up from the bottom instead of the Play button. Pip perches atop the card.
+### 5. Intro: "Paper Garden"
+The class keeps its name (`JungleDawnIntro`) so the routes and tests do not change.
+
+**Layout (390 × 844 dp)**
+| Part | Place | Details |
+|---|---|---|
+| Paper | full screen | `paper` colour + paper picture + corner ferns |
+| Medallion | 300 × 259 at (45, 148) | Gold ring with laurel leaves |
+| Pip | 197 × 217 at (96, 150) | `rise` clip: wakes and lifts his head |
+| Game name | 270 × 97 at (60, 436) | Picture. Spoken label "Snakes Slither" |
+| Loading bar | 184 × 15 at (103, 762) | Track `#5E431A` to `#86642D`, fill `kProgress`, corner 8 |
+| "LOADING..." | centred, y 785 | Serif 13 / 18, `bronze`, translated |
+
+No tagline, no leaves in front, no sun rays, no other decoration.
+
+**Modes**
+| Mode | When | Length |
+|---|---|---|
+| Full | First start ever, and first cold start of each day | 1,200 ms |
+| Short | Other cold starts on the same day | 450 ms |
+| Fade | Reduce Motion | 150 ms |
+
+**Full mode timeline**
+| Track | Time | What happens |
+|---|---|---|
+| `medal` | 0–250 ms | Medallion moves from the screen centre up to its final place and grows to full size; the flat mark fades into the picture in the first 120 ms |
+| `rise` | 0–900 ms | Pip lifts his head (the clip is played faster to fit) |
+| `title` | 150–500 ms | Game name fades in and moves up 8 dp |
+| `bar` | 100–1,000 ms | The bar fills from 0 to 100% |
+| `dots` | 100–1,000 ms | Dots after "LOADING" change every 300 ms |
+| `leave` | 1,000–1,200 ms | Medallion, name and bar fade; Home's Pip, tiles and PLAY NOW fade in on the same paper |
+
+- **Short:** medallion and name are already in place, the bar fills in 300 ms, then the 150 ms change to Home. Pip shows his still picture.
+- **Fade:** still picture, then a 150 ms change to Home. No moving bar.
+- One light haptic when PLAY NOW appears. No sound is needed.
+
+**Pictures for frame 0:** decoding of `paper`, `medallion`, `still_rise` and `title` starts right after `runApp`. Frame 0 uses the flat paper colour and the flat mark (drawn in code), so it never waits for a picture. Each picture fades in when it is ready.
+
+**The loading bar**
+- It follows the animation clock only. It does not measure real loading.
+- Home is already built and can be tapped under it. The bar never makes the intro longer. If loading is slow, the system splash stays, not the bar.
+- If the intro is skipped, the bar jumps to full and fades.
+
+**First run:** the same full intro, then the Age Gate card comes up from the bottom in place of Home's buttons.
 
 ### 6. Interactive Tap Catcher & Skip Mechanics
 - `IntroTapCatcher` covers the viewport while the intro runs:
@@ -106,45 +129,52 @@ All items initialized with status **"Not run"**:
 - SPL-01: Cold start from launcher displays system splash immediately with zero white/black flashes.
 - SPL-02: Cold start TTID measured within budgets across low, mid, and high reference devices.
 - SPL-03: Warm and hot starts restore Home in <= 300 ms without replaying intro.
-- SPL-04: Frame 0 screenshot matches system splash screenshot within 1 dp position and 2% scale.
+- SPL-04: In frame 0 the medallion is within 1 dp and 2% size of the system splash mark, on the same paper colour.
 - SPL-05: Native splash handoff executes 120 ms fade with GPU blur on API 31+.
-- SPL-06: Full "Jungle Dawn" intro follows timeline timings and lands on exact Home layout.
-- SPL-07: Second cold start of the day plays the 450 ms short intro without particles.
+- SPL-06: The full intro follows the timeline and ends exactly on the Home layout.
+- SPL-07: Second cold start of the day plays the 450 ms short intro with Pip's still picture.
 - SPL-08: Tapping Play button at 100 ms, 300 ms, or 600 ms launches the level without lost taps.
 - SPL-09: Tapping elsewhere or pressing Back skips intro in <= 120 ms without exiting app.
 - SPL-10: First run ends intro on Age Gate; UMP consent form displays only after Age Gate submission.
 - SPL-11: OS "Remove animations" or in-game Reduce Motion triggers 150 ms fade mode.
 - SPL-12: Airplane mode cold start matches online launch timings.
 - SPL-13: Logcat verifies Remote Config fetch, ads, audio, and leaderboards defer past frame 1.
-- SPL-14: Low-tier intro achieves 60 fps with jank < 1% and particles clamped to <= 12.
+- SPL-14: Low-tier intro achieves 60 fps with jank < 1%; if the `rise` clip cannot keep up, the still picture is used.
 - SPL-15: 120 Hz displays render intro at 120 fps with identical total duration.
 - SPL-16: Simulated startup delay triggers jank guard skip and logs `W-PERF-005`.
 - SPL-17: Backgrounding app at 300 ms and resuming immediately jumps to Home end state.
 - SPL-18: Rotating or resizing during intro completes intro and relayouts Home.
 - SPL-19: Corrupt save file restores backup and displays notification after intro completes.
 - SPL-20: Exceptions thrown in first 200 ms are buffered and transmitted to Crashlytics.
-- SPL-21: System status/nav icons start light on dark canopy and transition to dark on sage.
+- SPL-21: Status and navigation bar icons are dark from the first pixel to Home, with no change.
 - SPL-22: Photosensitivity review confirms zero regions flashing > 3 times per second.
-- SPL-23: Gujarati and Hindi subtitles render correctly under vector wordmark.
-- SPL-24: Intro painter is disposed after 1,200 ms; idle Home produces 0 extra frames.
+- SPL-23: The word "LOADING" shows correctly in Gujarati and Hindi.
+- SPL-24: The intro and its pictures are removed after it ends.
+- SPL-25: With the loading bar on, time to a usable Home is the same as with it off (within 20 ms).
+- SPL-26: A phone in dark mode shows the same light splash, with no dark flash.
 
 ## Affected Files
-- `android/app/src/main/kotlin/com/studio/snakesslither/GameApp.kt` (to be created)
-- `android/app/src/main/kotlin/com/studio/snakesslither/MainActivity.kt` (to be created)
-- `android/app/src/main/kotlin/com/studio/snakesslither/SplashExit.kt` (to be created)
-- `android/app/src/main/res/drawable-v31/splash_mark.xml` (to be created)
-- `lib/intro/intro_controller.dart` (to be created)
-- `lib/intro/intro_timeline.dart` (to be created)
-- `lib/intro/game_intro_painter.dart` (to be created)
-- `lib/intro/intro_tap_catcher.dart` (to be created)
-- `tools/intro/svg_to_dart.dart` (to be created)
+- `android/app/src/main/res/values/` colours and splash theme (`splash_bg`, dark status bar icons), and `values-night` if present (same light values)
+- `android/app/src/main/res/drawable/splash_mark.xml`, `drawable-v31/splash_mark.xml`
+- `ios/Runner/Base.lproj/LaunchScreen.storyboard`
+- `lib/ui/intro/jungle_dawn.dart`
+- `lib/l10n/app_en.arb`, `app_gu.arb`, `app_hi.arb` ("Loading")
+- `test/intro_test.dart`
+- No change: `GameApp.kt`, `MainActivity.kt`, `SplashExit.kt`, tap catcher, jank guard
+
+## Design
+- Screens affected: Splash, the change to Home, and the Age Gate on first run.
+- Reference: `design/moss_stone/screens/splash.webp`, `design/moss_stone/canvas/Main.dc.html`.
+- Platform differences: iOS has a still launch screen (no moving mark). Android 12 and later has the animated mark.
 
 ## Risks
-- Vector path extraction: vector SVG conversion to Dart paths must exactly mirror Android vector drawable coordinates.
-- System bar theme switching: contrast of status bar icons must cleanly flip when background luminance transitions from dark green to light sage.
+- The `rise` clip may not be decoded in time. Show the still picture until it is. Never wait for it.
+- A 1,200 ms bar is short. Players may not notice it. Making it longer would break the launch standard.
+- The system splash mark is flat and the medallion is detailed. The 120 ms fade must hide the difference.
 
 ## Open Questions
-- None. Launch architecture, Android Kotlin integration, and "Jungle Dawn" timeline are defined in SPLASH_AND_INSTANT_LAUNCH.md.
+1. **Loading bar.** This spec treats it as part of the animation (see section 5). Is that fine?
+2. `SPLASH_AND_INSTANT_LAUNCH.md` §7 (shared by all four games) still describes the old dark intro for this game. Update it when this spec is approved?
 
 ## Implementation Notes
 - 2026-11-01: Done: GameApp.kt starts the engine and Dart in Application.onCreate with tier and start time args; MainActivity installs the SplashScreen API splash (splash_bg #12301F, splash_mark), holds it until Flutter's first frame (4 s cap), reportFullyDrawn, SplashExit 120 ms fade with blur on API 31+; Flutter "Jungle Dawn" intro (lib/ui/intro/jungle_dawn.dart): full / short / fade modes, tap catcher letting Play through, Back and other taps skip in ≤120 ms, jank guard (W-PERF-005), cold-start TTID check (W-PERF-004), system bar style switch.
@@ -154,3 +184,4 @@ All items initialized with status **"Not run"**:
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
+- 2026-12-20 | Launch look changed from dark "Jungle Dawn" to the light paper Splash with medallion, Pip and loading bar; speed limits unchanged; status back to Draft | New approved design | user

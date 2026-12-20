@@ -3,7 +3,7 @@ Source docs: phase_1/03_OBSTACLE_CATALOG_PHASE_1.md, ../../SHARED_CORE_STANDARD.
 # Spec: Phase 1 Obstacle Catalog (Mechanics M001–M049 and Finale)
 
 ## Status
-Implemented
+Draft
 
 ## Type
 New Feature
@@ -111,6 +111,9 @@ The CI validator enforces the combo rules of phase_1/03 §4:
 - Banned: lane loops (the same cell + direction visited twice).
 - Recommended: M041 Chameleon with M005 / M030 / M033; M019 Plate with M037 Mud; M049 with M026 and M020.
 
+### 6. Look
+The rules above stay exactly as built. How each obstacle looks, its states and its markers are in `specs/ui/obstacle-look-moss-stone.md`. That spec replaces the "Visual" lines of phase_1/03. Two looks changed there: the Pressure Stone (M019) gate is a stone door, not a vine curtain, and the Mongoose (M049) sits on a stone plate, without crossed arms.
+
 ## Affected Files
 - `packages/puzzle_core/lib/src/mechanics/mechanic.dart` (to be created)
 - `packages/puzzle_core/lib/src/mechanics/registry.dart` (to be created)
@@ -134,3 +137,4 @@ The CI validator enforces the combo rules of phase_1/03 §4:
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-10-31 | §5 ban rules replaced with the combo table of phase_1/03 §4 (the old list did not match the source doc) | Review | user
+- 2026-12-20 | Added section 6: the look of all 49 obstacles is now in obstacle-look-moss-stone.md; no rule changed and no rule code to change; status back to Draft | New approved design | user
