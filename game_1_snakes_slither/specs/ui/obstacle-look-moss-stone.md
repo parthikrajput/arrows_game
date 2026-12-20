@@ -91,7 +91,7 @@ A marker is a round badge with a gold edge. Size 43% of a cell, and never under 
 #### Special snakes
 | Id | Look | States | Picture |
 |---|---|---|---|
-| M003 Frost Coil | Clear pale-blue ice block round the snake, ice count | Each neighbour out: one crack · free: ice breaks | L31, L161 |
+| M003 Frost Coil | Pale, clear ice over the snake's cells. The snake stays fully visible, its colour does not fade. Ice count | Each neighbour out: one crack · free: ice breaks | L31, L161 |
 | M011 Vine-Tied Twins | Three green vine loops with leaves on each snake, twin number | Both leave: vines fall | L131 |
 | M012 Sleepy Python | Closed eyes, "Zz" badge | Asleep · awake (eyes open, no badge) | No picture |
 | M017 Restless Caterpillar | Countdown badge | 1 to N · at 0 a heart is lost and the count starts again | L401, L491 |

@@ -114,18 +114,18 @@ Why the change: cream text on the canvas sage measures 1.9 to 2.9:1. Our rule is
 Colour is never the only sign. Hard also shows the word "Hard"; a blocked path also shows a cross; a lost heart is also empty.
 
 #### 2.7 Snake colours
-| Id | Body | Dark | Light | Pattern | Tag in colour-blind mode |
+| Id | Body | Dark | Light | Pattern (looks like) | Tag in colour-blind mode |
 |---|---|---|---|---|---|
-| `red` | `#C23322` | `#3A0705` | `#D9713F` | Polka dots | ● |
-| `green` | `#57A136` | `#153A12` | `#C3CF62` | Leaf veins | leaf |
-| `blue` | `#2F7FC4` | `#08224A` | `#8CC6EC` | Cross stripes | ≡ |
-| `yellow` | `#DDA22C` | `#54300A` | `#F3D97C` | Zigzag | bolt |
-| `purple` | `#7A4CBB` | `#210D4A` | `#BB97E6` | Diamonds | ◆ |
-| `orange` | `#CF5A0E` | `#4C1A04` | `#F0AE58` | Rings | ◎ |
-| `pink` | `#BD3A69` | `#460C28` | `#EB9AB5` | Tiny hearts | heart |
-| `teal` | `#128A80` | `#042F30` | `#7CD2C4` | Chevrons | ➤ |
+| `red` | `#D02A22` | `#5A0808` | `#F0745A` | Polka dots: round dark spots, left and right in turn | ● |
+| `green` | `#58A334` | `#1C4A12` | `#D3DC74` | Leaf veins: pale flecks along the back and to the sides | leaf |
+| `blue` | `#3385CC` | `#0D3766` | `#9ED2F2` | Cross stripes: dark bands | ≡ |
+| `yellow` | `#EEB636` | `#8A4D0C` | `#FFE89A` | Zigzag: brown line along the back | bolt |
+| `purple` | `#7440B0` | `#2C1152` | `#B795E6` | Diamonds with a pale edge | ◆ |
+| `orange` | `#EA7424` | `#7D2805` | `#FFC07C` | Rings: brown ovals with a lighter centre | ◎ |
+| `pink` | `#D04A7E` | `#64103A` | `#F7AAC6` | Tiny hearts: dark spots with two lobes | heart |
+| `teal` | `#169488` | `#06443F` | `#8ADFD0` | Chevrons: dark V shapes | ➤ |
 
-The canvas snakes show scales only. The pattern rule from phase_1/06 §3 stays: **every snake always carries its pattern**. Normal mode draws it soft (the Dark colour at 22%) over the scales. Colour-blind mode draws it at 85% and adds the tag on the head. **[differs from canvas]**
+**Every snake always carries its pattern** (phase_1/06 §3). The pattern colours whole scales, so it looks like real snake skin and not like a print. Normal mode mixes 80% of the Dark colour into the pattern scales. Colour-blind mode also adds the tag on the head. The head has no pattern.
 
 #### 2.8 Board and world tint
 | Token | Hex | Use |

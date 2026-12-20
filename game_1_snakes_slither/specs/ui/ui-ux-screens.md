@@ -147,6 +147,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. Paper 
 - With a Shield on: shell icon over the hearts pill with the charges left.
 - Hard level: "Hard" tag beside the moves, gold-orange glow around the board, the line "Hard level! Plan before you tap" for 2 seconds.
 - Booster states: ready · none left (badge shows "+", opens the mini shop) · locked (lock and "L15") · limit reached (45%) · active (gold card and glow).
+- Snakes: realistic scales, head plates, forked tongue and one pattern for each colour. Rules: `specs/ui/art-assets-moss-stone.md`, section 2.
 - Obstacles, their markers and the text line of each intro level: `specs/ui/obstacle-look-moss-stone.md`.
 - Keys: `gameplayScreen`, `pauseButton`, `booster(name)`, `hammerCancel`, `hudGems`, `hudMongoose`.
 
@@ -200,7 +201,6 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. Paper 
 - Play screen: gold title, three pills (time left, snakes out, coins), gold time bar, warm stone board with gold glow, two lines of help, pale "Skip, keep 50" (the real coin count).
 - Snakes keep their normal colours and patterns with a thin gold edge, so they stay easy to tell apart. No hearts, no boosters, no obstacles.
 - The last 5 seconds: the time pill turns `dangerText` and the number is larger. No flashing.
-- **[differs from picture]** The picture shows a carved block. Rush boards have no obstacles, so none are drawn.
 - Intro (**No picture**): `PopupCard`, title, three short rules with icons (30 seconds, 10 coins each, 100 for all), Start (green), Skip (pale, asks first). Then 3, 2, 1 in gold over the board.
 - Results (**No picture**): `PopupCard`, "Rush over!" or "Full clear!", snakes out, coins, bonus line, Continue (green), Map (pale).
 

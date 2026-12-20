@@ -44,12 +44,25 @@ List every picture the new look needs, with its size, use and budget, and set on
 | `curious` | Pause, Daily Puzzle |
 | `sad` | Level Failed |
 
-**Board snakes** follow these rules:
-- Seen from above, lying flat on the tiles. Width about 62% of a cell. The body tapers to a thin tail.
-- The head is wider than the neck and points in the exit direction. The direction must be clear at a 29 dp cell.
-- Two small amber eyes. A light line along the back, a darker edge, one soft contact shadow.
-- Colours and patterns come from the design system, section 2.7. Every snake has its pattern.
+**Board snakes** look like real snakes seen from above. Sizes are parts of one cell.
+
+| Part | Rule |
+|---|---|
+| Body | Smooth S shape. Neck 0.20 wide, widest part 0.33 to 0.36, then a long thin tail. The wave is at most 0.14 to each side, so the snake stays in its own cells |
+| Head | 0.36 wide, 0.63 long, wedge shape with a round nose. Always points in the exit direction |
+| Head shields | Large plates with thin dark lines: nose, brow, centre and two big plates at the back. Small scales start behind them |
+| Scales | Diamond shape, about 7 across the visible back, 0.046 long. Each scale has a lighter front, a darker edge and a slightly different brightness |
+| Eyes | Small, at the sides of the head. Dark rim, amber `#D99A1C`, upright pupil, one white point of light |
+| Tongue | Thin red `#B3202C`, forked, 0.19 past the nose. It also shows the direction |
+| Edge | Thin dark line (0.0135, at least 1.15 px) in a darker tone of the snake's own colour, never black |
+| Light | From the upper left. Shine on single scales, not one long white line |
+| Shadow | Soft, warm brown, 0.055 to the right and 0.07 down. Raised canopy snakes: 0.17 and 0.21 |
+
+- When the head points to the side of the body, the neck bends in one smooth curve. The head never looks stuck on.
+- Colours and patterns come from the design system, section 2.7.
 - Snakes are drawn in code from the level data. They are never fixed pictures, because each level has different shapes.
+- In the app, draw each body as a strip with a ready-made scale texture for its colour (made once when the app starts or shipped in an atlas), plus one head picture for each colour. Do not calculate scales on every frame.
+- Below 34 dp per cell, use scales that are twice as large, so they do not flicker.
 - Two snakes that touch must stay clearly apart: keep a gap of at least 12% of a cell.
 
 ### 3. Board and obstacles
@@ -183,6 +196,7 @@ The app icon and store pictures in `design/brand/` still use the old look. They 
 - Reference art: `design/moss_stone/canvas/img/`.
 
 ## Risks
+- Scale textures use memory: 8 colours at 256 × 512 is about 4 MB. Keep them in the picture budget.
 - Snakes drawn in code may look flatter than the approved samples. Build one sample level first and compare it with `screens/gameplay.webp` before doing the rest.
 - The six Pip clips are three times over budget today. If 2.9 MB is not reachable at good quality, cut `curious` and reuse `idle`.
 - Large pictures on a 2 GB phone can raise memory. Measure on the Low tier device before release.
