@@ -148,12 +148,24 @@ class AppMotion {
   static const fast = Duration(milliseconds: 150);
   static const base = Duration(milliseconds: 250);
   static const bonk = Duration(milliseconds: 380);
+  static const bonkBurrow = Duration(milliseconds: 800);
   static const popupIn = Duration(milliseconds: 300);
   static const locked = Duration(milliseconds: 200);
   static const press = Duration(milliseconds: 140);
 
-  /// Exit duration grows with distance: 250–450 ms.
-  static Duration exitFor(int cellsTravelled) => Duration(milliseconds: (250 + cellsTravelled * 25).clamp(250, 450));
+  /// Move duration grows with distance:
+  /// - Normal / slide: 300 + 38 ms/cell (380–720 ms)
+  /// - Through a burrow: 480 + 70 ms/cell (900–1,400 ms)
+  /// - Golden Slither Rush: 250–450 ms
+  static Duration exitFor(int cellsTravelled, {bool burrow = false, bool golden = false}) {
+    if (golden) {
+      return Duration(milliseconds: (250 + cellsTravelled * 25).clamp(250, 450));
+    }
+    if (burrow) {
+      return Duration(milliseconds: (480 + cellsTravelled * 70).clamp(900, 1400));
+    }
+    return Duration(milliseconds: (300 + cellsTravelled * 38).clamp(380, 720));
+  }
 
   static bool reduced(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 }

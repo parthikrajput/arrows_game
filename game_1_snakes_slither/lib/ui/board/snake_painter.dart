@@ -25,6 +25,16 @@ double _smooth(double a, double b, double x) {
 class SnakeShape {
   SnakeShape._(this.points, this.tangents, this.headAt, this.dir, this.cells);
 
+  /// Builds a [SnakeShape] directly from a pre-sampled curve in cells.
+  factory SnakeShape.fromCurve(
+    List<Offset> points,
+    List<Offset> tangents,
+    Offset headAt,
+    Offset dir,
+    int cells,
+  ) =>
+      SnakeShape._(points, tangents, headAt, dir, cells);
+
   factory SnakeShape.of(List<Offset> units, Offset dir, {required int id}) {
     final c = [for (final p in units) p / _cell];
     final n = c.length;
@@ -188,11 +198,15 @@ void paintSnakeBody(
   required double cellPx,
   bool head = true,
   bool tailHead = false,
+  double headScale = 1.0,
+  double darken = 0.0,
+  double headWidthScale = 1.0,
+  double headLengthScale = 1.0,
 }) {
   final art = BoardArt.ready.value;
   final pal = AppColors.snakePalette(color);
-  final ink = Color.lerp(pal.dark, const Color(0xFF0A0505), .45)!;
-  final edge = math.max(.0135, 1.15 / cellPx);
+  final ink = Color.lerp(pal.dark, const Color(0xFF0A0505), .35)!;
+  final edge = math.max(.0105, .90 / cellPx);
   if (head) _tongue(canvas, s.headAt, s.dir);
   canvas.drawPath(s.outline(edge * .45), Paint()..color = ink);
 
@@ -257,11 +271,25 @@ void paintSnakeBody(
     canvas.drawVertices(light, BlendMode.dst, Paint());
     light.dispose();
   }
-  if (head) _head(canvas, s.headAt, s.dir, color, pal, ink, art);
+  if (head) {
+    _head(
+      canvas,
+      s.headAt,
+      s.dir,
+      color,
+      pal,
+      ink,
+      art,
+      scale: headScale,
+      widthScale: headWidthScale,
+      lengthScale: headLengthScale,
+      darken: darken,
+    );
+  }
   if (tailHead) {
     final t = s.tangents.last, at = s.points.last - t * .3;
     _tongue(canvas, at, t);
-    _head(canvas, at, t, color, pal, ink, art);
+    _head(canvas, at, t, color, pal, ink, art, scale: headScale, darken: darken);
   }
 }
 
@@ -284,14 +312,33 @@ void _tongue(Canvas canvas, Offset at, Offset d) {
   );
 }
 
-void _head(Canvas canvas, Offset at, Offset dir, SnakeColor color, SnakePalette pal, Color ink, BoardArt? art) {
+void _head(
+  Canvas canvas,
+  Offset at,
+  Offset dir,
+  SnakeColor color,
+  SnakePalette pal,
+  Color ink,
+  BoardArt? art, {
+  double scale = 1.0,
+  double widthScale = 1.0,
+  double lengthScale = 1.0,
+  double darken = 0.0,
+}) {
   final a = math.atan2(dir.dy, dir.dx);
   canvas.save();
   canvas.translate(at.dx * _cell, at.dy * _cell);
+  if (scale != 1.0) canvas.scale(scale);
+  if (widthScale != 1.0 || lengthScale != 1.0) {
+    canvas.rotate(a);
+    canvas.scale(lengthScale, widthScale);
+    canvas.rotate(-a);
+  }
+  final bodyColor = darken > 0 ? Color.lerp(pal.body, const Color(0xFF1F1A17), darken)! : pal.body;
   if (art == null) {
     canvas.rotate(a);
     const oval = Rect.fromLTRB(-2.6, -1.75, 3.1, 1.75);
-    canvas.drawOval(oval, Paint()..color = pal.body);
+    canvas.drawOval(oval, Paint()..color = bodyColor);
     canvas.drawOval(
       oval,
       Paint()
@@ -304,6 +351,13 @@ void _head(Canvas canvas, Offset at, Offset dir, SnakeColor color, SnakePalette 
     final turn = (a / (math.pi / 2)).round();
     canvas.rotate(a - turn * math.pi / 2);
     const side = 128.0;
+    final p = Paint()..filterQuality = FilterQuality.medium;
+    if (darken > 0) {
+      p.colorFilter = ColorFilter.mode(
+        const Color(0xFF1F1A17).withValues(alpha: darken.clamp(0.0, 0.85)),
+        BlendMode.srcATop,
+      );
+    }
     canvas.drawImageRect(
       art.heads,
       Rect.fromLTWH(_headColumn[color]! * side, turn % 4 * side, side, side),

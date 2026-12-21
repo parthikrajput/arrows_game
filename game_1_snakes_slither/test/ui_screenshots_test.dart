@@ -480,10 +480,12 @@ void main() {
         ),
       );
       await t.runAsync(() async {
-        for (final el in find.byType(Image).evaluate()) {
+        for (final el in find.byType(Image).evaluate().toList()) {
+          if (!el.mounted) continue;
           await precacheImage((el.widget as Image).image, el);
         }
-        for (final el in find.byType(DecoratedBox).evaluate()) {
+        for (final el in find.byType(DecoratedBox).evaluate().toList()) {
+          if (!el.mounted) continue;
           final d = (el.widget as DecoratedBox).decoration;
           if (d is BoxDecoration && d.image != null) await precacheImage(d.image!.image, el);
         }
@@ -514,6 +516,7 @@ void main() {
       final ctx = t.element(find.byType(SizedBox));
       for (final f in Directory('assets/images').listSync(recursive: true).whereType<File>()) {
         if (f.path.endsWith('.webp') && (!f.path.contains('/pip/') || f.path.contains('still_'))) {
+          if (!ctx.mounted) break;
           await precacheImage(AssetImage(f.path), ctx);
         }
       }

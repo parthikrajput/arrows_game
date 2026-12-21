@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../contracts/view_models.dart';
 import '../../features/gameplay/board_geometry.dart';
@@ -16,6 +17,7 @@ import '../theme/tokens.dart';
 import '../l10n.dart';
 import 'board_art.dart';
 import 'mechanic_art.dart';
+import 'snake_motion.dart';
 import 'snake_painter.dart';
 
 /// Gold-orange light around the frame: hard levels and Golden Slither Rush.
@@ -53,6 +55,8 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
   /// Slow loop for the hint glow, firefly and hammer shimmer.
   late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   int? _playing;
+  Map<int, SnakeMotion> _motions = const {};
+  final Set<int> _emergeHaptic = {};
 
   bool get _reduced => widget.data.reducedMotion || AppMotion.reduced(context);
 
@@ -60,9 +64,24 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
   void initState() {
     super.initState();
     BoardArt.load();
+    _c.addListener(_checkBurrowHaptic);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _sync();
     });
+  }
+
+  void _checkBurrowHaptic() {
+    if (_reduced || _motions.isEmpty) return;
+    final m = widget.data.motion;
+    if (m == null || m.id != _playing) return;
+    final primary = _motions[m.snake.id];
+    if (primary == null) return;
+    final frame = primary.evaluate(_c.value, sway: false, duration: _c.duration);
+    for (var i = 0; i < frame.activeHops.length; i++) {
+      if (frame.activeHops[i].emerged && _emergeHaptic.add(i)) {
+        HapticFeedback.lightImpact();
+      }
+    }
   }
 
   @override
@@ -81,19 +100,35 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
     final m = d.motion;
     if (m == null || m.id == _playing) return;
     _playing = m.id;
-    _c.duration = _reduced
-        ? const Duration(milliseconds: 150)
-        : switch (m.kind) {
-            MotionKind.exit => AppMotion.exitFor(m.lane.cells.length + m.snake.length),
-            MotionKind.bump => AppMotion.bonk,
-            MotionKind.locked => AppMotion.locked,
-            MotionKind.slide => AppMotion.exitFor(m.lane.cells.length),
-            MotionKind.action => const Duration(milliseconds: 220),
-          };
-    // The lock-reason icon stays up for 600 ms.
-    if (m.kind == MotionKind.locked && m.lockReason != null && !_reduced) {
-      _c.duration = const Duration(milliseconds: 600);
-    }
+    _emergeHaptic.clear();
+    final hasBurrow = SnakeMotion.laneHasBurrow(m.lane, d.board) ||
+        m.others.any((o) => SnakeMotion.laneHasBurrow(o.lane, d.board));
+    _c.duration = SnakeMotion.durationFor(
+      m.kind,
+      m.lane,
+      m.snake,
+      golden: widget.golden,
+      reduced: _reduced,
+      lockReason: m.lockReason,
+      hasBurrow: hasBurrow,
+    );
+    _motions = {
+      if (m.snake.id >= 0 && (m.kind == MotionKind.exit || m.kind == MotionKind.slide || m.kind == MotionKind.bump))
+        m.snake.id: SnakeMotion.forMove(
+          m.snake,
+          m.lane,
+          board: d.board,
+          endHere: m.kind == MotionKind.slide,
+        ),
+      for (final o in m.others)
+        if (m.kind == MotionKind.exit || m.kind == MotionKind.slide || m.kind == MotionKind.bump)
+          o.snake.id: SnakeMotion.forMove(
+            o.snake,
+            o.lane,
+            board: d.board,
+            endHere: m.kind == MotionKind.slide,
+          ),
+    };
     _c.forward(from: 0).whenComplete(() {
       if (mounted && _playing == m.id) widget.onMotionDone(m.id);
     });
@@ -101,6 +136,7 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    _c.removeListener(_checkBurrowHaptic);
     _c.dispose();
     _idle.dispose();
     super.dispose();
@@ -123,6 +159,9 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
             art: BoardArt.ready.value,
             golden: widget.golden,
             glow: glow,
+            motions: _motions,
+            motionDuration: _c.duration,
+            reduced: _reduced,
           ),
         ),
       ),
@@ -185,7 +224,18 @@ class _RestKey {
 }
 
 class BoardPainter extends CustomPainter {
-  BoardPainter(this.d, this.g, this.t, this.idle, {this.art, this.golden = false, this.glow = false});
+  BoardPainter(
+    this.d,
+    this.g,
+    this.t,
+    this.idle, {
+    this.art,
+    this.golden = false,
+    this.glow = false,
+    this.motions = const {},
+    this.motionDuration,
+    this.reduced = false,
+  });
   final BoardViewData d;
   final BoardGeometry g;
   final double t;
@@ -193,6 +243,9 @@ class BoardPainter extends CustomPainter {
   final BoardArt? art;
   final bool golden;
   final bool glow;
+  final Map<int, SnakeMotion> motions;
+  final Duration? motionDuration;
+  final bool reduced;
 
   int get cols => g.columns;
   int get rows => g.rows;
@@ -250,19 +303,53 @@ class BoardPainter extends CustomPainter {
     }
     canvas.save();
     canvas.clipRect(_floorRect().inflate(m));
+    final activeHops = <ActiveBurrowHop>[];
     if (motion != null) {
+      final totalMs = motionDuration?.inMilliseconds ?? 500;
+      final elapsedMs = t * totalMs;
+      final swell = (!reduced && elapsedMs < 170) ? math.sin((elapsedMs / 170) * math.pi) : 0.0;
       for (final (s, lane) in [
         if (motion.snake.id >= 0) (motion.snake, motion.lane),
         for (final o in motion.others) (o.snake, o.lane),
       ]) {
-        final shape = _shape(_motionPose(motion, s, lane), s);
-        paintSnakeShadow(canvas, shape, raised: true);
-        _drawSnake(canvas, shape, s);
+        final sm = motions[s.id];
+        if (sm != null) {
+          final curveT = switch (motion.kind) {
+            MotionKind.exit => const Cubic(0.4, 0.0, 0.2, 1.0).transform(t),
+            MotionKind.slide => const Cubic(0.4, 0.0, 0.2, 1.0).transform(t),
+            MotionKind.bump => t < 0.55
+                ? Curves.easeOut.transform(t / 0.55)
+                : 1 - Curves.easeIn.transform((t - 0.55) / 0.45),
+            _ => t,
+          };
+          final frame = sm.evaluate(curveT, sway: !reduced, duration: motionDuration);
+          activeHops.addAll(frame.activeHops);
+          if (!frame.hidden) {
+            paintSnakeShadow(canvas, frame.shape, raised: true);
+            _drawSnake(
+              canvas,
+              frame.shape,
+              s,
+              headScale: frame.headScale,
+              darken: frame.darken,
+              headWidthScale: 1 + 0.13 * swell,
+              headLengthScale: 1 - 0.09 * swell,
+              hideMarks: frame.splitByBurrow,
+            );
+          }
+        } else {
+          final shape = _shape(_motionPose(motion, s, lane), s);
+          paintSnakeShadow(canvas, shape, raised: true);
+          _drawSnake(canvas, shape, s);
+        }
       }
     }
     canvas.restore();
     for (final o in d.board.obstacles) {
       _obstacle(canvas, o, top: true, pulse: 0);
+    }
+    if (activeHops.isNotEmpty) {
+      _paintBurrowHops(canvas, activeHops);
     }
     if (d.board.night) {
       _night(canvas);
@@ -346,7 +433,16 @@ class BoardPainter extends CustomPainter {
 
   SnakeShape _shape(_Pose pose, Snake s) => SnakeShape.of(pose.points, pose.dir, id: s.id);
 
-  void _drawSnake(Canvas canvas, SnakeShape shape, Snake s) {
+  void _drawSnake(
+    Canvas canvas,
+    SnakeShape shape,
+    Snake s, {
+    double headScale = 1.0,
+    double darken = 0.0,
+    double headWidthScale = 1.0,
+    double headLengthScale = 1.0,
+    bool hideMarks = false,
+  }) {
     final m = s.marks;
     final see = m.ghost ? .5 : (m.layer == 0 && m.lock == 'M032' ? .6 : 1.0);
     if (see < 1) canvas.saveLayer(null, Paint()..color = Colors.white.withValues(alpha: see));
@@ -373,9 +469,21 @@ class BoardPainter extends CustomPainter {
       paintSnakeBody(canvas, shape, s.color, cellPx: g.cell, head: false);
       canvas.restore();
     }
-    paintSnakeBody(canvas, shape, s.color, cellPx: g.cell, tailHead: m.hydra);
-    paintSnakeWraps(canvas, s, shape);
-    paintSnakeMarks(canvas, s, shape, colourBlind: d.colourBlind);
+    paintSnakeBody(
+      canvas,
+      shape,
+      s.color,
+      cellPx: g.cell,
+      tailHead: m.hydra,
+      headScale: headScale,
+      darken: darken,
+      headWidthScale: headWidthScale,
+      headLengthScale: headLengthScale,
+    );
+    if (!hideMarks) {
+      paintSnakeWraps(canvas, s, shape);
+      paintSnakeMarks(canvas, s, shape, colourBlind: d.colourBlind);
+    }
     if (see < 1) canvas.restore();
     if (d.hintSnakeId == s.id) {
       _firefly(canvas, shape.headAt * _u + Offset(3.5, 5.6 - 1.2 * math.sin(idle * 2 * math.pi)));
@@ -674,6 +782,72 @@ class BoardPainter extends CustomPainter {
     canvas.drawLine(c + const Offset(1.4, -1.4), c + const Offset(-1.4, 1.4), x);
   }
 
+  static const _burrowPairColors = [
+    Color(0xFFFFC65A), // gold
+    Color(0xFF63E6CF), // teal
+    Color(0xFFFF8C86), // ruby
+  ];
+
+  Color _burrowColor(Cell c) {
+    for (final o in d.board.obstacles) {
+      if ((o.type == 'M008' || o.type == 'M044') && o.cells.contains(c)) {
+        return _burrowPairColors[o.id % _burrowPairColors.length];
+      }
+    }
+    return _burrowPairColors.first;
+  }
+
+  void _paintBurrowHops(Canvas canvas, List<ActiveBurrowHop> hops) {
+    for (final ah in hops) {
+      final col = _burrowColor(ah.hop.entryCell);
+      final p1 = _c(ah.hop.entryCell);
+      // Glowing ring on entry hole.
+      canvas.drawCircle(
+        p1,
+        4.1,
+        _stroke(col.withValues(alpha: 0.85 * ah.glow), 0.9),
+      );
+      if (ah.ripple1 > 0 && ah.ripple1 < 1) {
+        final r = 4.0 + ah.ripple1 * 4.5;
+        canvas.drawCircle(p1, r, _stroke(col.withValues(alpha: (1 - ah.ripple1) * 0.8), 0.7));
+      }
+      final exit = ah.hop.exitCell;
+      if (exit != null) {
+        final p2 = _c(exit);
+        canvas.drawCircle(
+          p2,
+          4.1,
+          _stroke(col.withValues(alpha: 0.85 * ah.glow), 0.9),
+        );
+        if (ah.ripple2 > 0 && ah.ripple2 < 1) {
+          final r = 4.0 + ah.ripple2 * 4.5;
+          canvas.drawCircle(p2, r, _stroke(col.withValues(alpha: (1 - ah.ripple2) * 0.8), 0.7));
+        }
+        // S-curve light trail between paired holes.
+        if (!reduced && ah.trailProgress > 0) {
+          final mid = (p1 + p2) / 2;
+          final perp = Offset(-(p2.dy - p1.dy), p2.dx - p1.dx) * 0.16;
+          final trail = Path()
+            ..moveTo(p1.dx, p1.dy)
+            ..cubicTo(mid.dx + perp.dx, mid.dy + perp.dy, mid.dx - perp.dx, mid.dy - perp.dy, p2.dx, p2.dy);
+          canvas.drawPath(
+            trail,
+            _stroke(col.withValues(alpha: 0.55 * ah.glow), 0.75),
+          );
+          for (final m in trail.computeMetrics()) {
+            for (final offset in [0.0, 0.25, 0.5]) {
+              final f = ((ah.trailProgress + offset) % 1.0).clamp(0.0, 1.0);
+              final pos = m.getTangentForOffset(m.length * f)?.position;
+              if (pos != null) {
+                canvas.drawCircle(pos, 0.95, Paint()..color = col.withValues(alpha: 0.9 * ah.glow));
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   @override
   bool shouldRepaint(BoardPainter o) =>
       o.t != t ||
@@ -682,7 +856,8 @@ class BoardPainter extends CustomPainter {
       o.g.cell != g.cell ||
       !identical(o.art, art) ||
       o.golden != golden ||
-      o.glow != glow;
+      o.glow != glow ||
+      o.reduced != reduced;
 }
 
 class _Pose {

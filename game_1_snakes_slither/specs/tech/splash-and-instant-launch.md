@@ -3,7 +3,7 @@ Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, ph
 # Spec: Splash and Instant Launch ("Paper Garden" intro)
 
 ## Status
-Draft
+Implemented (with deviations)
 
 ## Type
 Improvement
@@ -213,6 +213,8 @@ All items initialized with status **"Not run"**:
 - 2026-11-05: Animated splash mark for API 31+ (android/app/src/main/res/drawable-v31/splash_mark.xml): eyelids open by path morph 0–200 ms, tongue flick 200–380 ms, leaf hat tilt 0° → −8° → 0° at 300–600 ms; ends on the rest pose in drawable/splash_mark.xml (API 23–30). The coil never moves. Deviation: the hat now uses the light leaf green #9CCC65 (was #43A047) so the mark stays within 6 colours after adding the red tongue; the static mark was changed to match. Tongue flicks downward (scaleY) because Pip faces the viewer. flutter build apk --debug succeeds; the animation itself still needs a look on an Android 12+ device.
 - 2026-12-20: Paper splash done: flat mark in the Android splash, the same mark in Flutter frame 0, then medallion, Pip, name and loading bar. iOS launch screen uses the paper colour.
 - 2026-12-20: Not done: first run with the Age Gate. Not checked: Android build and the mark on a real phone (no Android SDK here). Status stays Approved.
+- 2026-12-21: Paper Garden 2,620 ms intro and plain-paper system splash implemented: `splash_empty.xml` added, `splash_mark.xml` deleted, `SplashExit.kt` blur removed, iOS `LaunchScreen.storyboard` cleared to plain paper, Stage B heavy work deferred until intro end or 2,800 ms (`app.dart`), `JungleDawnIntro` updated (`_FlatMark` removed, 2,620 ms timeline, `lowTier` mode), `flutter analyze` clean and `test/intro_test.dart` passing.
+- Deviations / Pending: cut-up `assets/images/hero/splash/` assets (`ring.webp`, `laurel.webp`, `ring_mask.webp`, `rise_sheet.webp`, 12 letter `.webp`s) are not yet in the repo, so `medallion.webp`, `halo.webp`, `title.webp` and `PipPose.rise` are used; `home_screen.dart` does not hide its underlying Pip/stone/tiles during the intro; device QA `SPL-01..29` pending.
 
 ## Change Request History
 
