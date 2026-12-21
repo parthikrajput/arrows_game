@@ -328,63 +328,118 @@ void _edge(Canvas canvas, BoardArt art, String name, Cell cell, Dir? side, {bool
 
 /// Soft cloud that fully hides what is under it.
 void _mist(Canvas canvas, Obstacle o, double idle) {
-  final area = Path();
-  for (final c in o.cells) {
-    area.addRect(_r(c, -.15));
-  }
-  canvas.drawPath(
-    area.shift(const Offset(0, .5)),
-    Paint()
-      ..color = const Color(0x733C3C28)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .9),
-  );
-  canvas.drawPath(
-    area,
-    Paint()
-      ..color = const Color(0xFFE9EDE6)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .9),
-  );
-  final drift = .6 * math.sin(idle * 2 * math.pi);
+  // A thick cloud of round puffs. Puffs on the outer edges stand a little
+  // past the cells, so the patch reads as a cloud, not a box.
+  final cells = o.cells.toSet();
   final rnd = math.Random(o.id * 31 + 7);
+  final drift = math.sin(idle * 2 * math.pi);
+  final puffs = <(Offset, double, double)>[]; // centre, radius, sway
   for (final c in o.cells) {
     final mid = _c(c);
-    for (var i = 0; i < 12; i++) {
-      final at = mid + Offset((rnd.nextDouble() - .5) * 10 + drift, (rnd.nextDouble() - .5) * 10);
-      final r = 1.6 + rnd.nextDouble() * 1.8;
-      final light = rnd.nextDouble() > .35;
-      canvas.drawCircle(
-        at,
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-.25, -.3),
-            colors: [light ? const Color(0xCCFFFFFC) : const Color(0x80C4CFC4), const Color(0x00FFFFFF)],
-          ).createShader(Rect.fromCircle(center: at, radius: r)),
-      );
+    for (final dx in const [-3.0, 0.0, 3.0]) {
+      for (final dy in const [-3.0, 0.0, 3.0]) {
+        puffs.add((
+          mid + Offset(dx + (rnd.nextDouble() - .5) * 1.4, dy + (rnd.nextDouble() - .5) * 1.4),
+          3.0 + rnd.nextDouble() * 1.3,
+          rnd.nextDouble() - .5,
+        ));
+      }
     }
+    for (final (nx, ny) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+      if (cells.contains(Cell(c.x + nx, c.y + ny))) continue;
+      final out = Offset(nx.toDouble(), ny.toDouble()), along = Offset(-out.dy, out.dx);
+      for (final k in const [-3.2, 0.0, 3.2]) {
+        puffs.add((
+          mid + out * (3.6 + rnd.nextDouble() * .5) + along * (k + (rnd.nextDouble() - .5)),
+          2.3 + rnd.nextDouble() * 1.1,
+          rnd.nextDouble() - .5,
+        ));
+      }
+    }
+  }
+  Offset at((Offset, double, double) p) => p.$1 + Offset(p.$3 * .5 * drift, 0);
+
+  // Soft shadow on the stone.
+  final shade = Path();
+  for (final p in puffs) {
+    shade.addOval(Rect.fromCircle(center: at(p) + const Offset(.5, 1.3), radius: p.$2));
+  }
+  canvas.drawPath(
+    shade,
+    Paint()
+      ..color = const Color(0x4D3C3C28)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1),
+  );
+  // Nothing under the mist may show through.
+  for (final c in o.cells) {
+    canvas.drawRRect(RRect.fromRectAndRadius(_r(c, .6), const Radius.circular(2)), _fill(const Color(0xFFE4EAE2)));
+  }
+  // Grey-green undersides, then the white body of each puff.
+  for (final p in puffs) {
+    canvas.drawCircle(at(p) + const Offset(0, .8), p.$2, _fill(const Color(0xFFCDD6CB)));
+  }
+  for (final p in puffs) {
+    final c = at(p), r = p.$2;
+    canvas.drawCircle(
+      c,
+      r * .96,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-.3, -.45),
+          radius: .95,
+          colors: const [Color(0xFFFFFFFF), Color(0xFFF7F9F5), Color(0xFFE1E8DF)],
+          stops: const [0, .55, 1],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+  }
+  // A few bright tops.
+  for (final p in puffs.where((p) => p.$3 > .25)) {
+    canvas.drawCircle(at(p) + Offset(-p.$2 * .3, -p.$2 * .38), p.$2 * .32, _fill(const Color(0xB3FFFFFF)));
   }
 }
 
 // ── under a snake ──
 
-/// Pale ice over the cells of a Frost Coil; the snake stays fully visible.
-void paintSnakeGround(Canvas canvas, Snake s) {
-  if (s.marks.frozen <= 0) return;
-  final ice = Path();
+Path _icePath(Snake s) {
+  // One block: the cells and the joins between them, merged.
+  var ice = Path();
   final b = s.body;
   for (var i = 0; i < b.length; i++) {
-    ice.addRRect(RRect.fromRectAndRadius(_r(b[i], .35), const Radius.circular(1.1)));
-    if (i > 0) {
-      ice.addRect(Rect.fromPoints(_c(b[i - 1]), _c(b[i])).inflate(4.1));
-    }
+    final part = Path()..addRRect(RRect.fromRectAndRadius(_r(b[i], .45), const Radius.circular(2.2)));
+    if (i > 0) part.addRect(Rect.fromPoints(_c(b[i - 1]), _c(b[i])).inflate(4.05));
+    ice = Path.combine(PathOperation.union, ice, part);
   }
-  canvas.drawPath(ice, _fill(const Color(0xB8EAF6FA)));
+  return ice;
+}
+
+/// Clear blue ice under a Frost Coil; the snake stays fully visible.
+void paintSnakeGround(Canvas canvas, Snake s) {
+  if (s.marks.frozen <= 0) return;
+  final ice = _icePath(s);
+  final box = ice.getBounds();
+  canvas.drawPath(
+    ice.shift(const Offset(.4, .9)),
+    Paint()
+      ..color = const Color(0x4024607A)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .7),
+  );
+  canvas.drawPath(
+    ice,
+    Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: const [Color(0x8CE6F7FB), Color(0x73B5E1EC), Color(0x8C8CC8DA)],
+      ).createShader(box),
+  );
   canvas.save();
   canvas.clipPath(ice);
+  // Frost along the rim and fine cracks inside.
+  canvas.drawPath(ice, _line(const Color(0x99FFFFFF), 1.6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, .6));
   final rnd = math.Random(s.id * 17 + 3);
-  final crack = _line(const Color(0xCCFFFFFF), .16);
-  for (final c in b) {
-    for (var i = 0; i < 4; i++) {
+  final crack = _line(const Color(0x99FFFFFF), .14);
+  for (final c in s.body) {
+    for (var i = 0; i < 3; i++) {
       var at = _c(c) + Offset((rnd.nextDouble() - .5) * 8, (rnd.nextDouble() - .5) * 8);
       var a = rnd.nextDouble() * 6.3;
       final p = Path()..moveTo(at.dx, at.dy);
@@ -396,6 +451,35 @@ void paintSnakeGround(Canvas canvas, Snake s) {
       canvas.drawPath(p, crack);
     }
   }
+  canvas.restore();
+  canvas.drawPath(ice, _line(const Color(0xB35C9DB5), .32));
+}
+
+/// The top of the ice over a Frost Coil: two soft shine streaks and a bright
+/// edge, so the snake looks held inside the block.
+void paintSnakeIceTop(Canvas canvas, Snake s) {
+  if (s.marks.frozen <= 0) return;
+  final ice = _icePath(s);
+  final box = ice.getBounds();
+  canvas.save();
+  canvas.clipPath(ice);
+  canvas.drawRect(box, _fill(const Color(0x1FD9F2F8)));
+  final shine = Paint()
+    ..shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: const [
+        Color(0x00FFFFFF),
+        Color(0x59FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x00FFFFFF),
+        Color(0x33FFFFFF),
+        Color(0x00FFFFFF),
+      ],
+      stops: const [.18, .26, .34, .5, .56, .62],
+    ).createShader(box);
+  canvas.drawRect(box, shine);
+  canvas.drawPath(ice.shift(const Offset(.35, .35)), _line(const Color(0xCCFFFFFF), .3));
   canvas.restore();
 }
 
@@ -459,6 +543,7 @@ void _vineWrap(Canvas canvas, SnakeShape s) {
 /// Round markers: lock counts, keys, order numbers and variants. They sit on
 /// the body, never on the head.
 void paintSnakeMarks(Canvas canvas, Snake s, SnakeShape shape, {bool colourBlind = false}) {
+  paintSnakeIceTop(canvas, s);
   final m = s.marks;
   final tags = <(Color, String?, void Function(Canvas)?)>[
     if (m.frozen > 0) (_Tag.ice, '${m.frozen}', null),
