@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- System splash (Android 12 SplashScreen API, backported by core-splashscreen):
-         plain paper (#FFF3F1E9) with transparent icon, held until Flutter draws frame 0. -->
+         plain paper colour, no logo, held until Flutter draws its first frame. -->
     <style name="LaunchTheme" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>

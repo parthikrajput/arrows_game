@@ -3,7 +3,9 @@ import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
@@ -20,7 +22,9 @@ import '../services/audio_service.dart';
 import '../services/firebase_services.dart';
 import '../services/leaderboard_service.dart';
 import '../logging/log_file_sink.dart';
+
 import 'package:path_provider/path_provider.dart';
+
 import '../services/games_service.dart';
 import '../services/perf/perf.dart';
 import '../services/store_service.dart';
@@ -98,6 +102,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     if (_ageGateDone || !_diagnostics) _analytics.setCollection(enabled: on);
     FirebaseServices.setConsent(diagnostics: _diagnostics, analytics: on);
   }
+
   late final GamesService _games =
       widget.games ?? (PlatformGamesService.configured ? PlatformGamesService() : LocalGamesService());
 
@@ -129,7 +134,8 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   }
 
   /// Low tier and Battery Saver show Pip's still pictures.
-  void _applyPip(SettingsData s) => PipView.stillOnly = _perf.profile(batterySaver: s.batterySaver).tier == DeviceTier.low;
+  void _applyPip(SettingsData s) =>
+      PipView.stillOnly = _perf.profile(batterySaver: s.batterySaver).tier == DeviceTier.low;
 
   /// Saves reach disk before the OS may kill a backgrounded app. Coming
   /// back, day-based features look at the date again.

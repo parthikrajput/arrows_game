@@ -533,14 +533,15 @@ void main() {
         ),
       ),
     );
+    await t.pump(); // the intro clock starts on this frame
     var at = 0;
     // UI_SHOTS_INTRO_STEP=40 renders every 40 ms (enough for a video).
     final step = int.tryParse(Platform.environment['UI_SHOTS_INTRO_STEP'] ?? '');
     final times = step == null
-        ? [60, 200, 360, 520, 700, 860, 1000, 1150]
-        : [for (var ms = step; ms <= 1200; ms += step) ms];
+        ? [0, 200, 560, 860, 1150, 1600, 2160, 2400, 2600]
+        : [for (var ms = step; ms <= 2620; ms += step) ms];
     for (final ms in times) {
-      await t.pump(Duration(milliseconds: ms - at));
+      if (ms > at) await t.pump(Duration(milliseconds: ms - at));
       at = ms;
       await t.runAsync(() async {
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -550,7 +551,7 @@ void main() {
         File('$_out/intro/${ms.toString().padLeft(4, '0')}.png').writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
-    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 3));
   });
 }
 

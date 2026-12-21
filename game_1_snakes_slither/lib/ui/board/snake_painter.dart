@@ -13,7 +13,7 @@ import '../theme/tokens.dart';
 import 'board_art.dart';
 
 const _cell = 10.0;
-const _step = .04; // sample distance along the body, in cells
+const _step = SnakeShape.step;
 const _light = (x: -.5, y: -.56, z: .66);
 
 double _smooth(double a, double b, double x) {
@@ -23,17 +23,86 @@ double _smooth(double a, double b, double x) {
 
 /// The body's centre line from neck to tail tip, in cells.
 class SnakeShape {
-  SnakeShape._(this.points, this.tangents, this.headAt, this.dir, this.cells);
+  SnakeShape._(
+    this.points,
+    this.tangents,
+    this.headAt,
+    this.dir,
+    this.cells, {
+    double? total,
+    this.skip = 0,
+    this.tail = true,
+    this.head = true,
+    this.headScale = const Size(1, 1),
+    this.headClip,
+  }) : length = total ?? (points.length - 1) * step;
 
-  /// Builds a [SnakeShape] directly from a pre-sampled curve in cells.
-  factory SnakeShape.fromCurve(
-    List<Offset> points,
-    List<Offset> tangents,
-    Offset headAt,
-    Offset dir,
-    int cells,
-  ) =>
-      SnakeShape._(points, tangents, headAt, dir, cells);
+  /// Sample distance along the body, in cells.
+  static const step = .04;
+
+  /// A part of a moving body. [points] run from neck to tail; [skip] cells of
+  /// the body before them and, without [tail], some after them are not seen.
+  factory SnakeShape.window(
+    List<Offset> points, {
+    required Offset headAt,
+    required Offset dir,
+    required int cells,
+    required double skip,
+    required double total,
+    required bool tail,
+    required bool head,
+    required Size scale,
+    Path? headClip,
+  }) => SnakeShape._(
+    points,
+    _tangentsOf(points, -dir),
+    headAt,
+    dir,
+    cells,
+    total: total,
+    skip: skip,
+    tail: tail,
+    head: head,
+    headScale: scale,
+    headClip: headClip,
+  );
+
+  SnakeShape withHead({required Size scale}) => SnakeShape._(
+    points,
+    tangents,
+    headAt,
+    dir,
+    cells,
+    total: length,
+    skip: skip,
+    tail: tail,
+    head: head,
+    headScale: scale,
+    headClip: headClip,
+  );
+
+  /// The same snake with its body on other points.
+  SnakeShape moved(List<Offset> to, {Offset? dir, Offset? headAt}) => SnakeShape._(
+    to,
+    _tangentsOf(to, -this.dir),
+    headAt ?? this.headAt + to.first - points.first,
+    dir ?? this.dir,
+    cells,
+    total: length,
+    skip: skip,
+    tail: tail,
+    head: head,
+    headScale: headScale,
+    headClip: headClip,
+  );
+
+  static List<Offset> _tangentsOf(List<Offset> q, Offset or) => [
+    for (var k = 0; k < q.length; k++)
+      () {
+        final v = q[math.min(q.length - 1, k + 1)] - q[math.max(0, k - 1)];
+        return v.distance < 1e-6 ? or : v / v.distance;
+      }(),
+  ];
 
   factory SnakeShape.of(List<Offset> units, Offset dir, {required int id}) {
     final c = [for (final p in units) p / _cell];
@@ -83,7 +152,7 @@ class SnakeShape {
       for (var k = 0; k < q.length; k++)
         Offset.lerp(raw[k], q[k], _smooth(.2, .5, run += k == 0 ? 0 : (raw[k] - raw[k - 1]).distance))!,
     ];
-    q = _even(relax(q, 5));
+    q = even(relax(q, 5));
 
     final length = q.length * _step;
     final amp = n > 3 ? .11 : (n > 2 ? .135 : .142), freq = n > 3 ? 3.3 : (n > 2 ? 4.0 : 4.75);
@@ -97,7 +166,7 @@ class SnakeShape {
       final a = amp * (straight * (1 - bend) + bent * bend) * (1 - .35 * _smooth(length - .4, length, s)) * side;
       wave.add(q[k] + Offset(-t.dy, t.dx) * a);
     }
-    q = _even(wave);
+    q = even(wave);
     return SnakeShape._(
       q,
       [for (var k = 0; k < q.length; k++) norm(q[math.min(q.length - 1, k + 1)] - q[math.max(0, k - 1)], -dir)],
@@ -107,7 +176,7 @@ class SnakeShape {
     );
   }
 
-  static List<Offset> _even(List<Offset> q) {
+  static List<Offset> even(List<Offset> q) {
     final out = [q.first];
     var left = _step;
     for (var k = 1; k < q.length; k++) {
@@ -127,7 +196,28 @@ class SnakeShape {
   final Offset headAt, dir;
   final int cells;
 
-  double get length => (points.length - 1) * _step;
+  /// Length of the whole body, also when only a part is seen.
+  final double length;
+
+  /// Cells of the body before the first point.
+  final double skip;
+
+  /// The tail tip, and the head, belong to this part.
+  final bool tail, head;
+
+  /// Size of the head along and across the body.
+  final Size headScale;
+
+  /// The head is only seen inside this (a burrow rim), in board units.
+  final Path? headClip;
+
+  /// All of the snake is seen.
+  bool get whole => head && tail && skip == 0 && headClip == null;
+
+  /// The first samples lie under the head picture.
+  int get _first => skip == 0 && head ? 4 : 0;
+
+  double _arc(int k) => skip + k * step;
 
   double radius(double s) {
     final max = cells > 3 ? .178 : (cells > 2 ? .172 : .163);
@@ -142,14 +232,14 @@ class SnakeShape {
   /// Closed outline in board units, [grow] cells wider than the body.
   Path outline([double grow = 0]) {
     final a = <Offset>[], b = <Offset>[];
-    for (var k = 4; k < points.length; k++) {
-      final n = Offset(-tangents[k].dy, tangents[k].dx) * (radius(k * _step) + grow);
+    for (var k = _first; k < points.length; k++) {
+      final n = Offset(-tangents[k].dy, tangents[k].dx) * (radius(_arc(k)) + grow);
       a.add((points[k] + n) * _cell);
       b.add((points[k] - n) * _cell);
     }
     if (a.isEmpty) return Path();
     final tip = (points.last + tangents.last * .03) * _cell;
-    return Path()..addPolygon([...a, tip, ...b.reversed], true);
+    return Path()..addPolygon([...a, if (tail) tip, ...b.reversed], true);
   }
 }
 
@@ -177,12 +267,14 @@ const _headColumn = {
   SnakeColor.teal: 7,
 };
 
-void paintSnakeShadow(Canvas canvas, SnakeShape s, {bool raised = false}) {
+/// Soft contact shadow. [lift] 0 = lying on the stone, 1 = well above it.
+void paintSnakeShadow(Canvas canvas, SnakeShape s, {double lift = 0}) {
   final p = Paint()
-    ..color = raised ? const Color(0x802A1D0A) : const Color(0x9E2A1D0A)
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, raised ? .7 : .35);
-  final o = raised ? const Offset(1.7, 2.1) : const Offset(.55, .7);
+    ..color = Color.lerp(const Color(0x9E2A1D0A), const Color(0x802A1D0A), lift)!
+    ..maskFilter = MaskFilter.blur(BlurStyle.normal, .35 + .35 * lift);
+  final o = Offset(.55 + 1.15 * lift, .7 + 1.4 * lift);
   canvas.drawPath(s.outline().shift(o), p);
+  if (!s.head || s.headClip != null) return;
   canvas.save();
   canvas.translate(s.headAt.dx * _cell + o.dx, s.headAt.dy * _cell + o.dy);
   canvas.rotate(math.atan2(s.dir.dy, s.dir.dx));
@@ -190,7 +282,8 @@ void paintSnakeShadow(Canvas canvas, SnakeShape s, {bool raised = false}) {
   canvas.restore();
 }
 
-/// Body, tongue and head. [edge] is the width of the dark outline in cells.
+/// Body, tongue and head. A thin edge in a darker
+/// shade of the skin keeps the snake clear of the stone.
 void paintSnakeBody(
   Canvas canvas,
   SnakeShape s,
@@ -198,21 +291,33 @@ void paintSnakeBody(
   required double cellPx,
   bool head = true,
   bool tailHead = false,
-  double headScale = 1.0,
-  double darken = 0.0,
-  double headWidthScale = 1.0,
-  double headLengthScale = 1.0,
 }) {
   final art = BoardArt.ready.value;
   final pal = AppColors.snakePalette(color);
-  final ink = Color.lerp(pal.dark, const Color(0xFF0A0505), .35)!;
-  final edge = math.max(.0105, .90 / cellPx);
-  if (head) _tongue(canvas, s.headAt, s.dir);
+  final ink = Color.lerp(pal.dark, const Color(0xFF0A0505), .18)!;
+  final edge = math.max(.011, .85 / cellPx);
+  head = head && s.head;
+  final clip = s.headClip;
+  void headLayer(void Function() draw) {
+    canvas.save();
+    if (clip != null) canvas.clipPath(clip);
+    final at = s.headAt * _cell, a = math.atan2(s.dir.dy, s.dir.dx);
+    canvas
+      ..translate(at.dx, at.dy)
+      ..rotate(a)
+      ..scale(s.headScale.width, s.headScale.height)
+      ..rotate(-a)
+      ..translate(-at.dx, -at.dy);
+    draw();
+    canvas.restore();
+  }
+
+  if (head) headLayer(() => _tongue(canvas, s.headAt, s.dir));
   canvas.drawPath(s.outline(edge * .45), Paint()..color = ink);
 
-  final n = s.points.length, m = _across.length;
-  if (n > 5) {
-    final rows = n - 4;
+  final n = s.points.length, m = _across.length, from = s._first;
+  if (n > from + 1) {
+    final rows = n - from;
     final pos = Float32List(rows * m * 2), uv = Float32List(rows * m * 2);
     final tone = Int32List(rows * m), shine = Int32List(rows * m);
     final img = art?.skins[color];
@@ -220,12 +325,12 @@ void paintSnakeBody(
     final perCell = w / _skinCells[color]!;
     const hl = 1.8221; // |light + eye|
     var i = 0;
-    for (var k = 4; k < n; k++) {
-      final p = s.points[k], t = s.tangents[k], r = math.max(.002, s.radius(k * _step) - edge * .55);
+    for (var k = from; k < n; k++) {
+      final p = s.points[k], t = s.tangents[k], r = math.max(.002, s.radius(s._arc(k)) - edge * .55);
       for (final v in _across) {
         pos[i * 2] = (p.dx - t.dy * v * r) * _cell;
         pos[i * 2 + 1] = (p.dy + t.dx * v * r) * _cell;
-        uv[i * 2] = k * _step * perCell;
+        uv[i * 2] = s._arc(k) * perCell;
         uv[i * 2 + 1] = 1 + (v + 1) / 2 * (h - 2);
         final nx = -t.dy * v * .96, ny = t.dx * v * .96, nz = math.sqrt(math.max(0, 1 - v * v * .94));
         final df = math.max(0.0, nx * _light.x + ny * _light.y + nz * _light.z);
@@ -271,25 +376,11 @@ void paintSnakeBody(
     canvas.drawVertices(light, BlendMode.dst, Paint());
     light.dispose();
   }
-  if (head) {
-    _head(
-      canvas,
-      s.headAt,
-      s.dir,
-      color,
-      pal,
-      ink,
-      art,
-      scale: headScale,
-      widthScale: headWidthScale,
-      lengthScale: headLengthScale,
-      darken: darken,
-    );
-  }
-  if (tailHead) {
+  if (head) headLayer(() => _head(canvas, s.headAt, s.dir, color, pal, ink, art));
+  if (tailHead && s.tail) {
     final t = s.tangents.last, at = s.points.last - t * .3;
     _tongue(canvas, at, t);
-    _head(canvas, at, t, color, pal, ink, art, scale: headScale, darken: darken);
+    _head(canvas, at, t, color, pal, ink, art);
   }
 }
 
@@ -312,33 +403,14 @@ void _tongue(Canvas canvas, Offset at, Offset d) {
   );
 }
 
-void _head(
-  Canvas canvas,
-  Offset at,
-  Offset dir,
-  SnakeColor color,
-  SnakePalette pal,
-  Color ink,
-  BoardArt? art, {
-  double scale = 1.0,
-  double widthScale = 1.0,
-  double lengthScale = 1.0,
-  double darken = 0.0,
-}) {
+void _head(Canvas canvas, Offset at, Offset dir, SnakeColor color, SnakePalette pal, Color ink, BoardArt? art) {
   final a = math.atan2(dir.dy, dir.dx);
   canvas.save();
   canvas.translate(at.dx * _cell, at.dy * _cell);
-  if (scale != 1.0) canvas.scale(scale);
-  if (widthScale != 1.0 || lengthScale != 1.0) {
-    canvas.rotate(a);
-    canvas.scale(lengthScale, widthScale);
-    canvas.rotate(-a);
-  }
-  final bodyColor = darken > 0 ? Color.lerp(pal.body, const Color(0xFF1F1A17), darken)! : pal.body;
   if (art == null) {
     canvas.rotate(a);
     const oval = Rect.fromLTRB(-2.6, -1.75, 3.1, 1.75);
-    canvas.drawOval(oval, Paint()..color = bodyColor);
+    canvas.drawOval(oval, Paint()..color = pal.body);
     canvas.drawOval(
       oval,
       Paint()
@@ -351,13 +423,6 @@ void _head(
     final turn = (a / (math.pi / 2)).round();
     canvas.rotate(a - turn * math.pi / 2);
     const side = 128.0;
-    final p = Paint()..filterQuality = FilterQuality.medium;
-    if (darken > 0) {
-      p.colorFilter = ColorFilter.mode(
-        const Color(0xFF1F1A17).withValues(alpha: darken.clamp(0.0, 0.85)),
-        BlendMode.srcATop,
-      );
-    }
     canvas.drawImageRect(
       art.heads,
       Rect.fromLTWH(_headColumn[color]! * side, turn % 4 * side, side, side),

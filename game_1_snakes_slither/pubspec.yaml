@@ -82,6 +82,7 @@ flutter:
     - assets/audio/sfx/
     - assets/images/bg/
     - assets/images/hero/
+    - assets/images/hero/splash/
     - assets/images/icons/
     - assets/images/pip/
     - assets/images/board/

@@ -3,7 +3,7 @@ Source docs: ../../SPLASH_AND_INSTANT_LAUNCH.md, phase_1/06_UI_UX_SCREENS.md, ph
 # Spec: Splash and Instant Launch ("Paper Garden" intro)
 
 ## Status
-Implemented (with deviations)
+Implemented
 
 ## Type
 Improvement
@@ -208,6 +208,9 @@ All items initialized with status **"Not run"**:
 2. `SPLASH_AND_INSTANT_LAUNCH.md` §7 is shared by all four games. It has a note that points here; its text for the other games is not changed.
 
 ## Implementation Notes
+- 2026-12-21: New full intro built in lib/ui/intro/jungle_dawn.dart (`_FullScene`), Home parts come in through lib/ui/intro/intro_stage.dart (`IntroEntrance`). Pip and the bar end on Home's real Pip and PLAY NOW, measured on screen, so they land in place at any screen size. Pictures in assets/images/hero/splash/ (0.5 MB). System splash is plain paper on Android (`splash_empty`) and iOS (no LaunchImage); `SplashExit.kt` has no blur. Sign-in, services and ads start when the intro ends, at most 2,800 ms.
+- Deviation: `ring_mask.webp` is not shipped; the ring light is a sweep-gradient stroke drawn on the ring band in code. Short and Fade use `medallion.webp` and `title.webp` as before.
+- Not checked: Android and iOS builds on a real phone, and SPL-14 (60 fps on a Low tier phone).
 - 2026-11-01: Done: GameApp.kt starts the engine and Dart in Application.onCreate with tier and start time args; MainActivity installs the SplashScreen API splash (splash_bg #12301F, splash_mark), holds it until Flutter's first frame (4 s cap), reportFullyDrawn, SplashExit 120 ms fade with blur on API 31+; Flutter "Jungle Dawn" intro (lib/ui/intro/jungle_dawn.dart): full / short / fade modes, tap catcher letting Play through, Back and other taps skip in ≤120 ms, jank guard (W-PERF-005), cold-start TTID check (W-PERF-004), system bar style switch.
 - Verified: flutter build apk --debug succeeds. Pending: device QA SPL-01…24.
 - 2026-11-05: Animated splash mark for API 31+ (android/app/src/main/res/drawable-v31/splash_mark.xml): eyelids open by path morph 0–200 ms, tongue flick 200–380 ms, leaf hat tilt 0° → −8° → 0° at 300–600 ms; ends on the rest pose in drawable/splash_mark.xml (API 23–30). The coil never moves. Deviation: the hat now uses the light leaf green #9CCC65 (was #43A047) so the mark stays within 6 colours after adding the red tongue; the static mark was changed to match. Tongue flicks downward (scaleY) because Pip faces the viewer. flutter build apk --debug succeeds; the animation itself still needs a look on an Android 12+ device.
@@ -221,3 +224,4 @@ All items initialized with status **"Not run"**:
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-20 | Launch look changed from dark "Jungle Dawn" to the light paper Splash with medallion, Pip and loading bar; speed limits unchanged; status back to Draft | New approved design | user
 - 2026-12-20 | New full animation (2,620 ms): medal, laurel, letters one by one, Pip and the loading bar move into Home. The flat logo at the start is removed, also from the system splash. Heavy start work moves from 1,500 to 2,800 ms. Status back to Draft | New splash design on the canvas; user did not like the flat logo | user
+- 2026-12-21 | Status Implemented after the code was built | User asked to apply the spec | user

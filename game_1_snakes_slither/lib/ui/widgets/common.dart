@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../contracts/ui_feedback.dart';
+import '../intro/intro_stage.dart';
 import '../theme/tokens.dart';
 import 'art.dart';
 import '../l10n.dart';
@@ -792,8 +793,11 @@ class CreamBackground extends StatelessWidget {
 /// Pip on his carved stone, with moss, ferns and four small sparkles.
 /// [width] is the width of the stone.
 class PipOnStone extends StatelessWidget {
-  const PipOnStone(this.pose, {super.key, this.width = 304, this.ferns = true, this.sparkles = true});
+  const PipOnStone(this.pose, {super.key, this.width = 304, this.ferns = true, this.sparkles = true, this.pipKey});
   final PipPose pose;
+
+  /// Marks Pip for the launch intro, which flies its own Pip to this place.
+  final Key? pipKey;
   final double width;
   final bool ferns;
   final bool sparkles;
@@ -829,7 +833,15 @@ class PipOnStone extends StatelessWidget {
             Positioned(
               left: (w - pip) / 2 - w * .005,
               top: 0,
-              child: PipView(pose, width: pip),
+              child: pipKey == null
+                  ? PipView(pose, width: pip)
+                  : IntroEntrance(
+                      track: IntroTrack.pip,
+                      child: KeyedSubtree(
+                        key: pipKey,
+                        child: PipView(pose, width: pip),
+                      ),
+                    ),
             ),
             if (sparkles) Positioned.fill(child: Sparkles(unit: w)),
           ],

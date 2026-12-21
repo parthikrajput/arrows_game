@@ -29,7 +29,7 @@ Group | File Path | Description | Status
 | audio | specs/audio/sound-effects.md | Audio engine, audioplayers setup, jungle ASMR sound effects, music loops, ducking, and audio QA checklist | Implemented |
 | tech | specs/tech/logging-and-error-tracking.md | AppLogger ring buffer and file sink, Crashlytics, tap tracing, deterministic replay, and problem reporting | Implemented |
 | tech | specs/tech/performance-optimization.md | 60 fps low-tier performance budgets, on-demand Ticker, static layer caching, device tiers, and perf monitor | Implemented |
-| tech | specs/tech/splash-and-instant-launch.md | Instant launch pipeline, native Android/iOS splash, and 2.6 second paper intro where the medal, name and Pip move into Home | Draft |
+| tech | specs/tech/splash-and-instant-launch.md | Instant launch pipeline, native Android/iOS splash, and 2.6 second paper intro where the medal, name and Pip move into Home | Implemented |
 | ui | specs/ui/vfx-and-juice.md | Particle, glow, and shake effects for the light look, with tier limits, per-event effect list, and checklist | Approved |
 | gameplay | specs/gameplay/phase-2-scope-and-rules.md | Pinch-zoom and pan, diagonal snakes, 3 layers, push physics, sunbeams, and Remote Config rollout | Draft |
 | gameplay | specs/gameplay/level-progression-0501-1000.md | Levels 501–1000 progression, P2-A/P2-B tiers, zoom onboarding (L501–510), and L1000 Finale | Draft |

@@ -1,8 +1,9 @@
-// OWNER: UI agent. Launch intro "Paper Garden" over the live Home screen:
-// plain paper frame 0, gold medallion, Pip lifting his head, game name,
-// gold loading bar, and Pip moving to his stone on Home.
-// The bar follows the animation clock only; nothing ever waits for it.
-// Spec: specs/tech/splash-and-instant-launch.md §5.
+// OWNER: UI agent. Launch intro "Paper Garden" over the live Home screen.
+// Full mode: plain paper, the gold medal appears, Pip lifts his head, the name
+// arrives letter by letter, then Pip flies to his stone and the loading bar
+// grows into PLAY NOW. The bar follows the animation clock only; nothing ever
+// waits for it. Spec: specs/tech/splash-and-instant-launch.md §5.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -15,6 +16,7 @@ import '../l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
+import 'intro_stage.dart';
 
 enum IntroMode {
   /// 2,620 ms: first install and first cold start of each day.
@@ -29,17 +31,49 @@ enum IntroMode {
 
 extension on IntroMode {
   Duration get length => switch (this) {
-    IntroMode.full => const Duration(milliseconds: 2620),
+    IntroMode.full => const Duration(milliseconds: _fullMs),
     IntroMode.short => const Duration(milliseconds: 450),
     IntroMode.fade => const Duration(milliseconds: 150),
   };
 }
 
+const _fullMs = 2620;
+
 /// Same colour as the system splash, so the first frame never flashes.
 const splashPaper = AppColors.paper;
 const kIntroLogo = 'assets/images/hero/title.webp';
 const _medallion = 'assets/images/hero/medallion.webp';
-const _halo = 'assets/images/hero/halo.webp';
+const _dir = 'assets/images/hero/splash';
+const _ring = '$_dir/ring.webp', _laurel = '$_dir/laurel.webp', _sheet = '$_dir/rise_sheet.webp';
+
+/// Marks Home's Pip, so the intro's Pip lands exactly on him.
+const kIntroPipKey = ValueKey('intro_home_pip');
+
+/// Letters of the name: file, then place and size inside the 270 × 97 title.
+const _snake = [
+  ('s1', -1.1, 6.2, 46.2, 56.3),
+  ('n1', 31.9, -1.1, 90.7, 67.6),
+  ('a1', 106.4, 3.5, 68.3, 65.5),
+  ('k1', 159.8, 7.0, 72.4, 63.0),
+  ('e1', 221.7, 5.7, 49.4, 50.7),
+];
+const _slither = [
+  ('s2', 47.2, 71.7, 21.9, 26.4),
+  ('l2', 69.9, 72.2, 23.5, 25.3),
+  ('i2', 94.8, 72.2, 15.1, 25.3),
+  ('t2', 111.2, 71.4, 24.8, 26.1),
+  ('h2', 137.7, 72.2, 29.4, 25.3),
+  ('e2', 168.5, 71.7, 23.5, 25.9),
+  ('r2', 192.8, 72.2, 30.0, 25.3),
+];
+
+/// Pictures of the full mode, loaded right after runApp.
+final _fullArt = [
+  _ring,
+  _laurel,
+  _sheet,
+  for (final l in [..._snake, ..._slither]) '$_dir/${l.$1}.webp',
+];
 
 /// Plays the intro over [child] (the live app). Home is interactive from
 /// frame one: a tap on the Play button (found by [playKey]) goes straight
@@ -62,7 +96,7 @@ class JungleDawnIntro extends StatefulWidget {
   final Key playKey;
   final int particles;
 
-  /// Low tier and Battery Saver show Pip's still picture and skip extra glow/sparkles.
+  /// Low tier or Battery Saver: still Pip, no ring light, glow or sparkles.
   final bool lowTier;
 
   /// Called with the slow frame's span when the jank guard aborts.
@@ -77,13 +111,18 @@ class JungleDawnIntro extends StatefulWidget {
 }
 
 class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final AnimationController _c = AnimationController(vsync: this, duration: widget.mode.length);
+  late IntroMode _mode = widget.mode;
+  late final AnimationController _c = AnimationController(vsync: this, duration: _mode.length);
   late final AppLifecycleListener _life = AppLifecycleListener(onHide: skip);
+  final _clock = ValueNotifier<double?>(null);
+  Timer? _wait;
+  bool _started = false;
   bool _done = false;
   bool _guarding = false;
   bool _observing = false;
-  bool _hapticFired = false;
   int _framesSeen = 0;
+
+  double get _ms => _c.value * _mode.length.inMilliseconds;
 
   @override
   void initState() {
@@ -94,8 +133,12 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     _c.addStatusListener((st) {
       if (st == AnimationStatus.completed) _finish();
     });
-    _c.addListener(_checkHaptic);
-    _c.forward();
+    _c.addListener(() => _clock.value = _mode == IntroMode.full && !_done ? _ms : null);
+    if (_mode == IntroMode.full) {
+      _clock.value = 0;
+    } else {
+      _start();
+    }
     if (widget.guardJank) {
       SchedulerBinding.instance.addTimingsCallback(_jankGuard);
       _guarding = true;
@@ -109,13 +152,35 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     });
   }
 
-  void _checkHaptic() {
-    if (_hapticFired || widget.mode != IntroMode.full) return;
-    final ms = _c.value * widget.mode.length.inMilliseconds;
-    if (ms >= 2330) {
-      _hapticFired = true;
-      HapticFeedback.lightImpact();
+  void _start() {
+    if (_started) return;
+    _started = true;
+    _wait?.cancel();
+    _c.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Started early; frame 0 is plain paper, so it never waits for a picture.
+    for (final path in [kIntroLogo, _medallion, PaperBackground.path(PaperStyle.plain), PipView.still(PipPose.rise)]) {
+      precacheImage(AssetImage(path), context);
     }
+    if (_mode != IntroMode.full || _started || _wait != null) return;
+    // The medal starts once its pictures are ready, at most 300 ms late;
+    // after that the short intro runs instead.
+    _wait = Timer(const Duration(milliseconds: 300), () {
+      if (_started || !mounted) return;
+      setState(() {
+        _mode = IntroMode.short;
+        _c.duration = _mode.length;
+        _clock.value = null;
+      });
+      _start();
+    });
+    Future.wait([for (final p in _fullArt) precacheImage(AssetImage(p), context)]).then((_) {
+      if (mounted && !_started) _start();
+    });
   }
 
   @override
@@ -151,9 +216,15 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     }
   }
 
-  /// Runs the rest of the timeline in 120 ms.
+  /// Runs the rest of the timeline in 120 ms, so every part ends in place.
   void skip() {
-    if (_done || !_c.isAnimating) return;
+    if (_done) return;
+    if (!_started) {
+      _started = true;
+      _wait?.cancel();
+    } else if (!_c.isAnimating) {
+      return;
+    }
     final left = 1 - _c.value;
     _c.animateTo(1, duration: Duration(milliseconds: (120 * left).ceil().clamp(1, 120)));
   }
@@ -164,27 +235,29 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     _stopObserving();
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
     setState(() => _done = true);
+    _clock.value = null;
     widget.onDone?.call();
   }
 
   @override
   void dispose() {
+    _wait?.cancel();
     _stopGuard();
     _stopObserving();
     _life.dispose();
-    _c.removeListener(_checkHaptic);
     _c.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
-  /// Screen rect of the Play button, if Home shows one.
-  Rect? _playRect() {
+  /// Screen rect of the first widget with [key], if Home shows one.
+  Rect? _rectOf(Key key) {
     Rect? found;
     void visit(Element e) {
       if (found != null) return;
-      if (e.widget.key == widget.playKey) {
+      if (e.widget.key == key) {
         final box = e.renderObject;
-        if (box is RenderBox && box.hasSize) found = box.localToGlobal(Offset.zero) & box.size;
+        if (box is RenderBox && box.hasSize && box.attached) found = box.localToGlobal(Offset.zero) & box.size;
         return;
       }
       e.visitChildren(visit);
@@ -194,26 +267,13 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     return found;
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Started early; frame 0 itself never waits for a picture.
-    for (final path in [
-      kIntroLogo,
-      _medallion,
-      _halo,
-      PaperBackground.path(PaperStyle.plain),
-      PipView.still(PipPose.rise),
-    ]) {
-      precacheImage(AssetImage(path), context);
-    }
-  }
+  Rect? _playRect() => _rectOf(widget.playKey);
 
   @override
   Widget build(BuildContext context) => Stack(
     textDirection: TextDirection.ltr,
     children: [
-      widget.child,
+      IntroStage(clock: _clock, child: widget.child),
       // The layers are gone once the intro ends, so idle Home costs 0 frames.
       if (!_done)
         Positioned.fill(
@@ -222,9 +282,14 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
             onTap: skip,
             child: AnimatedBuilder(
               animation: _c,
-              builder: (_, _) => _Scene(
-                tl: _Timeline(_c.value * widget.mode.length.inMilliseconds, widget.mode, lowTier: widget.lowTier),
-              ),
+              builder: (_, _) => _mode == IntroMode.full
+                  ? _FullScene(
+                      ms: _ms,
+                      calm: widget.lowTier || PipView.stillOnly,
+                      play: _playRect(),
+                      pip: _rectOf(kIntroPipKey),
+                    )
+                  : _Scene(tl: _Timeline(_ms, _mode)),
             ),
           ),
         ),
@@ -273,70 +338,24 @@ class _RenderTapCatcher extends RenderProxyBox {
 
 double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
 
-/// The tracks of spec §5 ("Paper Garden", 2,620 ms full mode), each 0..1 for [ms].
+/// Short and fade modes of spec §5, each 0..1 for the time [ms].
 class _Timeline {
-  const _Timeline(this.ms, this.mode, {this.lowTier = false});
+  const _Timeline(this.ms, this.mode);
   final IntroMode mode;
   final double ms;
-  final bool lowTier;
 
-  bool get full => mode == IntroMode.full;
-  bool get short => mode == IntroMode.short;
   bool get fade => mode == IntroMode.fade;
 
-  /// 0..260 ms: starts as plain paper; paper layer over the medal fades out.
-  double get paperVeil => full ? 1 - _seg(ms, 0, 260) : 0;
-
-  /// 40..560 ms: medal and Pip scale 0.80 -> 1.00, move up 34 dp, with pop.
-  double get medal => full ? Curves.easeOutBack.transform(_seg(ms, 40, 560)) : 1;
-
-  /// 380..860 ms: laurel leaves reveal bottom to top.
-  double get laurel => full ? Curves.easeOutCubic.transform(_seg(ms, 380, 860)) : 1;
-
-  /// 520..1240 ms: light runs once round the gold ring.
-  double get ringLight => (full && !lowTier) ? _seg(ms, 520, 1240) : 0;
-
-  /// 620..1260 ms (SNAKE) + 960..1512 ms (SLITHER) title reveal.
-  double get snakeTitle => full ? Curves.easeOutBack.transform(_seg(ms, 620, 1260)) : 1;
-  double get slitherTitle => full ? Curves.easeOutCubic.transform(_seg(ms, 960, 1512)) : 1;
-
-  /// 1000..1300 ms: warm gold glow grows behind medal, settles at 55%.
-  double get glow => (full && !lowTier)
-      ? (ms < 1300 ? Curves.easeOut.transform(_seg(ms, 1000, 1300)) : 1 - 0.45 * _seg(ms, 1300, 1700))
-      : 0;
-
-  /// 1180..1970 ms: 4 gold sparkles, 430 ms each.
-  double get sparkle => (full && !lowTier) ? _seg(ms, 1180, 1970) : 0;
-
-  /// 1340..1860 ms: light sweep across the game name.
-  double get shine => (full && !lowTier) ? _seg(ms, 1340, 1860) : 0;
-
-  /// 180..420 ms fade in; 380..1950 ms fill (4% -> 62% at 1200 -> 100%).
-  double get barOpacity => full ? _seg(ms, 180, 420) * (1 - _seg(ms, 1990, 2200)) : 1;
-
-  double get bar {
-    if (short) return Curves.easeInOut.transform(_seg(ms, 0, 300));
-    if (fade) return 1;
-    if (ms <= 380) return 0.04;
-    if (ms <= 1200) return 0.04 + 0.58 * Curves.easeOut.transform(_seg(ms, 380, 1200));
-    return 0.62 + 0.38 * Curves.easeInOut.transform(_seg(ms, 1200, 1950));
-  }
-
+  double get bar => switch (mode) {
+    IntroMode.full => 1,
+    IntroMode.short => Curves.easeInOut.transform(_seg(ms, 0, 300)),
+    IntroMode.fade => 1,
+  };
   int get dots => 1 + (ms ~/ 300) % 3;
 
-  /// 2000..2260 ms: medal grows to 107% & fades; name moves up 14 dp & fades.
-  double get leaveMedal => switch (mode) {
-    IntroMode.full => Curves.easeInOut.transform(_seg(ms, 2000, 2260)),
-    IntroMode.short => Curves.easeInOut.transform(_seg(ms, 300, 450)),
-    IntroMode.fade => _seg(ms, 0, 150),
-  };
-
-  /// 2000..2480 ms: Pip moves from medal (96.5, 150, 197x217) to Home (59.8, 307, 270x297.5).
-  double get pipHome => full ? Curves.easeInOutCubic.transform(_seg(ms, 2000, 2480)) : 0;
-
-  /// 2420..2620 ms: final handoff fade so live Home underneath takes over seamlessly.
-  double get sceneOut => switch (mode) {
-    IntroMode.full => _seg(ms, 2420, 2620),
+  /// Everything fades and the live Home shows through.
+  double get leave => switch (mode) {
+    IntroMode.full => 1,
     IntroMode.short => Curves.easeInOut.transform(_seg(ms, 300, 450)),
     IntroMode.fade => _seg(ms, 0, 150),
   };
@@ -350,7 +369,7 @@ class _Scene extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: Opacity(
-      opacity: 1 - tl.sceneOut,
+      opacity: 1 - tl.leave,
       child: PaperBackground(
         child: LayoutBuilder(
           builder: (_, box) {
@@ -359,182 +378,68 @@ class _Scene extends StatelessWidget {
             final x0 = (size.width - 390 * k) / 2, y0 = (size.height - 844 * k) / 2;
             Widget at(double x, double y, double w, double h, Widget child) =>
                 Positioned(left: x0 + x * k, top: y0 + y * k, width: w * k, height: h * k, child: child);
-
-            final medalScale = tl.full ? (0.80 + 0.20 * tl.medal) * (1 + 0.07 * tl.leaveMedal) : 1.0;
-            final medalLift = tl.full ? (1 - tl.medal.clamp(0.0, 1.0)) * 34 : 0.0;
-            final medalAlpha = (1 - tl.paperVeil) * (1 - tl.leaveMedal);
-
-            // Pip moves from (96.5, 150, 197x217) to Home (59.8, 307, 270x297.5).
-            final pT = tl.pipHome;
-            final pipX = ui.lerpDouble(96.5, 59.8, pT)!;
-            final pipY = ui.lerpDouble(150 + medalLift, 307, pT)!;
-            final pipW = ui.lerpDouble(197, 270, pT)!;
-            final pipH = ui.lerpDouble(217, 297.5, pT)!;
-            final pipScale = pT > 0 ? 1.0 : (tl.full ? 0.80 + 0.20 * tl.medal : 1.0);
-
             return Stack(
               children: [
-                if (tl.glow > 0)
-                  at(
-                    25,
-                    118 + medalLift,
-                    340,
-                    320,
-                    Opacity(
-                      opacity: (tl.glow * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
-                      child: Image.asset(_halo, fit: BoxFit.contain, excludeFromSemantics: true),
-                    ),
-                  ),
                 at(
                   45,
-                  148 + medalLift,
+                  148,
                   300,
                   259,
-                  Opacity(
-                    opacity: medalAlpha.clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: medalScale,
-                      child: ClipRect(
-                        clipper: _BottomUpClipper(tl.laurel),
-                        child: Image.asset(
-                          _medallion,
-                          fit: BoxFit.fill,
-                          excludeFromSemantics: true,
-                          gaplessPlayback: true,
-                          filterQuality: FilterQuality.medium,
-                        ),
-                      ),
-                    ),
+                  Image.asset(
+                    _medallion,
+                    fit: BoxFit.fill,
+                    excludeFromSemantics: true,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
                   ),
                 ),
-                if (tl.ringLight > 0 && tl.ringLight < 1)
-                  at(
-                    45,
-                    148 + medalLift,
-                    300,
-                    259,
-                    Opacity(
-                      opacity: (math.sin(tl.ringLight * math.pi) * 0.55 * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
-                      child: Transform.rotate(
-                        angle: tl.ringLight * math.pi * 2,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: SweepGradient(
-                              colors: [
-                                Colors.transparent,
-                                AppColors.gold.withValues(alpha: 0.5),
-                                Colors.transparent,
-                              ],
-                              stops: const [0.0, 0.15, 0.3],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 at(
-                  pipX,
-                  pipY,
-                  pipW,
-                  pipH,
-                  Opacity(
-                    opacity: (1 - tl.paperVeil).clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: pipScale,
-                      child: (tl.full && !tl.lowTier)
-                          ? PipView(PipPose.rise, width: pipW * k)
-                          : Image.asset(
-                              PipView.still(PipPose.rise),
-                              fit: BoxFit.contain,
-                              excludeFromSemantics: true,
-                              gaplessPlayback: true,
-                            ),
-                    ),
-                  ),
+                  96.5,
+                  150,
+                  197,
+                  217,
+                  Image.asset(PipView.still(PipPose.rise), excludeFromSemantics: true, gaplessPlayback: true),
                 ),
                 at(
                   60,
-                  436 + 26 * (1 - tl.snakeTitle) - 14 * tl.leaveMedal,
+                  436,
                   270,
                   97,
-                  Opacity(
-                    opacity: (tl.snakeTitle.clamp(0.0, 1.0) * (1 - tl.leaveMedal)).clamp(0.0, 1.0),
-                    child: Transform.scale(
-                      scale: tl.full ? 0.80 + 0.20 * tl.snakeTitle : 1.0,
-                      child: Semantics(
-                        label: 'Snakes Slither',
-                        child: ExcludeSemantics(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.asset(
-                                kIntroLogo,
-                                fit: BoxFit.fill,
-                                gaplessPlayback: true,
-                                filterQuality: FilterQuality.medium,
-                              ),
-                              if (tl.shine > 0 && tl.shine < 1)
-                                FractionallySizedBox(
-                                  widthFactor: 0.32,
-                                  alignment: Alignment(-1.4 + 2.8 * tl.shine, 0),
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.transparent,
-                                          Colors.white.withValues(alpha: 0.35),
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                  Image.asset(
+                    kIntroLogo,
+                    fit: BoxFit.fill,
+                    semanticLabel: 'Snakes Slither',
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
                   ),
                 ),
-                if (tl.sparkle > 0 && tl.sparkle < 1)
-                  ..._sparkles(x0, y0, k, tl.sparkle * (1 - tl.leaveMedal)),
-                if (!tl.fade && tl.barOpacity > 0) ...[
+                if (!tl.fade) ...[
                   at(
                     103,
                     762,
                     184,
                     15,
-                    Opacity(
-                      opacity: tl.barOpacity.clamp(0.0, 1.0),
-                      child: ExcludeSemantics(
-                        child: ProgressBar(value: tl.bar, height: 15 * k, dark: true),
-                      ),
+                    ExcludeSemantics(
+                      child: ProgressBar(value: tl.bar, height: 15 * k, dark: true),
                     ),
                   ),
                   Positioned(
                     left: 0,
                     right: 0,
                     top: y0 + 785 * k,
-                    child: Opacity(
-                      opacity: tl.barOpacity.clamp(0.0, 1.0),
-                      child: ExcludeSemantics(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              AppLocalizations.of(context)?.loadingWord ?? 'LOADING',
-                              style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
-                            ),
-                            SizedBox(
-                              width: 14,
-                              child: Text(
-                                '.' * tl.dots,
-                                style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
-                              ),
-                            ),
-                          ],
-                        ),
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            AppLocalizations.of(context)?.loadingWord ?? 'LOADING',
+                            style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
+                          ),
+                          SizedBox(
+                            width: 14,
+                            child: Text('.' * tl.dots, style: AppText.serif(13, color: AppColors.bronze, height: 1.38)),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -546,45 +451,403 @@ class _Scene extends StatelessWidget {
       ),
     ),
   );
+}
 
-  List<Widget> _sparkles(double x0, double y0, double k, double t) {
-    const spots = [
-      (78.0, 168.0, 0.0),
-      (298.0, 185.0, 0.25),
-      (84.0, 358.0, 0.50),
-      (302.0, 456.0, 0.72),
-    ];
-    return [
-      for (final (sx, sy, start) in spots)
-        if (t > start && t < start + 0.55)
-          Positioned(
-            left: x0 + sx * k,
-            top: y0 + sy * k,
-            width: 16 * k,
-            height: 16 * k,
-            child: Opacity(
-              opacity: math.sin(((t - start) / 0.55).clamp(0.0, 1.0) * math.pi),
-              child: Transform.rotate(
-                angle: t * 2.2,
-                child: const Icon(Icons.auto_awesome, color: AppColors.gold, size: 16),
+const _io = Cubic(.45, 0, .25, 1);
+const _out = Cubic(.2, .8, .3, 1);
+const _back = Cubic(.3, 1.5, .5, 1);
+const _pop = Cubic(.3, 1.25, .5, 1);
+
+/// The full intro (2,620 ms). Places are for a 390 × 844 screen and scale
+/// with it; Pip and the button end on Home's own [pip] and [play].
+class _FullScene extends StatelessWidget {
+  const _FullScene({required this.ms, required this.calm, required this.play, required this.pip});
+  final double ms;
+
+  /// Low tier or Battery Saver: still Pip, no ring light, glow or sparkles.
+  final bool calm;
+  final Rect? play, pip;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: LayoutBuilder(
+      builder: (_, box) {
+        final size = box.biggest;
+        final k = math.min(size.width / 390, size.height / 844);
+        final x0 = (size.width - 390 * k) / 2, y0 = (size.height - 844 * k) / 2;
+        Rect r(double x, double y, double w, double h) => Rect.fromLTWH(x0 + x * k, y0 + y * k, w * k, h * k);
+        Widget at(Rect b, Widget child) => Positioned.fromRect(rect: b, child: child);
+
+        // Medal and Pip appear together: 80% to full size, 34 dp up.
+        final grow = _pop.transform(_seg(ms, 40, 560));
+        final centre = Offset(x0 + 195 * k, y0 + 277.5 * k);
+        Rect group(Rect b) {
+          final s = .8 + .2 * grow, dy = 34 * k * (1 - grow);
+          return Rect.fromCenter(
+            center: centre + (b.center - centre) * s + Offset(0, dy),
+            width: b.width * s,
+            height: b.height * s,
+          );
+        }
+
+        final appear = _seg(ms, 0, 260);
+        final leave = _io.transform(_seg(ms, 2000, 2260));
+        final medal = group(r(45, 148, 300, 259));
+        final medalBox = Rect.fromCenter(
+          center: medal.center,
+          width: medal.width * (1 + .07 * leave),
+          height: medal.height * (1 + .07 * leave),
+        );
+        final medalOn = appear * (1 - leave);
+
+        // Pip leaves the medal for his stone on Home.
+        var pipBox = group(r(96.5, 150, 197.1, 216.8));
+        var pipOn = appear;
+        final fly = const Cubic(.5, 0, .2, 1).transform(_seg(ms, 2000, 2480));
+        if (pip != null) {
+          pipBox = Rect.lerp(pipBox, pip, fly)!;
+        } else {
+          pipOn *= 1 - leave;
+        }
+        final frame = calm ? 19 : (ms < 250 ? 0 : math.min(19, ((ms - 250) / (1000 / 19)).floor()));
+
+        final title = r(60, 436, 270, 97);
+        final titleOut = _io.transform(_seg(ms, 2000, 2220));
+
+        final barIn = _out.transform(_seg(ms, 180, 420)) * (1 - _seg(ms, 2000, 2120));
+        final fill = ms < 1200
+            ? .04 + .58 * const Cubic(.35, .3, .4, 1).transform(_seg(ms, 380, 1200))
+            : .62 + .38 * const Cubic(.5, .2, .4, 1).transform(_seg(ms, 1200, 1950));
+        final bar = r(103, 762, 184, 15);
+
+        final glow = calm
+            ? 0.0
+            : ms < 1300
+            ? _out.transform(_seg(ms, 1000, 1300))
+            : ms < 1900
+            ? 1 - .45 * _seg(ms, 1300, 1900)
+            : .55 * (1 - _seg(ms, 1900, 2150));
+        final glowScale = ms < 1300
+            ? .8 + .2 * _out.transform(_seg(ms, 1000, 1300))
+            : 1 + .03 * _seg(ms, 1300, 1900) + .07 * _seg(ms, 1900, 2150);
+
+        return Stack(
+          children: [
+            // Plain paper over Home until the medal leaves.
+            if (ms < 2060)
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 1 - _seg(ms, 2000, 2060),
+                  child: const PaperBackground(child: SizedBox()),
+                ),
               ),
+            if (glow > 0)
+              at(
+                Rect.fromCenter(center: medal.center, width: 390 * k * glowScale, height: 390 * k * glowScale),
+                Opacity(
+                  opacity: glow.clamp(0.0, 1.0),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [Color(0xBFFFD678), Color(0xBFFFD678), Color(0x59FFDE96), Color(0x00FFE6AA)],
+                        stops: [0, .55, .74, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (medalOn > 0)
+              at(
+                medalBox,
+                Opacity(
+                  opacity: medalOn,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRect(clipper: _FromBottom(_out.transform(_seg(ms, 380, 860))), child: _picture(_laurel)),
+                      _picture(_ring),
+                      if (!calm && ms > 520 && ms < 1240) CustomPaint(painter: _RingLight(ms)),
+                    ],
+                  ),
+                ),
+              ),
+            if (pipOn > 0)
+              at(
+                pipBox,
+                Opacity(
+                  opacity: pipOn.clamp(0.0, 1.0),
+                  child: calm ? _picture(PipView.still(PipPose.rise)) : _RiseFrame(frame),
+                ),
+              ),
+            if (titleOut < 1)
+              at(
+                title.shift(Offset(0, -14 * k * titleOut)),
+                Opacity(
+                  opacity: 1 - titleOut,
+                  child: Semantics(
+                    label: 'Snakes Slither',
+                    child: ExcludeSemantics(
+                      child: _Title(ms: ms, k: k),
+                    ),
+                  ),
+                ),
+              ),
+            if (!calm)
+              for (final (i, (x, y, s)) in const [
+                (60.0, 186.0, 20.0),
+                (304.0, 214.0, 16.0),
+                (46.0, 424.0, 15.0),
+                (318.0, 446.0, 19.0),
+              ].indexed)
+                if (ms > 1180 + i * 120 && ms < 1610 + i * 120)
+                  at(r(x, y, s, s), CustomPaint(painter: _Sparkle(ms - 1180 - i * 120))),
+            if (barIn > 0) ...[
+              at(
+                bar,
+                Opacity(
+                  opacity: barIn,
+                  child: Transform.scale(
+                    scaleX: .6 + .4 * _out.transform(_seg(ms, 180, 420)),
+                    child: ExcludeSemantics(
+                      child: ProgressBar(value: fill, height: 15 * k, dark: true),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: y0 + 785 * k,
+                child: Opacity(
+                  opacity: barIn,
+                  child: ExcludeSemantics(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          AppLocalizations.of(context)?.loadingWord ?? 'LOADING',
+                          style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
+                        ),
+                        SizedBox(
+                          width: 14,
+                          child: Text(
+                            '.' * (1 + (ms ~/ 300) % 3),
+                            style: AppText.serif(13, color: AppColors.bronze, height: 1.38),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            // The loading bar grows into Home's PLAY NOW button.
+            if (play != null && ms > 1990 && ms < 2420)
+              at(
+                Rect.lerp(bar, play, _back.transform(_seg(ms, 1990, 2330)))!,
+                Opacity(
+                  opacity: _seg(ms, 1990, 2030) * (1 - _seg(ms, 2330, 2420)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: kGreenButton,
+                      borderRadius: BorderRadius.circular(40),
+                      border: Border.all(color: AppColors.gold, width: 3),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+
+  static Widget _picture(String path) => Image.asset(
+    path,
+    fit: BoxFit.fill,
+    excludeFromSemantics: true,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+  );
+}
+
+/// Shows the bottom part of its child: [f] 0 = nothing, 1 = all.
+class _FromBottom extends CustomClipper<Rect> {
+  const _FromBottom(this.f);
+  final double f;
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, size.height * (1 - f), size.width, size.height);
+  @override
+  bool shouldReclip(_FromBottom o) => o.f != f;
+}
+
+/// One frame of Pip lifting his head, from a 5 × 4 sheet.
+class _RiseFrame extends StatelessWidget {
+  const _RiseFrame(this.frame);
+  final int frame;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      final w = box.maxWidth, h = box.maxHeight;
+      return ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: w * 5,
+          maxWidth: w * 5,
+          minHeight: h * 4,
+          maxHeight: h * 4,
+          child: Transform.translate(
+            offset: Offset(-(frame % 5) * w, -(frame ~/ 5) * h),
+            child: Image.asset(
+              _sheet,
+              width: w * 5,
+              height: h * 4,
+              fit: BoxFit.fill,
+              excludeFromSemantics: true,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
             ),
           ),
-    ];
+        ),
+      );
+    },
+  );
+}
+
+/// The name: SNAKE pops up letter by letter, SLITHER moves in like a snake,
+/// then one light passes over it.
+class _Title extends StatelessWidget {
+  const _Title({required this.ms, required this.k});
+  final double ms, k;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget letter((String, double, double, double, double) l, double opacity, Offset move, double scale) => Positioned(
+      left: l.$2 * k,
+      top: l.$3 * k,
+      width: l.$4 * k,
+      height: l.$5 * k,
+      child: Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: move * k,
+          child: Transform.scale(scale: scale, child: _FullScene._picture('$_dir/${l.$1}.webp')),
+        ),
+      ),
+    );
+    final letters = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final (i, l) in _snake.indexed)
+          () {
+            final s = 620.0 + i * 75;
+            if (ms < s) return const SizedBox();
+            final a = _back.transform(_seg(ms, s, s + 120)), b = _back.transform(_seg(ms, s + 120, s + 340));
+            final y = ms < s + 120 ? 26 - 18 * a : 8 * (1 - b);
+            final sc = ms < s + 120 ? .8 + .14 * a : .94 + .06 * b;
+            return letter(l, _seg(ms, s, s + 120), Offset(0, y), sc);
+          }(),
+        for (final (i, l) in _slither.indexed)
+          () {
+            final s = 960.0 + i * 42;
+            if (ms < s) return const SizedBox();
+            // From 9 dp left: up 7, down 4, then rest.
+            Offset lerp(Offset a, Offset b, double a0, double a1) =>
+                Offset.lerp(a, b, _io.transform(_seg(ms, s + a0, s + a1)))!;
+            final at = ms < s + 90
+                ? lerp(const Offset(-9, 0), const Offset(-5, -7), 0, 90)
+                : ms < s + 190
+                ? lerp(const Offset(-5, -7), const Offset(-2, 4), 90, 190)
+                : lerp(const Offset(-2, 4), Offset.zero, 190, 300);
+            return letter(l, _seg(ms, s, s + 90), at, 1);
+          }(),
+      ],
+    );
+    if (ms < 1340 || ms > 1860) return letters;
+    // c: centre of the light, as a part of the title width.
+    final c = 1.25 - 1.5 * (1.3 - 1.7 * _io.transform(_seg(ms, 1340, 1860)));
+    return ShaderMask(
+      blendMode: BlendMode.srcATop,
+      shaderCallback: (b) => LinearGradient(
+        colors: const [Color(0x00FFFCEC), Color(0xF2FFFCEC), Color(0x00FFFCEC)],
+        stops: [c - .2, c, c + .2],
+        transform: const GradientRotation(.26),
+      ).createShader(b),
+      child: letters,
+    );
   }
 }
 
-class _BottomUpClipper extends CustomClipper<Rect> {
-  _BottomUpClipper(this.fraction);
-  final double fraction;
+/// One light runs once round the gold ring (a 300 × 259 medal box).
+class _RingLight extends CustomPainter {
+  const _RingLight(this.ms);
+  final double ms;
 
   @override
-  Rect getClip(Size size) {
-    final f = fraction.clamp(0.0, 1.0);
-    final top = size.height * (1 - f) * 0.35;
-    return Rect.fromLTRB(0, top, size.width, size.height);
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 300;
+    final c = Offset(149.85, 129.45) * k;
+    // Turn: -70° at 520 ms, -30° at 640, 230° at 1,120, 290° at 1,240.
+    final deg = ms < 640
+        ? -70 + 40 * _seg(ms, 520, 640)
+        : ms < 1120
+        ? -30 + 260 * _seg(ms, 640, 1120)
+        : 230 + 60 * _seg(ms, 1120, 1240);
+    final on = ms < 640 ? _seg(ms, 520, 640) : 1 - _seg(ms, 1120, 1240);
+    final turn = (deg - 90) * math.pi / 180;
+    final rect = Rect.fromCircle(center: c, radius: 113.2 * k);
+    canvas.drawArc(
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 30 * k
+        ..shader = SweepGradient(
+          colors: [
+            const Color(0x00FFFAE2),
+            Color.fromRGBO(255, 250, 226, .9 * on),
+            const Color(0x00FFFAE2),
+            const Color(0x00FFFAE2),
+          ],
+          stops: const [0, .078, .172, 1],
+          transform: GradientRotation(turn),
+        ).createShader(rect),
+    );
   }
 
   @override
-  bool shouldReclip(_BottomUpClipper old) => old.fraction != fraction;
+  bool shouldRepaint(_RingLight o) => o.ms != ms;
+}
+
+/// A four-point gold sparkle, [age] ms old (430 ms in all).
+class _Sparkle extends CustomPainter {
+  const _Sparkle(this.age);
+  final double age;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final up = age < 200;
+    final f = up ? _out.transform(age / 200) : _seg(age, 200, 430);
+    final scale = up ? .2 + .8 * f : 1 - .7 * f, on = up ? f : 1 - f;
+    final s = size.width / 2;
+    canvas
+      ..translate(s, s)
+      ..rotate((up ? 45 * f : 45 + 45 * f) * math.pi / 180)
+      ..scale(scale * s / 12);
+    final star = Path()
+      ..moveTo(0, -12)
+      ..quadraticBezierTo(.9, -.9, 12, 0)
+      ..quadraticBezierTo(.9, .9, 0, 12)
+      ..quadraticBezierTo(-.9, .9, -12, 0)
+      ..quadraticBezierTo(-.9, -.9, 0, -12)
+      ..close();
+    canvas.drawCircle(Offset.zero, 6, Paint()..color = Color.fromRGBO(230, 169, 60, .28 * on));
+    canvas.drawPath(star, Paint()..color = Color.fromRGBO(255, 233, 174, on));
+  }
+
+  @override
+  bool shouldRepaint(_Sparkle o) => o.age != age;
 }

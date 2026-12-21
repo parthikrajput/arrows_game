@@ -9,6 +9,8 @@ import '../../contracts/app_keys.dart';
 import '../../contracts/ui_feedback.dart';
 import '../../contracts/view_models.dart';
 import '../l10n.dart';
+import '../intro/intro_stage.dart';
+import '../intro/jungle_dawn.dart' show kIntroPipKey;
 import '../theme/tokens.dart';
 import '../widgets/art.dart';
 import '../widgets/common.dart';
@@ -152,7 +154,10 @@ class HomeScreen extends StatelessWidget {
                 child: CenteredColumn(
                   child: Column(
                     children: [
-                      _TopBar(data: data, onOpenSettings: onOpenSettings, onOpenShop: onOpenShop),
+                      IntroEntrance(
+                        track: IntroTrack.top,
+                        child: _TopBar(data: data, onOpenSettings: onOpenSettings, onOpenShop: onOpenShop),
+                      ),
                       Expanded(
                         child: LayoutBuilder(
                           builder: (_, box) {
@@ -167,10 +172,19 @@ class HomeScreen extends StatelessWidget {
                                   left: 0,
                                   right: 0,
                                   bottom: 34 * (box.maxHeight / 620).clamp(.2, 1),
-                                  child: Center(child: PipOnStone(PipPose.idle, width: math.max(150, stone))),
+                                  child: Center(
+                                    child: IntroEntrance(
+                                      track: IntroTrack.stone,
+                                      child: PipOnStone(
+                                        PipPose.idle,
+                                        width: math.max(150, stone),
+                                        pipKey: kIntroPipKey,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                Positioned(left: 16, top: 46, child: _TileColumn(left)),
-                                Positioned(right: 16, top: 46, child: _TileColumn(right)),
+                                Positioned(left: 16, top: 46, child: _TileColumn(left, track: IntroTrack.left)),
+                                Positioned(right: 16, top: 46, child: _TileColumn(right, track: IntroTrack.right)),
                               ],
                             );
                           },
@@ -180,7 +194,10 @@ class HomeScreen extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(22, 0, 22, 26),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 244, maxWidth: 320),
-                          child: _PlayButton(data: data, onPlay: onPlay),
+                          child: IntroEntrance(
+                            track: IntroTrack.button,
+                            child: _PlayButton(data: data, onPlay: onPlay),
+                          ),
                         ),
                       ),
                     ],
@@ -222,12 +239,16 @@ class _PlayButton extends StatelessWidget {
 }
 
 class _TileColumn extends StatelessWidget {
-  const _TileColumn(this.tiles);
+  const _TileColumn(this.tiles, {required this.track});
   final List<Widget> tiles;
+  final IntroTrack track;
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final (i, t) in tiles.indexed) ...[if (i > 0) const SizedBox(height: 14), t],
+      for (final (i, t) in tiles.indexed) ...[
+        if (i > 0) const SizedBox(height: 14),
+        IntroEntrance(track: track, index: i, child: t),
+      ],
     ],
   );
 }
