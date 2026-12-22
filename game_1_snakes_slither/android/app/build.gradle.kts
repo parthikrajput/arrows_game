@@ -4,6 +4,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// On Windows, Flutter 3.50 hands over "lib\\main.dart" with the backslash
+// doubled, and the Dart compiler then looks for "/main.dart".
+(findProperty("target") as String?)?.let { extra["target"] = it.replace(Regex("""\\+"""), "/") }
+
 // Firebase turns on once the project's google-services.json is added here.
 // Without it the app builds and runs with launch defaults and local logs.
 if (file("google-services.json").exists()) {
