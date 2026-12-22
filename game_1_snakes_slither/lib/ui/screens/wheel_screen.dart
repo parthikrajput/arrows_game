@@ -2,7 +2,7 @@
 // The prize is decided before the wheel turns; the turn only shows it.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../contracts/ui_feedback.dart';

@@ -24,6 +24,7 @@ Three agents build this Flutter app. Each owns separate files, so work never ove
 
 ## Rules for everyone
 - Only edit the files your role owns. Need something from another role? Write it in `handoff/CHANGE_REQUESTS.md`.
+- Toolchain: Flutter 3.50.4 (Dart 3.14.4). Material now lives in the `material_ui` package: import `package:material_ui/material_ui.dart`, never `package:flutter/material.dart` (deprecated).
 - Before finishing any task, run `flutter analyze` (no errors or warnings) and `flutter test`. Both must stay green.
 - The game is the **Phase 1 puzzle** (tap snakes out of a tangle), not classic snake.
 - Use only the 3 Phase 1 boosters: Glow Firefly Hint 🪲✨, Safety Shell Shield 🐚, Magic Stone Hammer 🔨. The 🌀 icon in the doc 06 wireframes is outdated, so ignore it.

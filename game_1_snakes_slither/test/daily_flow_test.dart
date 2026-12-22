@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snakes_slither/contracts/app_keys.dart';
 import 'package:snakes_slither/contracts/view_models.dart';
