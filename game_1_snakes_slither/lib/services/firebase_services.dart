@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
@@ -24,6 +25,8 @@ class FirebaseServices {
   static bool _ready = false;
   static bool get ready => _ready;
 
+  static final _startDone = Completer<void>();
+
   static const _rcCacheKey = 'remoteConfig';
 
   /// Before the first frame: applies the Remote Config values fetched on the
@@ -40,6 +43,19 @@ class FirebaseServices {
     required bool diagnostics,
     required bool analyticsOn,
   }) async {
+    try {
+      await _start(store: store, analytics: analytics, diagnostics: diagnostics, analyticsOn: analyticsOn);
+    } finally {
+      if (!_startDone.isCompleted) _startDone.complete();
+    }
+  }
+
+  static Future<void> _start({
+    required SaveStore store,
+    required Analytics analytics,
+    required bool diagnostics,
+    required bool analyticsOn,
+  }) async {
     if (!_supported) return;
     try {
       await Firebase.initializeApp();
@@ -47,11 +63,32 @@ class FirebaseServices {
       AppLogger.instance.info('config', 'I-FB-OFF', 'Firebase not configured; running without it', {'error': '$e'});
       return;
     }
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode ? const AppleDebugProvider() : const AppleDeviceCheckProvider(),
+      );
+    } catch (e) {
+      AppLogger.instance.warn('config', LogCodes.appCheckFailure, 'app check not activated', {'error': '$e'});
+    }
     _ready = true;
     await setConsent(diagnostics: diagnostics, analytics: analyticsOn);
     analytics.backend = FirebaseAnalyticsBackend();
     AppLogger.instance.attachSink(CrashlyticsSink());
     unawaited(_fetchConfig(store));
+  }
+
+  /// Token that proves a server call comes from the real app, or null.
+  /// Purchases can arrive before Firebase is up, so this waits for [start].
+  static Future<String?> appCheckToken() async {
+    try {
+      await _startDone.future.timeout(const Duration(seconds: 15));
+      if (!_ready) return null;
+      return await FirebaseAppCheck.instance.getToken().timeout(const Duration(seconds: 15));
+    } catch (e) {
+      AppLogger.instance.warn('config', LogCodes.appCheckFailure, 'no app check token', {'error': '$e'});
+      return null;
+    }
   }
 
   /// Crashlytics follows "Share diagnostics"; Analytics also waits for the

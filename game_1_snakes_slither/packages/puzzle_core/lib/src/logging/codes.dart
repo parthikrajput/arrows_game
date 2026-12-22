@@ -36,6 +36,8 @@ abstract final class LogCodes {
   static const iapPendingTimeout = 'E-IAP-003';
   static const iapRestoreFailure = 'E-IAP-004';
   static const iapVerifierMissing = 'E-IAP-005';
+  static const iapFinishFailure = 'W-IAP-006';
+  static const appCheckFailure = 'W-APPCHECK-001';
 
   // Leaderboard & remote config
   static const leaderboardAuthFailure = 'W-LB-AUTH';

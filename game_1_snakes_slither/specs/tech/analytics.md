@@ -191,6 +191,8 @@ Automated: test/analytics_test.dart (context conversion, slot/tier vs level file
 
 ## Implementation Notes
 - 2026-11-05: Implemented as above. "Share diagnostics" now defaults to on (06 §5.6). All 896 app tests pass, and test/analytics_test.dart adds 10.
+- 2026-12-22: Events, user properties and the under-13 setting are now held until Firebase has started, even when consent is already known; before this, a returning player's early events and the `language` / `device_tier` properties were lost. Test: test/analytics_test.dart.
 
 ## Change Request History
 - 2026-11-05 | Created from the analytics starter prompt, adapted to Snakes Slither | Product analytics setup | user
+- 2026-12-22 | Early events no longer lost for returning players (audit B2) | Firebase audit | user

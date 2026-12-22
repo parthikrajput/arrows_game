@@ -137,12 +137,18 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   void _applyPip(SettingsData s) =>
       PipView.stillOnly = _perf.profile(batterySaver: s.batterySaver).tier == DeviceTier.low;
 
+  IapCubit? _iap;
+
   /// Saves reach disk before the OS may kill a backgrounded app. Coming
   /// back, day-based features look at the date again.
   late final AppLifecycleListener _life = AppLifecycleListener(
     onPause: widget.store.flush,
     onHide: widget.store.flush,
-    onResume: () => _checkDay(force: true),
+    onResume: () {
+      _checkDay(force: true);
+      // A payment may have finished, or the network come back, meanwhile.
+      unawaited(_iap?.refresh());
+    },
   );
 
   @override
@@ -194,7 +200,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       diagnostics: _diagnostics,
       analyticsOn: _diagnostics && _ageGateDone,
     );
-    if (LeaderboardService.isSupported) {
+    if (LeaderboardService.isSupported && _ranksAllowed) {
       final p = ProgressCubit(widget.store).state;
       final streakDays = widget.store.read('streak')?['totalStreakDays'] as int? ?? 0;
       unawaited(
@@ -207,8 +213,11 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     }
   }
 
-  Future<void> _syncLeaderboard(ProgressState p, StreakState s) {
-    return LeaderboardService.syncEntry(
+  bool get _ranksAllowed => ComplianceCubit.readFrom(widget.store).onlineRanksAllowed;
+
+  Future<void> _syncLeaderboard(ProgressState p, StreakState s) async {
+    if (!_ranksAllowed) return;
+    await LeaderboardService.syncEntry(
       highestLevel: p.highestCleared,
       totalStars: p.totalStars(),
       streakDays: s.totalStreakDays,
@@ -328,7 +337,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
             final iap = IapCubit(
               widget.store,
               c.read<StoreService>(),
-              widget.verifier ?? (useFakeStore ? TrustingVerifier() : defaultVerifier()),
+              widget.verifier ?? (useFakeStore ? TrustingVerifier() : defaultVerifier(appCheckToken: FirebaseServices.appCheckToken)),
               c.read<TimeGuard>(),
               c.read<WalletCubit>(),
               c.read<ProgressCubit>(),
@@ -337,6 +346,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
             );
             // The store connects after the first frame, never before it.
             WidgetsBinding.instance.addPostFrameCallback((_) => iap.init());
+            _iap = iap;
             return iap;
           },
         ),

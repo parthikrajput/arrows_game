@@ -298,6 +298,8 @@ class _RanksRoute extends StatelessWidget {
         highestLevel: highest,
         totalStars: stars,
         streakDays: streakDays,
+        // Without online Ranks only the player's own numbers show.
+        allowed: context.read<ComplianceCubit>().state.onlineRanksAllowed,
       )..load(),
       child: BlocBuilder<LeaderboardCubit, LeaderboardState>(
         builder: (context, s) {

@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../logging/app_logger.dart';
 import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
@@ -69,8 +71,16 @@ abstract class StoreService {
   Future<void> buy(String productId, {required bool consumable});
   Future<void> restore();
 
-  /// Tells the store the item was delivered (else it is refunded).
+  /// Paid purchases the store still holds as undelivered: the app was closed
+  /// before they were paid out, or the payment finished while it was closed.
+  Future<List<StorePurchase>> unfinished();
+
+  /// Tells the store the item was delivered. Call it only after paying out:
+  /// a purchase never delivered is refunded or sent again.
   Future<void> complete(StorePurchase p);
+
+  /// Closes a purchase that will never be delivered.
+  Future<void> reject(StorePurchase p);
 }
 
 /// Real store through `in_app_purchase` (Google Play Billing / StoreKit).
@@ -98,22 +108,36 @@ class PlatformStoreService implements StoreService {
   Stream<List<StorePurchase>> get purchases => _iap.purchaseStream.map(
     (list) => [
       for (final p in list)
-        StorePurchase(
-          productId: p.productID,
-          purchaseId: p.purchaseID ?? '${p.productID}:${p.transactionDate}',
-          status: switch (p.status) {
-            PurchaseStatus.pending => StorePurchaseStatus.pending,
-            PurchaseStatus.purchased => StorePurchaseStatus.purchased,
-            PurchaseStatus.restored => StorePurchaseStatus.restored,
-            PurchaseStatus.error => StorePurchaseStatus.error,
-            PurchaseStatus.canceled => StorePurchaseStatus.canceled,
-          },
-          receipt: p.verificationData.serverVerificationData,
-          source: p.verificationData.source,
-          native: p,
-        ),
+        _wrap(p),
     ],
   );
+
+  static StorePurchase _wrap(PurchaseDetails p) {
+    final id = p.purchaseID;
+    // Restore on Android marks every purchase "restored", unpaid ones too.
+    final unpaid = p is GooglePlayPurchaseDetails && p.billingClientPurchase.purchaseState == PurchaseStateWrapper.pending;
+    return StorePurchase(
+      productId: p.productID,
+      purchaseId: id == null || id.isEmpty ? '${p.productID}:${p.transactionDate}' : id,
+      status: unpaid
+          ? StorePurchaseStatus.pending
+          : switch (p.status) {
+              PurchaseStatus.pending => StorePurchaseStatus.pending,
+              PurchaseStatus.purchased => StorePurchaseStatus.purchased,
+              PurchaseStatus.restored => StorePurchaseStatus.restored,
+              PurchaseStatus.error => StorePurchaseStatus.error,
+              PurchaseStatus.canceled => StorePurchaseStatus.canceled,
+            },
+      receipt: p.verificationData.serverVerificationData,
+      source: p.verificationData.source,
+      native: p,
+    );
+  }
+
+  static bool get _android => defaultTargetPlatform == TargetPlatform.android;
+
+  InAppPurchaseAndroidPlatformAddition get _play =>
+      _iap.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
 
   @override
   Future<void> buy(String productId, {required bool consumable}) async {
@@ -121,7 +145,9 @@ class PlatformStoreService implements StoreService {
     if (d == null) throw StateError('Product $productId not loaded');
     final param = PurchaseParam(productDetails: d);
     if (consumable) {
-      await _iap.buyConsumable(purchaseParam: param);
+      // Google Play would otherwise use the pack up before the server has
+      // checked it, and an interrupted purchase could never be found again.
+      await _iap.buyConsumable(purchaseParam: param, autoConsume: !_android);
     } else {
       await _iap.buyNonConsumable(purchaseParam: param);
     }
@@ -130,9 +156,40 @@ class PlatformStoreService implements StoreService {
   @override
   Future<void> restore() => _iap.restorePurchases();
 
+  /// The App Store sends unfinished purchases again on every launch by
+  /// itself; Google Play has to be asked.
+  @override
+  Future<List<StorePurchase>> unfinished() async {
+    if (!_android) return const [];
+    final r = await _play.queryPastPurchases();
+    final error = r.error;
+    if (error != null) throw StateError('queryPastPurchases: ${error.message}');
+    return [
+      for (final p in r.pastPurchases)
+        // A coin pack stays listed until it is used up.
+        if (StoreIds.consumables.contains(p.productID) || !p.billingClientPurchase.isAcknowledged)
+          if (_wrap(p) case final w when w.status == StorePurchaseStatus.purchased) w,
+    ];
+  }
+
+  @override
+  Future<void> reject(StorePurchase p) async {
+    // Left unconfirmed, Google Play gives the money back after 3 days. The
+    // App Store has no such refund and would only send it again forever.
+    if (!_android) await complete(p);
+  }
+
   @override
   Future<void> complete(StorePurchase p) async {
     final n = p.native;
+    if (n is GooglePlayPurchaseDetails && StoreIds.consumables.contains(p.productId)) {
+      // Using it up also confirms it, and lets the player buy the pack again.
+      final r = await _play.consumePurchase(n);
+      if (r.responseCode != BillingResponse.ok && r.responseCode != BillingResponse.itemNotOwned) {
+        throw StateError('consume failed: ${r.responseCode}');
+      }
+      return;
+    }
     if (n is PurchaseDetails && n.pendingCompletePurchase) await _iap.completePurchase(n);
   }
 }
@@ -156,8 +213,14 @@ abstract class PurchaseVerifier {
 /// Calls the `verifyPurchase` Cloud Function. Its URL is set at build time
 /// (`--dart-define=VERIFY_PURCHASE_URL=…`).
 class CloudFunctionVerifier implements PurchaseVerifier {
-  CloudFunctionVerifier(this.url);
+  CloudFunctionVerifier(this.url, {required this.appCheckToken});
   final String url;
+
+  /// Proves to the server that the call comes from the real app. Null when
+  /// no token could be had (offline, Firebase not set up).
+  final Future<String?> Function() appCheckToken;
+
+  static const _retry = Verification(valid: false, retryLater: true);
 
   static const configuredUrl = String.fromEnvironment('VERIFY_PURCHASE_URL');
 
@@ -165,20 +228,29 @@ class CloudFunctionVerifier implements PurchaseVerifier {
   Future<Verification> verify(StorePurchase p) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
+      final token = await appCheckToken();
+      if (token == null) return _retry;
       final req = await client.postUrl(Uri.parse(url));
       req.headers.contentType = ContentType.json;
+      req.headers.set('X-Firebase-AppCheck', token);
       req.write(jsonEncode({'productId': p.productId, 'source': p.source, 'receipt': p.receipt, 'purchaseId': p.purchaseId}));
       final res = await req.close().timeout(const Duration(seconds: 15));
-      final body = await res.transform(utf8.decoder).join();
-      if (res.statusCode >= 500) return const Verification(valid: false, retryLater: true);
+      final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
+      // Only a 200 is a verdict on the purchase. A refused call (401, 429 …)
+      // says something about us, so the paid purchase must be kept.
+      if (res.statusCode != 200) {
+        AppLogger.instance.warn('iap', LogCodes.iapVerificationFailure, 'verify not answered', {'status': res.statusCode});
+        return _retry;
+      }
       final j = jsonDecode(body) as Map<String, dynamic>;
+      if (j['valid'] is! bool) return _retry;
       return Verification(
         valid: j['valid'] == true,
         expiresUtc: DateTime.tryParse(j['expiresUtc'] as String? ?? '')?.toUtc(),
       );
     } catch (e) {
       AppLogger.instance.warn('iap', LogCodes.iapVerificationFailure, 'verify failed', {'error': '$e'});
-      return const Verification(valid: false, retryLater: true);
+      return _retry;
     } finally {
       client.close();
     }
@@ -192,9 +264,9 @@ class UnconfiguredVerifier implements PurchaseVerifier {
   Future<Verification> verify(StorePurchase p) async => const Verification(valid: false, retryLater: true);
 }
 
-PurchaseVerifier defaultVerifier() {
+PurchaseVerifier defaultVerifier({required Future<String?> Function() appCheckToken}) {
   if (CloudFunctionVerifier.configuredUrl.isNotEmpty) {
-    return CloudFunctionVerifier(CloudFunctionVerifier.configuredUrl);
+    return CloudFunctionVerifier(CloudFunctionVerifier.configuredUrl, appCheckToken: appCheckToken);
   }
   // A store build without the server would take money and pay nothing out.
   if (kReleaseMode) {
@@ -213,6 +285,10 @@ class FakeStoreService implements StoreService {
   bool available;
   final _ctrl = StreamController<List<StorePurchase>>.broadcast();
   final completed = <String>[];
+  final rejected = <String>[];
+
+  /// What [unfinished] answers.
+  List<StorePurchase> held = const [];
   final owned = <String>{};
   var _n = 0;
 
@@ -272,8 +348,17 @@ class FakeStoreService implements StoreService {
       ),
   ]);
 
+  /// Sends purchases to the app the way the real store does.
+  void deliver(List<StorePurchase> list) => _ctrl.add(list);
+
+  @override
+  Future<List<StorePurchase>> unfinished() async => held;
+
   @override
   Future<void> complete(StorePurchase p) async => completed.add(p.purchaseId);
+
+  @override
+  Future<void> reject(StorePurchase p) async => rejected.add(p.purchaseId);
 }
 
 /// Accepts every receipt; only for the fake store.

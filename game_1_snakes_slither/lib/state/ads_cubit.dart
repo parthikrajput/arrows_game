@@ -24,7 +24,14 @@ class AdsState extends Equatable {
   /// Set from a validated subscription receipt (IAP milestone).
   final DateTime? vipActiveUntil;
 
-  bool vipActiveAt(DateTime now) => vipActiveUntil != null && now.isBefore(vipActiveUntil!);
+  /// A renewal can't be seen offline, so ads stay off this long after the
+  /// paid time. Once the store answers "not renewed" the grace ends early.
+  static const vipOfflineGrace = Duration(hours: 72);
+
+  /// Inside the paid time itself, without the grace.
+  bool vipPaidAt(DateTime now) => vipActiveUntil != null && now.isBefore(vipActiveUntil!);
+
+  bool vipActiveAt(DateTime now) => vipActiveUntil != null && now.isBefore(vipActiveUntil!.add(vipOfflineGrace));
 
   Map<String, dynamic> toJson() => {
     'wins': winsSinceInterstitial,
@@ -136,6 +143,7 @@ class AdsCubit extends Cubit<AdsState> {
 
   DateTime get _now => _time.clock.now().toUtc();
   bool get vipActive => state.vipActiveAt(_now);
+  bool get vipPaid => state.vipPaidAt(_now);
 
   AdsState _rolled() {
     final key = _time.dayKey();

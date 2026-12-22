@@ -19,9 +19,24 @@ abstract class AnalyticsBackend {
 ///   go out in order; with "Share diagnostics" off they are dropped.
 /// - Only end-of-level aggregates are sent; never one event per tap or move.
 class Analytics {
-  Analytics({this.backend, this.store});
+  Analytics({AnalyticsBackend? backend, this.store}) {
+    _backend = backend;
+  }
 
-  AnalyticsBackend? backend;
+  AnalyticsBackend? _backend;
+  AnalyticsBackend? get backend => _backend;
+
+  /// Firebase starts after the first frame, often after consent is already
+  /// known; whatever was held meanwhile is sent once it is here.
+  set backend(AnalyticsBackend? b) {
+    _backend = b;
+    if (b == null) return;
+    final child = _childDirected;
+    if (child != null) b.setChildDirected(child);
+    if (_enabled == true) _flush();
+  }
+
+  bool? _childDirected;
 
   /// Keeps attempt counts across app restarts (tests may leave it out).
   final SaveStore? store;
@@ -96,12 +111,19 @@ class Analytics {
       _heldProps.clear();
       return;
     }
+    _flush();
+  }
+
+  /// Sends what was held, in order. Without a backend it keeps holding.
+  void _flush() {
+    final b = _backend;
+    if (b == null) return;
     for (final e in _heldProps.entries) {
-      backend?.setUserProperty(e.key, e.value);
+      b.setUserProperty(e.key, e.value);
     }
     _heldProps.clear();
     for (final (name, params) in _held) {
-      backend?.logEvent(name, params);
+      b.logEvent(name, params);
     }
     _held.clear();
   }
@@ -117,9 +139,9 @@ class Analytics {
     if (recent.length > 200) recent.removeAt(0);
     AppLogger.instance.debug('analytics', 'A-EVENT', name, p);
     switch (_enabled) {
-      case true:
-        backend?.logEvent(name, p);
-      case null:
+      case true when _backend != null:
+        _backend!.logEvent(name, p);
+      case true || null:
         if (_held.length < 200) _held.add((name, p));
       case false:
         break;
@@ -129,9 +151,9 @@ class Analytics {
   void setUserProperty(String name, String? value) {
     assert(userProperties.contains(name), 'Unknown user property "$name"');
     switch (_enabled) {
-      case true:
-        backend?.setUserProperty(name, value);
-      case null:
+      case true when _backend != null:
+        _backend!.setUserProperty(name, value);
+      case true || null:
         _heldProps[name] = value;
       case false:
         break;
@@ -139,7 +161,10 @@ class Analytics {
   }
 
   /// Under-13 players: no ad personalisation in analytics.
-  void setChildDirected(bool on) => backend?.setChildDirected(on);
+  void setChildDirected(bool on) {
+    _childDirected = on;
+    _backend?.setChildDirected(on);
+  }
 
   // ---- level context -------------------------------------------------------
 

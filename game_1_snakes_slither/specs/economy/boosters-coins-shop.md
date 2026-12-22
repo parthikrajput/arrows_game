@@ -128,9 +128,11 @@ Implement the wallet, shop, boosters, ads, and IAP services:
 
 ## Implementation Notes
 - 2026-11-01: Code complete: Golden Slither Rush (lib/features/rush/), store purchases (lib/services/store_service.dart, lib/state/iap_cubit.dart: coin packs, Starter Pack 48 h after L15, VIP, Restore; nothing granted before server verification, pending purchases retried, purchase ids never paid twice), VIP paywall and Starter popup, AdMob (lib/services/admob_service.dart: rewarded, interstitial, adaptive banner from L11, UMP consent, child-directed G-rated ads for under 13), neutral age gate, Cloud Function source functions/src/index.ts (verifyPurchase).
-- Pending verification (needs accounts): real AdMob app/unit ids, Play Console / App Store products, deploying verifyPurchase with PLAY_PACKAGE_NAME / APPLE_SHARED_SECRET, sandbox purchases and restore (README E6). Debug builds without VERIFY_PURCHASE_URL use a fake store.
+- Pending verification (needs accounts): real AdMob app/unit ids, Play Console / App Store products, deploying verifyPurchase with PLAY_PACKAGE_NAME and the APPLE_* keys, sandbox purchases and restore (README E6). Debug builds without VERIFY_PURCHASE_URL use a fake store.
 - 2026-11-05: Remote Config: every 04 §13 key reads from lib/services/remote_config.dart (launch defaults built in; fetched values are cached and applied on the next launch, bad values ignored). Steps that need accounts: handoff/RELEASE_SETUP.md.
+- 2026-12-22: Purchase safety. The store is told "delivered" (Google Play: pack used up) only after the payout is saved; until then it sends the purchase again or refunds it. Purchases are handled one at a time and saved before the server is asked. Open purchases are looked up at launch and on every return to the app. Only an HTTP 200 from `verifyPurchase` can refuse a purchase. The app sends an App Check token (new package `firebase_app_check`). A cancelled VIP stays valid until its paid time ends, and VIP has the 72 h offline grace. Tests: test/iap_safety_test.dart, functions/src/verdict.test.ts. Not yet tried with real store accounts.
 
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
+- 2026-12-22 | Paid purchases could be lost, paid twice or never delivered; purchase flow made safe (see Implementation Notes). An unverified purchase is no longer confirmed at the store first, so Google refunds it after 3 days if it can't be delivered | Audit findings | user

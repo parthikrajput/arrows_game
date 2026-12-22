@@ -12,19 +12,24 @@ class ComplianceState extends Equatable {
   /// Under 13: child-directed, G-rated, non-personalised ads and no ad
   /// personalisation in analytics.
   final bool underAge;
+
+  /// The online Ranks list needs a lasting account id. Children get none
+  /// (Families policy), and nobody does before answering the age question.
+  bool get onlineRanksAllowed => ageGateDone && !underAge;
+
   @override
   List<Object?> get props => [ageGateDone, underAge];
 }
 
 /// Neutral age gate result. Only the under-13 flag is kept, never the year.
 class ComplianceCubit extends Cubit<ComplianceState> {
-  ComplianceCubit(this._store)
-    : super(
-        ComplianceState(
-          ageGateDone: _store.read(_key)?['ageGateDone'] as bool? ?? false,
-          underAge: _store.read(_key)?['underAge'] as bool? ?? false,
-        ),
-      );
+  ComplianceCubit(this._store) : super(readFrom(_store));
+
+  /// The saved answer, without creating a cubit.
+  static ComplianceState readFrom(SaveStore store) => ComplianceState(
+    ageGateDone: store.read(_key)?['ageGateDone'] as bool? ?? false,
+    underAge: store.read(_key)?['underAge'] as bool? ?? false,
+  );
 
   static const _key = 'compliance';
   static const adultAge = 13;

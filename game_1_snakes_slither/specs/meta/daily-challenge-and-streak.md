@@ -118,3 +118,7 @@ Three platform leaderboards using Google Play Games Services / Apple Game Center
   - The board seed is a stable hash of the day key, so every player gets the same board.
   - The Daily unlocks right after the L15 clear, rolls over at local midnight while the app stays open, and pays nothing while the device clock has been moved back.
   - Streak Saver: playing on without the Leaf after a missed day restarts at Day 1. A saved streak survives an app restart. A declined offer isn't shown again. Day gaps ignore daylight-saving changes.
+- 2026-12-22: The online Ranks list (Firestore `leaderboard`, anonymous sign-in) is used only after the age gate and only by players 13+. Children see just their own numbers, and no account id is created for them. Test: test/ranks_privacy_test.dart.
+
+## Change Request History
+- 2026-12-22 | No anonymous sign-in or Ranks upload for under-13 players or before the age gate (audit B3) | Firebase audit, Families policy | user

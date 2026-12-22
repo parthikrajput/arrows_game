@@ -63,6 +63,8 @@ void main() {
     await c.buy(StoreIds.coinsM);
     await pumpEventQueue();
     expect(wallet.state.coins, before + 1000);
+    // The store is told only once the coins are saved to disk.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(store.completed, hasLength(1));
     // Same purchase arriving again (e.g. after a crash) pays nothing.
     await store.restore();
@@ -140,11 +142,13 @@ void main() {
     final c = await iap();
     await c.buy(StoreIds.vipMonthly);
     await pumpEventQueue();
+    await c.idle;
     expect(ads.vipActive, isTrue);
     ads.setVipUntil(null);
     expect(ads.vipActive, isFalse);
     await c.restore();
     await pumpEventQueue();
+    await c.idle;
     expect(ads.vipActive, isTrue);
   });
 }
