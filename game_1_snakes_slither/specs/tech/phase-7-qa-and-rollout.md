@@ -35,7 +35,6 @@ Extend build tools and test suites for Phase 7 verification and staged rollout:
 - Run generation and solver suites on:
   1. Linux CI x64 runner
   2. Android ARM64 emulator / device farm
-  3. iOS Simulator / TestFlight build
 - **Acceptance Criteria:** Bit-exact SHA-256 hash match for all generated level JSON representations across all platforms.
 
 ---
@@ -69,7 +68,7 @@ Extend build tools and test suites for Phase 7 verification and staged rollout:
 | **P7-QA-04** | Border Shift | Player executes any valid move | M302 Turning Hedges advance 1 cell clockwise along border track | Not run |
 | **P7-QA-05** | Spinning Snake | Player executes any valid move | M303 Spinning Snake heading direction automatically pivots 90° CW | Not run |
 | **P7-QA-06** | Gear Alignment | Rotor set to target angle vs other angles | M304 Gear Lock opens only at exact `unlockAngle`; blocks at other angles | Not run |
-| **P7-QA-07** | Determinism | Seed re-generation across devices | Exact identical board layout and solver parity across Android/iOS/CI | Not run |
+| **P7-QA-07** | Determinism | Seed re-generation across devices | Exact identical board layout and solver parity across Android/CI | Not run |
 | **P7-QA-08** | 0-Heart Guarantee | IDA* solver replay across all 500 levels | 100% win rate with 0 hearts lost and 0 boosters used | Not run |
 | **P7-QA-09** | Phase Finale | Complete Level 3500 | 1,000 coins + 6 boosters + Phase 7 Badge correctly awarded | Not run |
 

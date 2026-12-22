@@ -321,7 +321,7 @@ All start as **Not run**.
 - Screens affected: all 26 rows in section 3.
 - Reference: `design/moss_stone/screens/` (pictures) and `design/moss_stone/canvas/` (exact values).
 - Existing widgets reused and new widgets: design system spec, section 7.
-- Platform differences: tablets and landscape as in section 2; leaderboards open Play Games on Android and Game Center on iOS.
+- Platform differences: tablets and landscape as in section 2; leaderboards open Play Games on Android.
 
 ## Affected Files
 - `lib/ui/screens/home_screen.dart`, `level_map_screen.dart`, `gameplay_screen.dart`, `rush_screen.dart`, `daily_screen.dart`, `wheel_screen.dart`, `shop_screen.dart`, `vip_screen.dart`, `leaderboards_screen.dart`, `settings_screen.dart`, `phase_complete_screen.dart`

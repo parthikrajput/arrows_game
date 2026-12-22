@@ -170,7 +170,7 @@ Reminders: definitions apply only to data collected after they are created; a `(
 
 ## Acceptance (Firebase DebugView)
 1. Add the Firebase config files (handoff/RELEASE_SETUP.md §1).
-2. Android: `adb shell setprop debug.firebase.analytics.app com.snakesslither.snakes_slither`. iOS: add `-FIRDebugEnabled` to the Xcode scheme's arguments.
+2. Android: `adb shell setprop debug.firebase.analytics.app com.snakesslither.snakes_slither`.
 3. Fresh install: no events in DebugView until the age gate is passed, then `consent_result`, then the held `ftue_step` / `level_start` events.
 4. Play L1 to a win: `level_start` (attempt 1) → `level_win` (level_id "1", stars "3", duration_s) → `coins_earn` (source level_clear).
 5. On L2, bump three times: `out_of_hearts`, `ad_offer` (revive); No thanks → `level_fail` (reason declined).

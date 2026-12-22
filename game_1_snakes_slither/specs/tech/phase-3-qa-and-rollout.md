@@ -22,7 +22,7 @@ Implement the offline validation pipeline, metadata bundler, and QA verification
 ### 1. CI Offline Pre-Validation Pipeline
 Prior to publishing an app update containing Phase 3:
 1. **Full Seed Sweep:** CI generates all 500 levels (L1001–1500) across seed attempts $k = 0 \dots 63$.
-2. **Deterministic Parity:** Generates levels across ARM64 Android, iOS simulator, and x64 Linux CI runners to confirm byte-identical JSON outputs.
+2. **Deterministic Parity:** Generates levels across ARM64 Android and x64 Linux CI runners to confirm byte-identical JSON outputs.
 3. **Validator Gates:**
    - 100% solvable with 0 hearts lost and 0 boosters used.
    - Difficulty $D$ strictly within plateau band **60 to 76** (±3 margin; $x9$ Hard $\approx 84$; Finale $\approx 91$).

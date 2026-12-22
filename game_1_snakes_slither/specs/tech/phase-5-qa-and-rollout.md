@@ -22,7 +22,7 @@ Implement the offline validation pipeline, metadata bundler, and QA verification
 ### 1. CI Offline Pre-Validation Pipeline
 Prior to publishing an app update containing Phase 5:
 1. **Full Seed Sweep:** CI executes `tools/levelgen` across all 500 levels (L2001–2500) with attempts $k = 0 \dots 63$.
-2. **Deterministic Parity:** Compares generated JSON across ARM64 Android, iOS simulator, and x64 Linux runners to guarantee byte-identical outputs across all target architectures.
+2. **Deterministic Parity:** Compares generated JSON across ARM64 Android and x64 Linux runners to guarantee byte-identical outputs across all target architectures.
 3. **Validator Gates:**
    - **100% Solvability:** Every level must be solvable with 0 hearts lost and 0 boosters used.
    - **Difficulty Plateaus:** Difficulty $D$ must fall within **60 to 76** (±3 tolerance margin; $x9$ Hard $\approx 84$; Finale $\approx 91$).
@@ -69,7 +69,7 @@ Prior to publishing an app update containing Phase 5:
 | **P5-QA-05** | Heavy Resistance | Standard snake vs M204 | Snake bonks (−1 Heart Berry); displays "Too Heavy!" cue |
 | **P5-QA-06** | Anaconda Push | Giant Anaconda vs M204 | Anaconda successfully pushes boulder 1 cell forward |
 | **P5-QA-07** | Open Edge Fall | Push toward unwalled edge | Coconut falls off board and is removed (lane cleared) |
-| **P5-QA-08** | Determinism | Seed regeneration | Identical board JSON produced on Android, iOS, and CI |
+| **P5-QA-08** | Determinism | Seed regeneration | Identical board JSON produced on Android and CI |
 | **P5-QA-09** | 0-Hearts Check | Solvability sweep | All 500 levels solvable with 0 hearts lost and 0 boosters |
 | **P5-QA-10** | Finale L2500 | Phase 5 completion | L2500 awards 1,000 coins + 6 boosters + Phase 5 Master Badge |
 

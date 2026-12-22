@@ -28,7 +28,7 @@ Establish a seamless, frictionless authentication architecture supporting first-
    - **Continue with Google** (Primary high-prominence action).
    - **Create Account / Email** (Secondary action).
    - **Play as Guest** (Low-friction instant skip).
-5. **Persistent Session Token:** Once authenticated (Google, Email, or Guest), the credentials persist in Android Keystore / iOS Keychain. Daily launches require 0 taps and 0 logins.
+5. **Persistent Session Token:** Once authenticated (Google, Email, or Guest), the credentials persist in Android Keystore. Daily launches require 0 taps and 0 logins.
 6. **Zero Data Loss Account Linking:** Guest accounts can link to a permanent Google account at any time via `linkWithCredential()`, preserving all offline and local progress.
 
 ---

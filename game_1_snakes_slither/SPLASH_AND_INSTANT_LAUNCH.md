@@ -771,11 +771,6 @@ The honey drop falls onto the Age Gate card's Continue button instead; the ants 
 
 ---
 
-## 11. iOS Note
-iOS uses `LaunchScreen.storyboard`: a solid `splash_bg` colour and the static mark (PDF vector) centred at 192 pt. The Flutter side is identical (frame 0 matches the storyboard, same intros). No native Swift animation is needed; the storyboard can't animate, and Flutter's first frame takes over the same way.
-
----
-
 ## 12. Measurement, Logging and Analytics
 
 ### 12.1 In-app

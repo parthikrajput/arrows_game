@@ -35,8 +35,7 @@ Extend build tools and test suites for Phase 6 verification and staged rollout:
 - Run generation and solver suites on:
   1. Linux CI x64 runner
   2. Android ARM64 emulator / device farm
-  3. iOS Simulator / TestFlight build
-- **Acceptance Criteria:** SHA-256 hashes of generated level JSON models must match bit-for-bit across all three platforms.
+- **Acceptance Criteria:** SHA-256 hashes of generated level JSON models must match bit-for-bit across both platforms.
 
 ---
 

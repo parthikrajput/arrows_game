@@ -53,7 +53,7 @@ Phase 16 is gated via Firebase Remote Config flag:
 ```
 
 ### Staged Rollout Timeline:
-- **Day 1:** Internal QA & TestFlight dogfooding (100% internal).
+- **Day 1:** Internal QA & Play internal testing dogfooding (100% internal).
 - **Day 3:** 5% staged rollout to production users who completed Phase 15.
 - **Day 5:** Crashlytics error rate verification ($< 0.1\%$ crash-free threshold). Expand to 25%.
 - **Day 7:** Expand to 100% global rollout.

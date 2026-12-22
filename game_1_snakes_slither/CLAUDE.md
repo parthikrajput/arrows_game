@@ -4,6 +4,7 @@
 Design and technical documentation for the mobile puzzle game "Snakes Slither (working title)". It is one of four games built on one shared puzzle engine. Full product context: PRODUCT_OVERVIEW.md. This folder holds the docs and the Flutter app (puzzle gameplay per the Phase 1 docs). Work split (logic: Claude cloud · UI: Claude in VS Code · levels: Antigravity): AGENTS.md.
 
 ## Stack
+- Platform: Android only for now. Do not work on iOS (no iOS builds, CI, specs or QA items); the ios/ folder stays untouched until iOS work starts.
 - Flutter 3.x, Dart 3, Impeller, CustomPainter plus Ticker game loop
 - flutter_bloc, hive_ce, shared pure-Dart engine packages/puzzle_core
 - AdMob plus UMP, in_app_purchase, Firebase (Analytics, Crashlytics, Remote Config), games_services
