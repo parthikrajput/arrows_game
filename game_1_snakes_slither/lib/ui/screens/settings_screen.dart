@@ -20,6 +20,8 @@ class SettingsScreen extends StatefulWidget {
     this.onPrivacyChoices,
     this.onReportProblem,
     this.onRestorePurchases,
+    this.cloudSave,
+    this.onCloudSave,
   });
   final SettingsData settings;
   final void Function(SettingKey) onToggle;
@@ -30,6 +32,12 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback? onPrivacyChoices;
   final VoidCallback? onReportProblem;
   final VoidCallback? onRestorePurchases;
+
+  /// Null hides the "Cloud save" row.
+  final CloudSaveData? cloudSave;
+
+  /// Links Play Games, or backs up now when already linked.
+  final VoidCallback? onCloudSave;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -118,6 +126,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             w.onPrivacyChoices,
                             key: AppKeys.settingsPrivacy,
                           ),
+                          if (w.cloudSave case final cloud?)
+                            _link(
+                              context.l10n.cloudSave,
+                              _Glyph.cloud,
+                              cloud.busy ? null : w.onCloudSave,
+                              key: AppKeys.settingsCloud,
+                              trailing: cloud.busy
+                                  ? context.l10n.cloudSaveBusy
+                                  : cloud.linked
+                                  ? context.l10n.cloudSaveOn
+                                  : cloud.failed
+                                  ? context.l10n.cloudSaveRetry
+                                  : context.l10n.cloudSaveLink,
+                            ),
                           _link(
                             context.l10n.restorePurchases,
                             _Glyph.restore,
@@ -284,7 +306,7 @@ class IconWell extends StatelessWidget {
   );
 }
 
-enum _Glyph { language, privacy, restore, flag, moon, battery, report, chevron, check }
+enum _Glyph { language, privacy, restore, flag, moon, battery, report, chevron, check, cloud }
 
 /// Line icons used only in Settings, same stroke as [LineIconView].
 class _SettingGlyph extends StatelessWidget {
@@ -369,6 +391,16 @@ class _GlyphPainter extends CustomPainter {
         line(const [Offset(8.5, 5), Offset(15.5, 12), Offset(8.5, 19)]);
       case _Glyph.check:
         line(const [Offset(4.5, 12.5), Offset(9.8, 17.8), Offset(19.5, 7)]);
+      case _Glyph.cloud:
+        canvas.drawPath(
+          Path()
+            ..moveTo(7, 18.5)
+            ..arcToPoint(const Offset(6.4, 11), radius: const Radius.circular(3.8))
+            ..arcToPoint(const Offset(16.4, 9.2), radius: const Radius.circular(5.4))
+            ..arcToPoint(const Offset(17.5, 18.5), radius: const Radius.circular(4.6))
+            ..close(),
+          p,
+        );
     }
   }
 

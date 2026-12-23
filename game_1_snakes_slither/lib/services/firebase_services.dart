@@ -27,6 +27,9 @@ class FirebaseServices {
 
   static final _startDone = Completer<void>();
 
+  /// Completes when [start] has finished, whether or not Firebase came up.
+  static Future<void> get whenStarted => _startDone.future;
+
   static const _rcCacheKey = 'remoteConfig';
 
   /// Before the first frame: applies the Remote Config values fetched on the

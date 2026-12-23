@@ -45,6 +45,11 @@ abstract final class LogCodes {
   static const remoteConfigBadValue = 'W-RC-001';
   static const remoteConfigFetchFailure = 'W-RC-002';
 
+  // Account link (Play Games) & cloud save
+  static const cloudLinkFailure = 'W-ACCT-001';
+  static const cloudSaveFailure = 'W-ACCT-002';
+  static const cloudRestored = 'I-ACCT-003';
+
   // Startup
   static const startupFailure = 'E-START-001';
 

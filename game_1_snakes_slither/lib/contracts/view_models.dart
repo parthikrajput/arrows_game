@@ -405,6 +405,29 @@ class MiniShopData extends Equatable {
   List<Object?> get props => [booster, singlePrice, packPrice, coins];
 }
 
+/// Settings row "Cloud save" (Google Play Games). Null hides the row
+/// (under 13, or the build has no Firebase / Play Games ids).
+class CloudSaveData extends Equatable {
+  const CloudSaveData({this.linked = false, this.busy = false, this.failed = false});
+  final bool linked;
+  final bool busy;
+
+  /// The last link attempt did not finish.
+  final bool failed;
+  @override
+  List<Object?> get props => [linked, busy, failed];
+}
+
+/// Level, stars and coins of one save, for the "which save to keep" choice.
+class SaveSummaryData extends Equatable {
+  const SaveSummaryData({required this.level, required this.stars, required this.coins});
+  final int level;
+  final int stars;
+  final int coins;
+  @override
+  List<Object?> get props => [level, stars, coins];
+}
+
 class SettingsData extends Equatable {
   const SettingsData({
     required this.sound,

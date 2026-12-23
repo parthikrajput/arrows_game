@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "948952629451",
+    "project_id": "snakes-slither-0b391",
+    "storage_bucket": "snakes-slither-0b391.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948952629451:android:d043be592472be832fdb4e",
+        "android_client_info": {
+          "package_name": "com.snakesslither.snakes_slither"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "948952629451-64387ahs2iinnuk39mbas2jqaqj2bmqf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.snakesslither.snakes_slither",
+            "certificate_hash": "e3f4b8939d4497cdcd2cb550a87378c871a28851"
+          }
+        },
+        {
+          "client_id": "948952629451-r0ik6mvta07pholj0jpud4h9ek57gtr3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.snakesslither.snakes_slither",
+            "certificate_hash": "ff748fa8f1c6085d20e151ce818280a2a7b8bc5e"
+          }
+        },
+        {
+          "client_id": "948952629451-ek8ldi3ou6dc9qbddm1m5eqn3lmakt99.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAplIra7jqaJifIi2odE4efGAxOl3N8U6E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "948952629451-ek8ldi3ou6dc9qbddm1m5eqn3lmakt99.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

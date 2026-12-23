@@ -41,6 +41,13 @@ android {
         // Release builds pass -PadmobAppId=…; the default is Google's test app id.
         manifestPlaceholders["admobAppId"] =
             (project.findProperty("admobAppId") as String?) ?: "ca-app-pub-3940256099942544~3347511713"
+        // Play Games Services project id (Play Console → Play Games Services →
+        // Configuration); -PpgsAppId= (empty) keeps Play Games off.
+        resValue("string", "game_services_project_id", (project.findProperty("pgsAppId") as String?) ?: "948952629451")
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {

@@ -2970,6 +2970,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language: {language}'**
   String problemReportLanguage(String language);
+
+  /// No description provided for @cloudSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud save'**
+  String get cloudSave;
+
+  /// No description provided for @cloudSaveLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link Play Games'**
+  String get cloudSaveLink;
+
+  /// No description provided for @cloudSaveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get cloudSaveOn;
+
+  /// No description provided for @cloudSaveBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Linking…'**
+  String get cloudSaveBusy;
+
+  /// No description provided for @cloudSaveRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cloudSaveRetry;
+
+  /// No description provided for @cloudConflictBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'CLOUD SAVE'**
+  String get cloudConflictBadge;
+
+  /// No description provided for @cloudConflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which save do you keep?'**
+  String get cloudConflictTitle;
+
+  /// No description provided for @cloudConflictBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This Google Play Games account already has a saved game. The save you don\'t pick will be replaced.'**
+  String get cloudConflictBody;
+
+  /// No description provided for @cloudThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get cloudThisDevice;
+
+  /// No description provided for @cloudSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud save'**
+  String get cloudSaved;
+
+  /// No description provided for @cloudSaveSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {level} · {stars} stars · {coins} coins'**
+  String cloudSaveSummary(int level, int stars, int coins);
+
+  /// No description provided for @cloudKeepDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this device'**
+  String get cloudKeepDevice;
+
+  /// No description provided for @cloudKeepCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep cloud save'**
+  String get cloudKeepCloud;
+
+  /// No description provided for @cloudRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cloud save is loaded.'**
+  String get cloudRestored;
 }
 
 class _AppLocalizationsDelegate

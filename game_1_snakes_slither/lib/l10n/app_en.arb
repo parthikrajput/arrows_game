@@ -486,5 +486,20 @@
   "problemReportHighestLevel": "Highest level: {level}",
   "@problemReportHighestLevel": {"placeholders": {"level": {"type": "int"}}},
   "problemReportLanguage": "Language: {language}",
-  "@problemReportLanguage": {"placeholders": {"language": {"type": "String"}}}
+  "@problemReportLanguage": {"placeholders": {"language": {"type": "String"}}},
+  "cloudSave": "Cloud save",
+  "cloudSaveLink": "Link Play Games",
+  "cloudSaveOn": "On",
+  "cloudSaveBusy": "Linking…",
+  "cloudSaveRetry": "Try again",
+  "cloudConflictBadge": "CLOUD SAVE",
+  "cloudConflictTitle": "Which save do you keep?",
+  "cloudConflictBody": "This Google Play Games account already has a saved game. The save you don't pick will be replaced.",
+  "cloudThisDevice": "This device",
+  "cloudSaved": "Cloud save",
+  "cloudSaveSummary": "Level {level} · {stars} stars · {coins} coins",
+  "@cloudSaveSummary": {"placeholders": {"level": {"type": "int"}, "stars": {"type": "int"}, "coins": {"type": "int"}}},
+  "cloudKeepDevice": "Keep this device",
+  "cloudKeepCloud": "Keep cloud save",
+  "cloudRestored": "Your cloud save is loaded."
 }

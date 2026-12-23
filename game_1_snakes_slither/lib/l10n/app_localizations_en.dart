@@ -1664,4 +1664,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String problemReportLanguage(String language) {
     return 'Language: $language';
   }
+
+  @override
+  String get cloudSave => 'Cloud save';
+
+  @override
+  String get cloudSaveLink => 'Link Play Games';
+
+  @override
+  String get cloudSaveOn => 'On';
+
+  @override
+  String get cloudSaveBusy => 'Linking…';
+
+  @override
+  String get cloudSaveRetry => 'Try again';
+
+  @override
+  String get cloudConflictBadge => 'CLOUD SAVE';
+
+  @override
+  String get cloudConflictTitle => 'Which save do you keep?';
+
+  @override
+  String get cloudConflictBody =>
+      'This Google Play Games account already has a saved game. The save you don\'t pick will be replaced.';
+
+  @override
+  String get cloudThisDevice => 'This device';
+
+  @override
+  String get cloudSaved => 'Cloud save';
+
+  @override
+  String cloudSaveSummary(int level, int stars, int coins) {
+    return 'Level $level · $stars stars · $coins coins';
+  }
+
+  @override
+  String get cloudKeepDevice => 'Keep this device';
+
+  @override
+  String get cloudKeepCloud => 'Keep cloud save';
+
+  @override
+  String get cloudRestored => 'Your cloud save is loaded.';
 }

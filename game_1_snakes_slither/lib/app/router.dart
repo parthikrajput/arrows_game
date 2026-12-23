@@ -19,6 +19,7 @@ import '../features/rush/rush_route.dart';
 import '../logging/app_logger.dart';
 import '../services/games_service.dart';
 import '../services/leaderboard_service.dart';
+import '../state/account_cubit.dart';
 import '../state/compliance_cubit.dart';
 import '../ui/screens/age_gate_screen.dart';
 import '../services/firebase_services.dart';
@@ -208,6 +209,8 @@ class _SettingsRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsCubit>();
+    final account = context.watch<AccountCubit>();
+    final a = account.state;
     return SettingsScreen(
       settings: settings.state,
       onToggle: settings.toggle,
@@ -216,6 +219,8 @@ class _SettingsRoute extends StatelessWidget {
       onPrivacyChoices: () => context.read<AdsCubit>().service.showPrivacyOptions(),
       onRestorePurchases: () => context.read<IapCubit>().restore(),
       onReportProblem: () => reportProblem(context),
+      cloudSave: a.available ? CloudSaveData(linked: a.linked, busy: a.busy, failed: a.linkFailed) : null,
+      onCloudSave: () => a.linked ? account.backup(force: true) : account.link(),
     );
   }
 }

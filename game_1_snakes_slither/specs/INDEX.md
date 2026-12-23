@@ -38,7 +38,7 @@ Group | File Path | Description | Status
 | meta | specs/meta/liveops-weekly-star-race.md | Weekly Star Race async 5-player cohorts, ghost fill, server plausibility checks, and podium rewards | Draft |
 | economy | specs/economy/piggy-bank-and-cosmetics.md | Piggy Bank savings (₹49 smash / 1,000 cap), Cosmetics Style tab (800–4,000 coins), and VIP skin | Draft |
 | tech | specs/tech/offline-and-cloud-sync.md | Offline-first sync, Firebase Auth anonymous-to-linked identity, idempotent op-log, and account deletion | Draft |
-| tech | specs/tech/auth-and-account-linking.md | Silent Google Sign-In, Firebase anonymous guest mode, persistent session tokens, and zero-loss account linking | Draft |
+| tech | specs/tech/auth-and-account-linking.md | Play Games link to Firebase Auth, Firestore cloud save, keep-one save on conflict | Implemented |
 | tech | specs/tech/backend-cloud-functions-and-release-prerequisites.md | Cloud Functions endpoints (syncPush, race, IAP, auth) and production release prerequisites R1–R10 | Draft |
 | tech | specs/tech/frontend-and-qa-phase-2.md | Frontend rendering for 8 directions, 3 layers, zoom viewport, 60 fps budgets, and QA matrix | Draft |
 | audio | specs/audio/sound-effects-phase-2.md | Phase 2 music loops, Level 1000 Finale track, mechanics SFX, and LiveOps audio events | Draft |

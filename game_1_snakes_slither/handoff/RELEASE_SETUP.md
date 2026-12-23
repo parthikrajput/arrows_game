@@ -3,6 +3,8 @@
 The code is ready for each item below. The only thing missing is a key, a file or a console step that the owner of the store and Firebase accounts has to do. Until then the app runs with test ads, launch economy defaults and local logs only.
 
 ## 1. Firebase (Analytics, Crashlytics, Remote Config)
+
+**Done (2026-12-23, Firebase CLI):** project `snakes-slither-0b391` ("Snakes Slither"), Android app registered, `android/app/google-services.json` downloaded, debug key SHA-1/SHA-256 added, Firestore `(default)` created in **nam5** (same as Wood Grid), `firestore.rules` deployed. `firebase.json` and `.firebaserc` point at this project. Still open: steps 3 (Authentication "Get started" + Anonymous), 4–6 below, and §1b.
 1. Create the Firebase project and add the Android app (`com.snakesslither.snakes_slither`).
 2. Put `google-services.json` in `android/app/`. The Gradle build then turns on the Google Services and Crashlytics plugins automatically.
 3. Online Ranks (Firestore `leaderboard`): turn on **Anonymous** sign-in under Authentication, create Firestore, then `firebase deploy --only firestore:rules`. Players under 13 never sign in or appear in it.
@@ -11,6 +13,18 @@ The code is ready for each item below. The only thing missing is a key, a file o
 6. Crashlytics alerts (velocity + crash-free) go to the team channel (LOG-22).
 
 "Share diagnostics" in Settings controls Crashlytics and Analytics collection. When it is off, nothing is uploaded.
+
+## 1b. Play Games sign-in and cloud save
+1. Play Console → Play Games Services → create the project for this app. Copy its **project id** and build with `-PpgsAppId=<id>`.
+2. Play Games Services → Configuration → Credentials: add an **Android** credential (package name + SHA-1 of the debug, upload and Play signing keys) and a **Game server** credential that uses the Firebase project's OAuth **Web client**.
+3. Firebase → Authentication → Sign-in method → enable **Play Games**: paste that web client's id and secret.
+4. Build with `--dart-define=PGS_WEB_CLIENT_ID=<web client id>` (the `client_type: 3` entry in `google-services.json`).
+5. Deploy the rules: `firebase deploy --only firestore:rules` (adds `users/{uid}` cloud saves).
+6. Add the testers under Play Games Services → Testers until the PGS project is published.
+
+Done (2026-12-23): PGS project id `948952629451` and web client `948952629451-ek8ldi3ou6dc9qbddm1m5eqn3lmakt99.apps.googleusercontent.com` are the build defaults (`build.gradle.kts`, `cloud_save_service.dart`), so steps 1 and 4 need no flags. An empty value turns Play Games off.
+
+Without steps 1 and 4 the "Cloud save" row is hidden and nothing signs in. Players under 13 never see it.
 
 ## 1a. GA4 analytics
 1. Register the custom definitions in specs/tech/analytics.md ("GA4 Custom Definitions Checklist") **before launch**, because nothing is back-filled.

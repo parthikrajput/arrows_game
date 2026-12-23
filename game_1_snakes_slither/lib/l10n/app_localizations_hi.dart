@@ -1664,4 +1664,49 @@ class AppLocalizationsHi extends AppLocalizations {
   String problemReportLanguage(String language) {
     return 'भाषा: $language';
   }
+
+  @override
+  String get cloudSave => 'क्लाउड सेव';
+
+  @override
+  String get cloudSaveLink => 'Play Games जोड़ें';
+
+  @override
+  String get cloudSaveOn => 'चालू';
+
+  @override
+  String get cloudSaveBusy => 'जुड़ रहा है…';
+
+  @override
+  String get cloudSaveRetry => 'फिर कोशिश करें';
+
+  @override
+  String get cloudConflictBadge => 'क्लाउड सेव';
+
+  @override
+  String get cloudConflictTitle => 'कौन-सा सेव रखना है?';
+
+  @override
+  String get cloudConflictBody =>
+      'इस Google Play Games खाते में पहले से एक सेव किया गया गेम है। जो सेव आप नहीं चुनेंगे, वह बदल जाएगा।';
+
+  @override
+  String get cloudThisDevice => 'यह डिवाइस';
+
+  @override
+  String get cloudSaved => 'क्लाउड सेव';
+
+  @override
+  String cloudSaveSummary(int level, int stars, int coins) {
+    return 'लेवल $level · $stars स्टार · $coins सिक्के';
+  }
+
+  @override
+  String get cloudKeepDevice => 'इस डिवाइस का रखें';
+
+  @override
+  String get cloudKeepCloud => 'क्लाउड सेव रखें';
+
+  @override
+  String get cloudRestored => 'आपका क्लाउड सेव लोड हो गया है।';
 }

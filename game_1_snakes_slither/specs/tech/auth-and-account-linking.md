@@ -1,221 +1,114 @@
-# Spec: Authentication, Silent Sign-In and Account Linking
+# Spec: Authentication, Play Games Link and Cloud Save
 
 ## Status
-Draft
+Implemented
 
 ## Type
 New Feature
 
 ## Goal
-Establish a seamless, frictionless authentication architecture supporting first-time silent Google Sign-In, non-blocking Guest Mode onboarding via Firebase Anonymous Auth, persistent session tokens with zero daily re-authentication prompts, and non-destructive cloud account linking.
+Let a player keep their progress across reinstalls and devices by linking Google Play Games, without ever blocking play: no sign-in wall, no daily re-login, and no data lost when an account already has a save.
 
 ---
 
 ## Current State
-- Design partially referenced in [SHARED_CORE_STANDARD.md §14](../../SHARED_CORE_STANDARD.md) and [offline-and-cloud-sync.md](offline-and-cloud-sync.md) under Phase 2 backend requirements.
-- Currently, no dedicated authentication service, silent sign-in pipeline, or guest-to-cloud onboarding UI exists in the codebase.
-- Player onboarding risks high drop-off if forced through a mandatory registration wall upon first launch.
+- Firebase Anonymous Auth already existed for the online Ranks (`leaderboard/{uid}`), only for players 13+ after the age gate.
+- Play Games (`games_services`) already signed in at Stage B for the three leaderboards.
+- This spec adds the Play Games → Firebase link and a Firestore cloud save.
 
 ---
 
-## Proposed Change
-
-### 1. Architectural Philosophy: "Silent First, Frictionless Guest Fallback, Zero Daily Re-login"
-1. **Never Block Gameplay:** New players must reach gameplay within 2 taps or 5 seconds of launching the app.
-2. **Device Google Play Account vs App OAuth:** The app cannot assume OS-level Google Play Store accounts grant automatic OAuth2 permissions without explicit user consent.
-3. **Silent Background Attempt:** On the first launch, the app attempts silent authentication via `GoogleSignIn.signInSilently()` or Play Games Services v2.
-4. **Clean 3-Way Choice Fallback:** If silent sign-in fails or requires interactive consent, display an unintrusive Welcome Dialog:
-   - **Continue with Google** (Primary high-prominence action).
-   - **Create Account / Email** (Secondary action).
-   - **Play as Guest** (Low-friction instant skip).
-5. **Persistent Session Token:** Once authenticated (Google, Email, or Guest), the credentials persist in Android Keystore. Daily launches require 0 taps and 0 logins.
-6. **Zero Data Loss Account Linking:** Guest accounts can link to a permanent Google account at any time via `linkWithCredential()`, preserving all offline and local progress.
+## Decisions (where the earlier drafts disagreed)
+The shared standard wins (§13 Phase 2 backend, §17.27, §17.36, §17.37):
+1. **No welcome dialog and no email sign-in.** Play never waits on auth. Anonymous first, Play Games link later. (The earlier draft's 3-way welcome dialog ran before the age gate and offered email accounts to children; both are dropped.)
+2. **Play Games Services v2 on Android** (answers former AUTH-01). Firebase provider `playgames.google.com`, using the PGS server auth code. No `google_sign_in` package.
+3. **Link conflict: the player keeps one save, never a merge** (§17.36). No `mergeAnonymous` function.
+4. **Under 13: no link and no cloud save** (§17.27 keeps them anonymous; the app already gives children no lasting account id).
+5. **`ageBand` / age answer is device-only** (§17.37), as are settings, ad pacing, purchases (restored from the store), trusted time, perf and intro state.
+6. **Cloud save is a whole-save snapshot written by the client** to `users/{uid}`, owner-only. The Phase 2 op-log and `syncPush` Cloud Function ([offline-and-cloud-sync.md](offline-and-cloud-sync.md)) replace this when Phase 2 economy ships. Local progress is already trusted in Phase 1, so a client-written snapshot adds no new cheat.
 
 ---
 
-### 2. State & Sequence Flowchart
+## Behaviour
 
-```mermaid
-flowchart TD
-    A[App Launch / Splash Screen] --> B{Cached User Exists? currentUser != null}
-    B -- Yes --> C[Returning User: Automatic Instant Launch -> Home/Game]
-    B -- No --> D[First-Time Launch: Attempt Silent Sign-In]
-    D --> E{Silent Auth Succeeded?}
-    E -- Yes --> F[Attach Google Credential -> Instant Launch]
-    E -- No --> G[Present Welcome Choice Dialog]
-    G --> H[Option 1: Continue with Google]
-    G --> I[Option 2: Create Account / Email]
-    G --> J[Option 3: Play as Guest]
-    H --> K[Interactive Google OAuth Sheet -> Link Firebase -> Launch]
-    I --> L[Email/Password Entry -> Create Firebase User -> Launch]
-    J --> M[Firebase signInAnonymously -> Generate Real UID -> Launch]
-    M --> N[Later in Settings / Level 50: Prompt 'Link to Google' -> linkWithCredential]
-```
+### Launch (Stage B, after the intro)
+1. Play Games signs in as before.
+2. Once Firebase is up, if the player is 13+ and the build has the ids: if the Firebase user is already linked, nothing happens. Otherwise a **quiet link** runs: only if Play Games is already signed in, never a sign-in sheet.
 
----
+### Link (quiet, or Settings → "Cloud save")
+- Get a PGS server auth code for the project's web client id.
+- No Firebase user (fresh install): sign in with Play Games.
+- Anonymous user: `linkWithCredential`. The uid and the Ranks entry stay.
+- `credential-already-in-use` (this Play Games account played before): get a fresh code, delete the anonymous Ranks entry so the player is not listed twice, sign in to the existing account.
+- After moving to an existing account: no cloud save there ⇒ upload the device save. A cloud save there ⇒ conflict.
 
-### 3. Detailed Technical Components
+### Conflict
+- If the device save is brand new (highest cleared level 0) and the cloud save has progress, the cloud save loads without asking (nothing to lose).
+- Otherwise a dialog shows both saves (level · stars · coins): **Keep this device** (uploads it) or **Keep cloud save** (writes the synced sections into the save store, then every save-backed cubit is rebuilt and the player lands on Home). It can't be dismissed.
 
-#### 3.1 First-Time Silent Sign-In Pipeline
-- During native splash launch ([splash-and-instant-launch.md](splash-and-instant-launch.md)), `AuthService.checkInitialAuth()` executes:
-  ```dart
-  Future<User?> checkInitialAuth() async {
-    // 1. Returning user check (cached session)
-    if (_auth.currentUser != null) {
-      return _auth.currentUser;
-    }
+### Backups
+- Synced sections: `progress`, `wallet`, `streak`, `daily`, `wheel`, `shop`, `tutorial`.
+- Uploaded right after linking, then after level clears and streak changes at most once a minute, and always when the app goes to the background with a pending change.
 
-    // 2. Background silent Google Sign-In attempt
-    try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signInSilently();
-      if (googleUser != null) {
-        return await _firebaseAuthWithGoogle(googleUser);
-      }
-    } catch (e) {
-      // Expected if no prior consent; proceed to welcome dialog
-    }
-    return null; // Signals UI to show Welcome Dialog
-  }
-  ```
-
-#### 3.2 Guest Mode via Firebase Anonymous Auth
-- If player taps "Play as Guest":
-  - Call `FirebaseAuth.instance.signInAnonymously()`.
-  - A valid Firebase `uid` is generated and assigned.
-  - All local game progress (levels, coins, unlocked skins, stars) writes to local Hive boxes and syncs to Firestore under path `/users/{uid}/saveData`.
-  - Player experiences zero functional difference compared to a logged-in user.
-
-#### 3.3 Returning User Session Persistence
-- Mobile OS secure storage maintains the Firebase Refresh Token.
-- On subsequent app opens:
-  - `_auth.currentUser` is immediately non-null.
-  - The JWT ID Token refreshes automatically in the background (1-hour validity window).
-  - No interactive dialog, account chooser, or spinner appears.
-
-#### 3.4 Guest-to-Permanent Account Linking Pipeline
-- When a guest user chooses to secure their account (from Settings $\to$ "Cloud Backup" or milestone prompts at Level 20/50):
-  ```dart
-  Future<AuthResult> linkGuestToGoogle() async {
-    final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-    if (googleUser == null) return AuthResult.cancelled;
-
-    final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-    final AuthCredential credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
-      idToken: googleAuth.idToken,
-    );
-
-    try {
-      // Merges anonymous UID with Google identity: NO PROGRESS LOST
-      await _auth.currentUser!.linkWithCredential(credential);
-      return AuthResult.success;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'credential-already-in-use') {
-        return _handleAccountConflict(credential);
-      }
-      rethrow;
-    }
-  }
-  ```
-
-#### 3.5 Account Conflict Resolution
-- If the chosen Google account already holds a previous cloud save from another device:
-  - Never automatically overwrite or merge without user consent.
-  - Display the canonical **Conflict Resolution Modal**:
-    - **Keep Device Save:** (Replaces cloud save with current local progress).
-    - **Restore Cloud Save:** (Downloads existing cloud save, overwriting local).
-    - Details displayed for each: Level reached, Coin balance, Last played timestamp.
+### Settings row "Cloud save"
+Shown only to linked-capable players (13+, Firebase and PGS ids present). Trailing text: "Link Play Games" / "Linking…" / "On" / "Try again". Tapping links, or backs up now when already linked.
 
 ---
 
 ## Affected Files
-- `packages/puzzle_core/lib/src/services/auth_service.dart` (to be created)
-- `packages/puzzle_core/lib/src/services/cloud_sync_service.dart` (to be updated)
-- `lib/src/ui/dialogs/welcome_auth_dialog.dart` (to be created)
-- `lib/src/ui/dialogs/account_conflict_dialog.dart` (to be created)
-- `lib/src/ui/screens/settings_account_section.dart` (to be updated)
-- `specs/INDEX.md` (to be updated)
-
----
-
-## Design
-
-### 1. Welcome Auth Dialog (First-Time Unauthenticated Fallback)
-```
-+-----------------------------------------------------------+
-|                   WELCOME TO SNAKES SLITHER!              |
-|                                                           |
-|       Save your progress across devices and play with     |
-|                   friends seamlessly.                     |
-|                                                           |
-|       +---------------------------------------------+     |
-|       |   [G]  Continue with Google                 |     |
-|       +---------------------------------------------+     |
-|                                                           |
-|       +---------------------------------------------+     |
-|       |   [Envelope] Sign in with Email             |     |
-|       +---------------------------------------------+     |
-|                                                           |
-|                   [ Play as Guest (Skip) ]                |
-+-----------------------------------------------------------+
-```
-
-### 2. Design Tokens
-- Primary Button: Jungle Green (`#4CAF50`), white bold text, Google multi-colored icon.
-- Secondary Button: Sand Ochre (`#D7CCC8`), dark charcoal text.
-- Guest Link: Subtle text button with underline, medium slate gray (`#90A4AE`).
-- Touch Hitbox: Full width with minimum $52\text{ dp}$ height for thumb ergonomics.
-
----
-
-## API Changes
-- Firebase Auth REST endpoints (standard Firebase SDK protocols):
-  - `POST /identitytoolkit/v3/relyingparty/signupNewUser?key={apiKey}` (Anonymous signup)
-  - `POST /identitytoolkit/v3/relyingparty/verifyAssertion?key={apiKey}` (Google OAuth verify)
-  - `POST /identitytoolkit/v3/relyingparty/setAccountInfo?key={apiKey}` (Credential link)
+- `lib/services/cloud_save_service.dart` (new): `CloudBackend`, `FirebaseCloudBackend`, `NoCloudBackend`, `CloudSave`.
+- `lib/state/account_cubit.dart` (new): link, conflict, restore, throttled backup.
+- `lib/ui/popups/cloud_conflict_dialog.dart` (new).
+- `lib/app/app.dart`: account cubit above the save-backed cubits; rebuild after restore; backup triggers; Stage B quiet link.
+- `lib/app/router.dart`, `lib/ui/screens/settings_screen.dart`: Settings row.
+- `lib/contracts/view_models.dart` (`CloudSaveData`, `SaveSummaryData`), `lib/contracts/app_keys.dart`.
+- `lib/services/firebase_services.dart` (`whenStarted`).
+- `packages/puzzle_core/lib/src/logging/codes.dart` (`W-ACCT-001`, `W-ACCT-002`, `I-ACCT-003`).
+- `firestore.rules`, `android/app/build.gradle.kts`, `AndroidManifest.xml` (PGS app id).
+- l10n: `cloud*` strings in en, gu, hi.
+- `test/account_test.dart`.
 
 ---
 
 ## Database Changes
-- Firestore User Document Schema (`/users/{uid}`):
-  ```json
-  {
-    "uid": "string",
-    "isAnonymous": false,
-    "providerId": "google.com",
-    "email": "user@example.com",
-    "displayName": "Player One",
-    "createdAt": "2026-10-29T18:00:00Z",
-    "lastLoginAt": "2026-10-29T18:00:00Z",
-    "saveData": {
-      "highestUnlockedLevel": 124,
-      "coins": 3450,
-      "stars": 360,
-      "schemaVersion": 2
-    }
-  }
-  ```
+`users/{uid}` (owner read, write and delete; schema checked in `firestore.rules`):
+```json
+{
+  "schemaVersion": 1,
+  "highestCleared": 124,
+  "totalStars": 360,
+  "coins": 3450,
+  "sections": { "progress": "<json string>", "wallet": "<json string>" },
+  "updatedAt": "<server timestamp>"
+}
+```
+`leaderboard/{uid}`: the owner may now delete their own entry.
+
+---
+
+## Build and Console Setup
+- PGS project id and OAuth web client id are build defaults; `--dart-define=PGS_WEB_CLIENT_ID=` and `-PpgsAppId=` (empty) turn Play Games off, which hides the row.
+- Steps: [handoff/RELEASE_SETUP.md](../../handoff/RELEASE_SETUP.md) §1b.
 
 ---
 
 ## Risks & Mitigations
-
-| Risk | Impact | Mitigation Strategy |
-| :--- | :---: | :--- |
-| **Silent Sign-In Network Timeout** | Launch Delay | Enforce strict 1.5s timeout on silent sign-in; fall back immediately to Welcome Dialog or offline guest play. |
-| **Accidental Guest Data Wipe** | Player Frustration | Automatic background anonymous auth ensures local storage is never discarded; periodic prompts encourage Google linking. |
-| **Credential-Already-In-Use Collision** | Save Overwrite | Explicit Account Conflict Dialog gives player choice between local and cloud save with clear level/coin metadata. |
-| **OAuth Consent Cancellation** | User Stuck | If user dismisses Google account selector, gracefully return to Welcome Dialog with "Play as Guest" available. |
+| Risk | Mitigation |
+| :--- | :--- |
+| Play Games not signed in at launch | Quiet link does nothing; Settings offers the link. |
+| A PGS server code works only once | A fresh code (`forceRefreshToken`) is requested before moving to an existing account. |
+| Restore while cubits hold old state | Restore writes the store first, then rebuilds every save-backed cubit and returns to Home. |
+| Network failure mid-link | Logged as `W-ACCT-001`; the device save is untouched; "Try again" in Settings. |
 
 ---
 
 ## Open Questions
-- **Open Question AUTH-01:** Should Google Play Games Services (PGS v2) be prioritized on Android ahead of standard Google Sign-In for zero-popup silent authentication, or should standard `google_sign_in` be used for parity with iOS? (Recommended: PGS v2 for Android, Sign in with Apple for iOS, standard Google Sign-In as unified fallback).
+- Account deletion (Settings → Delete account) is still part of [offline-and-cloud-sync.md](offline-and-cloud-sync.md) and not built.
 
----
+## Change Request History
+- 2026-12-23: Rewritten to the implemented design (Play Games v2 link, client snapshot cloud save, keep-one conflict). Welcome dialog and email sign-in dropped to follow the shared standard. Asked by the project owner.
 
 ## References & Cross-Links
-- [Shared Core Standard §14](../../SHARED_CORE_STANDARD.md)
+- [Shared Core Standard §13, §17.27, §17.36, §17.37](../../SHARED_CORE_STANDARD.md)
 - [Offline and Cloud Sync Specification](offline-and-cloud-sync.md)
 - [Splash and Instant Launch Specification](splash-and-instant-launch.md)
-

@@ -480,5 +480,19 @@
   "problemReportVersion": "संस्करण: {version}",
   "problemReportPlatform": "प्लेटफ़ॉर्म: {platform}",
   "problemReportHighestLevel": "उच्चतम स्तर: {level}",
-  "problemReportLanguage": "भाषा: {language}"
+  "problemReportLanguage": "भाषा: {language}",
+  "cloudSave": "क्लाउड सेव",
+  "cloudSaveLink": "Play Games जोड़ें",
+  "cloudSaveOn": "चालू",
+  "cloudSaveBusy": "जुड़ रहा है…",
+  "cloudSaveRetry": "फिर कोशिश करें",
+  "cloudConflictBadge": "क्लाउड सेव",
+  "cloudConflictTitle": "कौन-सा सेव रखना है?",
+  "cloudConflictBody": "इस Google Play Games खाते में पहले से एक सेव किया गया गेम है। जो सेव आप नहीं चुनेंगे, वह बदल जाएगा।",
+  "cloudThisDevice": "यह डिवाइस",
+  "cloudSaved": "क्लाउड सेव",
+  "cloudSaveSummary": "लेवल {level} · {stars} स्टार · {coins} सिक्के",
+  "cloudKeepDevice": "इस डिवाइस का रखें",
+  "cloudKeepCloud": "क्लाउड सेव रखें",
+  "cloudRestored": "आपका क्लाउड सेव लोड हो गया है।"
 }

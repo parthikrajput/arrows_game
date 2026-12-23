@@ -480,5 +480,19 @@
   "problemReportVersion": "વર્ઝન: {version}",
   "problemReportPlatform": "પ્લેટફોર્મ: {platform}",
   "problemReportHighestLevel": "સર્વોચ્ચ લેવલ: {level}",
-  "problemReportLanguage": "ભાષા: {language}"
+  "problemReportLanguage": "ભાષા: {language}",
+  "cloudSave": "ક્લાઉડ સેવ",
+  "cloudSaveLink": "Play Games જોડો",
+  "cloudSaveOn": "ચાલુ",
+  "cloudSaveBusy": "જોડાય છે…",
+  "cloudSaveRetry": "ફરી પ્રયાસ કરો",
+  "cloudConflictBadge": "ક્લાઉડ સેવ",
+  "cloudConflictTitle": "કયું સેવ રાખવું છે?",
+  "cloudConflictBody": "આ Google Play Games એકાઉન્ટમાં પહેલેથી સેવ કરેલી રમત છે. તમે જે સેવ નહીં પસંદ કરો તે બદલાઈ જશે.",
+  "cloudThisDevice": "આ ડિવાઇસ",
+  "cloudSaved": "ક્લાઉડ સેવ",
+  "cloudSaveSummary": "લેવલ {level} · {stars} સ્ટાર · {coins} સિક્કા",
+  "cloudKeepDevice": "આ ડિવાઇસનું રાખો",
+  "cloudKeepCloud": "ક્લાઉડ સેવ રાખો",
+  "cloudRestored": "તમારું ક્લાઉડ સેવ લોડ થઈ ગયું છે."
 }

@@ -21,6 +21,7 @@ import '../services/analytics.dart';
 import '../services/audio_service.dart';
 import '../services/firebase_services.dart';
 import '../services/leaderboard_service.dart';
+import '../services/cloud_save_service.dart';
 import '../logging/log_file_sink.dart';
 
 import 'package:path_provider/path_provider.dart';
@@ -29,6 +30,7 @@ import '../services/games_service.dart';
 import '../services/perf/perf.dart';
 import '../services/store_service.dart';
 import '../services/time_guard.dart';
+import '../state/account_cubit.dart';
 import '../state/ads_cubit.dart';
 import '../state/compliance_cubit.dart';
 import '../services/admob_service.dart';
@@ -45,6 +47,7 @@ import '../contracts/app_keys.dart';
 import '../ui/board/board_art.dart';
 import '../ui/widgets/art.dart';
 import '../ui/intro/jungle_dawn.dart';
+import '../ui/popups/cloud_conflict_dialog.dart';
 import '../ui/theme/tokens.dart';
 import 'router.dart';
 
@@ -61,6 +64,7 @@ class SnakesSlitherApp extends StatefulWidget {
     this.verifier,
     this.games,
     this.perf,
+    this.cloud,
     this.startServices = false,
   });
   final SaveStore store;
@@ -79,6 +83,9 @@ class SnakesSlitherApp extends StatefulWidget {
   final PurchaseVerifier? verifier;
   final GamesService? games;
   final PerfSettings? perf;
+
+  /// Play Games link and cloud save; tests pass a fake.
+  final CloudBackend? cloud;
 
   /// Log file and Firebase (the real app only; tests leave them off).
   final bool startServices;
@@ -139,17 +146,79 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   IapCubit? _iap;
 
+  /// Lives above the save-backed cubits so it survives a cloud restore.
+  late final AccountCubit _account = AccountCubit(
+    widget.store,
+    widget.cloud ?? (widget.startServices ? FirebaseCloudBackend() : NoCloudBackend()),
+    allowed: () => _ranksAllowed,
+    onRestored: _reloadSave,
+  );
+
+  /// Bumped after a cloud restore: every save-backed cubit is built again
+  /// from the restored save.
+  int _saveGeneration = 0;
+
+  Future<void> _reloadSave() async {
+    if (!mounted) return;
+    _router.go('/');
+    setState(() => _saveGeneration++);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _router.routerDelegate.navigatorKey.currentContext;
+      if (c == null) return;
+      final text = AppLocalizations.of(c)?.cloudRestored;
+      if (text != null) ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(text)));
+    });
+  }
+
+  /// Quiet Play Games link once Firebase is up and Play Games had its go.
+  Future<void> _startAccount(Future<bool> gamesSignIn) async {
+    await gamesSignIn;
+    if (widget.cloud == null) await FirebaseServices.whenStarted;
+    if (mounted) await _account.start();
+  }
+
+  void _showConflict(CloudSave cloud) {
+    final c = _router.routerDelegate.navigatorKey.currentContext;
+    if (c == null) return;
+    final p = ProgressCubit(widget.store).state;
+    showDialog<void>(
+      context: c,
+      barrierDismissible: false,
+      builder: (d) => CloudConflictDialog(
+        device: SaveSummaryData(
+          level: p.highestCleared,
+          stars: p.totalStars(),
+          coins: WalletCubit(widget.store).state.coins,
+        ),
+        cloud: SaveSummaryData(level: cloud.highestCleared, stars: cloud.totalStars, coins: cloud.coins),
+        onKeepDevice: () {
+          Navigator.pop(d);
+          unawaited(_account.resolveConflict(keepCloud: false));
+        },
+        onKeepCloud: () {
+          Navigator.pop(d);
+          unawaited(_account.resolveConflict(keepCloud: true));
+        },
+      ),
+    );
+  }
+
   /// Saves reach disk before the OS may kill a backgrounded app. Coming
   /// back, day-based features look at the date again.
   late final AppLifecycleListener _life = AppLifecycleListener(
-    onPause: widget.store.flush,
-    onHide: widget.store.flush,
+    onPause: _toBackground,
+    onHide: _toBackground,
     onResume: () {
       _checkDay(force: true);
       // A payment may have finished, or the network come back, meanwhile.
       unawaited(_iap?.refresh());
     },
   );
+
+  Future<void> _toBackground() async {
+    await widget.store.flush();
+    await _account.flush();
+  }
 
   @override
   void initState() {
@@ -235,7 +304,11 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     _stageBStarted = true;
     _stageBTimer?.cancel();
     BoardArt.load();
-    _games.signIn();
+    if (widget.startServices || widget.cloud != null) {
+      unawaited(_startAccount(_games.signIn()));
+    } else {
+      _games.signIn();
+    }
     final c = ComplianceCubit(widget.store).state;
     if (c.ageGateDone) startAds(underAge: c.underAge);
   }
@@ -257,6 +330,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     _analytics.setChildDirected(underAge);
     _analytics.setUserProperty('audience', underAge ? 'child' : 'general');
     _applyConsent();
+    _account.refreshAvailability();
     _adsService.start(childDirected: underAge);
   }
 
@@ -281,6 +355,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     _life.dispose();
     WidgetsBinding.instance.removeObserver(_memory);
     _audio.dispose();
+    _account.close();
     super.dispose();
   }
 
@@ -301,149 +376,162 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         create: (_) => TimeGuard(widget.store, widget.clock ?? SystemClock(), onTimeTravel: _onTimeTravel),
       ),
     ],
-    child: MultiBlocProvider(
-      providers: [
-        BlocProvider(create: (_) => ComplianceCubit(widget.store)),
-        BlocProvider(create: (_) => ProgressCubit(widget.store)),
-        BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
-        BlocProvider(create: (_) => SettingsCubit(widget.store)),
-        BlocProvider(
-          create: (_) => TutorialCubit(widget.store)..onStep = (s) => _analytics.log('ftue_step', {'step': s}),
-        ),
-        BlocProvider(
-          create: (c) => AdsCubit(widget.store, c.read<AdsService>(), c.read<TimeGuard>())..onTrack = _analytics.log,
-        ),
-        BlocProvider(
-          create: (c) => ShopCubit(
-            widget.store,
-            c.read<TimeGuard>(),
-            c.read<WalletCubit>(),
-            c.read<ProgressCubit>(),
-            c.read<AdsCubit>(),
+    child: BlocProvider.value(
+      value: _account,
+      child: MultiBlocProvider(
+        key: ValueKey(_saveGeneration),
+        providers: [
+          BlocProvider(create: (_) => ComplianceCubit(widget.store)),
+          BlocProvider(create: (_) => ProgressCubit(widget.store)),
+          BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
+          BlocProvider(create: (_) => SettingsCubit(widget.store)),
+          BlocProvider(
+            create: (_) => TutorialCubit(widget.store)..onStep = (s) => _analytics.log('ftue_step', {'step': s}),
           ),
-        ),
-        BlocProvider(
-          create: (c) => WheelCubit(
-            widget.store,
-            c.read<TimeGuard>(),
-            c.read<WalletCubit>(),
-            c.read<ProgressCubit>(),
-            c.read<AdsCubit>(),
-          )..onTrack = _analytics.log,
-        ),
-        BlocProvider(
-          lazy: false,
-          create: (c) {
-            final iap = IapCubit(
+          BlocProvider(
+            create: (c) => AdsCubit(widget.store, c.read<AdsService>(), c.read<TimeGuard>())..onTrack = _analytics.log,
+          ),
+          BlocProvider(
+            create: (c) => ShopCubit(
               widget.store,
-              c.read<StoreService>(),
-              widget.verifier ?? (useFakeStore ? TrustingVerifier() : defaultVerifier(appCheckToken: FirebaseServices.appCheckToken)),
               c.read<TimeGuard>(),
               c.read<WalletCubit>(),
               c.read<ProgressCubit>(),
               c.read<AdsCubit>(),
-              onTrack: _analytics.log,
-            );
-            // The store connects after the first frame, never before it.
-            WidgetsBinding.instance.addPostFrameCallback((_) => iap.init());
-            _iap = iap;
-            return iap;
-          },
-        ),
-        BlocProvider(
-          create: (c) =>
-              StreakCubit(widget.store, c.read<TimeGuard>(), c.read<WalletCubit>(), c.read<AdsCubit>())
-                ..onTrack = _analytics.log,
-        ),
-        BlocProvider(
-          create: (c) => DailyCubit(
-            widget.store,
-            c.read<TimeGuard>(),
-            c.read<ProgressCubit>(),
-            c.read<WalletCubit>(),
-            c.read<StreakCubit>(),
+            ),
           ),
-        ),
-      ],
-      child: MultiBlocListener(
-        listeners: [
-          BlocListener<ComplianceCubit, ComplianceState>(
-            listenWhen: (a, b) => !a.ageGateDone && b.ageGateDone,
-            listener: (_, c) {
-              _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
-              startAds(underAge: c.underAge);
+          BlocProvider(
+            create: (c) => WheelCubit(
+              widget.store,
+              c.read<TimeGuard>(),
+              c.read<WalletCubit>(),
+              c.read<ProgressCubit>(),
+              c.read<AdsCubit>(),
+            )..onTrack = _analytics.log,
+          ),
+          BlocProvider(
+            lazy: false,
+            create: (c) {
+              final iap = IapCubit(
+                widget.store,
+                c.read<StoreService>(),
+                widget.verifier ??
+                    (useFakeStore
+                        ? TrustingVerifier()
+                        : defaultVerifier(appCheckToken: FirebaseServices.appCheckToken)),
+                c.read<TimeGuard>(),
+                c.read<WalletCubit>(),
+                c.read<ProgressCubit>(),
+                c.read<AdsCubit>(),
+                onTrack: _analytics.log,
+              );
+              // The store connects after the first frame, never before it.
+              WidgetsBinding.instance.addPostFrameCallback((_) => iap.init());
+              _iap = iap;
+              return iap;
             },
           ),
-          BlocListener<IapCubit, IapState>(
-            listenWhen: (a, b) => a.granted.isEmpty != b.granted.isEmpty,
-            listener: (_, i) => _analytics.setUserProperty('payer', i.granted.isEmpty ? 'no' : 'yes'),
+          BlocProvider(
+            create: (c) =>
+                StreakCubit(widget.store, c.read<TimeGuard>(), c.read<WalletCubit>(), c.read<AdsCubit>())
+                  ..onTrack = _analytics.log,
           ),
-          BlocListener<AdsCubit, AdsState>(
-            listenWhen: (a, b) => a.vipActiveUntil != b.vipActiveUntil,
-            listener: (c, _) => _analytics.setUserProperty('vip', c.read<AdsCubit>().vipActive ? 'yes' : 'no'),
-          ),
-          BlocListener<SettingsCubit, SettingsData>(
-            // Saved settings apply from the first frame, then on every change.
-            listenWhen: (_, _) => true,
-            listener: (_, s) {
-              _syncAudio(s);
-              _applyPip(s);
-            },
-          ),
-          BlocListener<ProgressCubit, ProgressState>(
-            listenWhen: (a, b) => a.highestCleared != b.highestCleared || a.bestStars != b.bestStars,
-            listener: (c, p) {
-              _analytics.setUserProperty('level_band', Analytics.levelBand(p.highestCleared));
-              _games.submit(Board.highestLevel, p.highestCleared);
-              _games.submit(Board.totalStars, p.totalStars());
-              unawaited(_syncLeaderboard(p, c.read<StreakCubit>().state));
-            },
-          ),
-          BlocListener<StreakCubit, StreakState>(
-            listenWhen: (a, b) => a.totalStreakDays != b.totalStreakDays,
-            listener: (c, s) {
-              _games.submit(Board.streakDays, s.totalStreakDays);
-              unawaited(_syncLeaderboard(c.read<ProgressCubit>().state, s));
-            },
+          BlocProvider(
+            create: (c) => DailyCubit(
+              widget.store,
+              c.read<TimeGuard>(),
+              c.read<ProgressCubit>(),
+              c.read<WalletCubit>(),
+              c.read<StreakCubit>(),
+            ),
           ),
         ],
-        child: _InitialSync(
-          onReady: (s, c) {
-            _syncAudio(s);
-            _dayRefreshers
-              ..clear()
-              ..addAll([
-                c.read<DailyCubit>().refresh,
-                c.read<StreakCubit>().refresh,
-                c.read<WheelCubit>().refreshDay,
-                c.read<ShopCubit>().refreshDay,
-              ]);
-            _lastDayKey = TimeGuard.keyOf((widget.clock ?? SystemClock()).now());
-          },
-          child: UiFeedbackScope(
-            feedback: _audio,
-            child: TapLoggerScope(
-              child: BlocBuilder<SettingsCubit, SettingsData>(
-                buildWhen: (a, b) => a.language != b.language,
-                builder: (context, settings) => MaterialApp.router(
-                  title: 'Snakes Slither',
-                  debugShowCheckedModeBanner: false,
-                  theme: buildAppTheme(),
-                  routerConfig: _router,
-                  locale: Locale(settings.language),
-                  supportedLocales: AppLocalizations.supportedLocales,
-                  localizationsDelegates: AppLocalizations.localizationsDelegates,
-                  builder: (context, child) => JungleDawnIntro(
-                    mode: _intro,
-                    playKey: AppKeys.homePlay,
-                    particles: QualityProfile.of(_perf.tier).introParticles,
-                    lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
-                    onJank: (ms) => AppLogger.instance.warn('perf', LogCodes.perfIntroJankGuard, 'intro jank guard', {
-                      'ms': ms,
-                      'tier': _perf.tier.name,
-                    }),
-                    onDone: _onIntroDone,
-                    child: child ?? const SizedBox.shrink(),
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<ComplianceCubit, ComplianceState>(
+              listenWhen: (a, b) => !a.ageGateDone && b.ageGateDone,
+              listener: (_, c) {
+                _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
+                startAds(underAge: c.underAge);
+              },
+            ),
+            BlocListener<IapCubit, IapState>(
+              listenWhen: (a, b) => a.granted.isEmpty != b.granted.isEmpty,
+              listener: (_, i) => _analytics.setUserProperty('payer', i.granted.isEmpty ? 'no' : 'yes'),
+            ),
+            BlocListener<AdsCubit, AdsState>(
+              listenWhen: (a, b) => a.vipActiveUntil != b.vipActiveUntil,
+              listener: (c, _) => _analytics.setUserProperty('vip', c.read<AdsCubit>().vipActive ? 'yes' : 'no'),
+            ),
+            BlocListener<SettingsCubit, SettingsData>(
+              // Saved settings apply from the first frame, then on every change.
+              listenWhen: (_, _) => true,
+              listener: (_, s) {
+                _syncAudio(s);
+                _applyPip(s);
+              },
+            ),
+            BlocListener<ProgressCubit, ProgressState>(
+              listenWhen: (a, b) => a.highestCleared != b.highestCleared || a.bestStars != b.bestStars,
+              listener: (c, p) {
+                _analytics.setUserProperty('level_band', Analytics.levelBand(p.highestCleared));
+                _games.submit(Board.highestLevel, p.highestCleared);
+                _games.submit(Board.totalStars, p.totalStars());
+                unawaited(_syncLeaderboard(p, c.read<StreakCubit>().state));
+                unawaited(_account.backup());
+              },
+            ),
+            BlocListener<StreakCubit, StreakState>(
+              listenWhen: (a, b) => a.totalStreakDays != b.totalStreakDays,
+              listener: (c, s) {
+                _games.submit(Board.streakDays, s.totalStreakDays);
+                unawaited(_syncLeaderboard(c.read<ProgressCubit>().state, s));
+                unawaited(_account.backup());
+              },
+            ),
+            BlocListener<AccountCubit, AccountState>(
+              listenWhen: (a, b) => a.conflict == null && b.conflict != null,
+              listener: (_, a) => _showConflict(a.conflict!),
+            ),
+          ],
+          child: _InitialSync(
+            onReady: (s, c) {
+              _syncAudio(s);
+              _dayRefreshers
+                ..clear()
+                ..addAll([
+                  c.read<DailyCubit>().refresh,
+                  c.read<StreakCubit>().refresh,
+                  c.read<WheelCubit>().refreshDay,
+                  c.read<ShopCubit>().refreshDay,
+                ]);
+              _lastDayKey = TimeGuard.keyOf((widget.clock ?? SystemClock()).now());
+            },
+            child: UiFeedbackScope(
+              feedback: _audio,
+              child: TapLoggerScope(
+                child: BlocBuilder<SettingsCubit, SettingsData>(
+                  buildWhen: (a, b) => a.language != b.language,
+                  builder: (context, settings) => MaterialApp.router(
+                    title: 'Snakes Slither',
+                    debugShowCheckedModeBanner: false,
+                    theme: buildAppTheme(),
+                    routerConfig: _router,
+                    locale: Locale(settings.language),
+                    supportedLocales: AppLocalizations.supportedLocales,
+                    localizationsDelegates: AppLocalizations.localizationsDelegates,
+                    builder: (context, child) => JungleDawnIntro(
+                      mode: _intro,
+                      playKey: AppKeys.homePlay,
+                      particles: QualityProfile.of(_perf.tier).introParticles,
+                      lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
+                      onJank: (ms) => AppLogger.instance.warn('perf', LogCodes.perfIntroJankGuard, 'intro jank guard', {
+                        'ms': ms,
+                        'tier': _perf.tier.name,
+                      }),
+                      onDone: _onIntroDone,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),

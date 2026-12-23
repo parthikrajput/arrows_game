@@ -29,6 +29,11 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
+        <!-- Play Games Services v2 project id (sign-in, cloud save link);
+             release builds pass -PpgsAppId=…. -->
+        <meta-data
+            android:name="com.google.android.gms.games.APP_ID"
+            android:value="@string/game_services_project_id" />
         <!-- Analytics stays off (no automatic events) until the player passes
              the age gate; the app turns it on then. No advertising id. -->
         <meta-data

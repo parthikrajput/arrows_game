@@ -21,6 +21,11 @@ class AppKeys {
   static const settingsPrivacy = Key('settings.privacy');
   static const settingsRestore = Key('settings.restore');
   static const settingsReport = Key('settings.report');
+  static const settingsCloud = Key('settings.cloud');
+  // Cloud save conflict (Play Games account already has a save)
+  static const cloudConflictPopup = Key('popup.cloudConflict');
+  static const cloudKeepDevice = Key('cloud.keepDevice');
+  static const cloudKeepCloud = Key('cloud.keepCloud');
   // Map
   static const mapScreen = Key('map.screen');
   static const mapJumpToCurrent = Key('map.jump');

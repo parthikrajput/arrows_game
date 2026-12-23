@@ -7,7 +7,7 @@ Design and technical documentation for the mobile puzzle game "Snakes Slither (w
 - Platform: Android only for now. Do not work on iOS (no iOS builds, CI, specs or QA items); the ios/ folder stays untouched until iOS work starts.
 - Flutter 3.x, Dart 3, Impeller, CustomPainter plus Ticker game loop
 - flutter_bloc, hive_ce, shared pure-Dart engine packages/puzzle_core
-- AdMob plus UMP, in_app_purchase, Firebase (Analytics, Crashlytics, Remote Config), games_services
+- AdMob plus UMP, in_app_purchase, Firebase (Analytics, Crashlytics, Remote Config, Auth, Firestore), games_services (leaderboards and Play Games sign-in)
 
 ## Key Commands
 flutter pub get (also regenerates translations) · flutter analyze · flutter test · cd packages/puzzle_core && dart test · flutter run · dart run tools/pack_levels.dart (after editing assets/levels/*.json)
