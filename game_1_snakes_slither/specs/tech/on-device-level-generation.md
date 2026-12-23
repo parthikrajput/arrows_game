@@ -32,7 +32,7 @@ Implement the generator engine in `packages/puzzle_core` and the offline tooling
 - Dart `Random` is prohibited due to lack of cross-platform determinism guarantees.
 - Implements `xoshiro128**` with 32-bit state words, initialized via `splitmix64`:
   - Produces uniform 32-bit integers, doubles, and bounded ranges.
-  - Verified by golden test vectors (`test/prng/golden_test.dart`) across Android ARM64, iOS, and x64 desktop.
+  - Verified by golden test vectors (`test/prng/golden_test.dart`) across Android ARM64 and x64 desktop.
 
 ### 3. Reverse Construction Pipeline
 1. **Grid Setup:** Instantiates $W \times H$ board grid according to tier parameters.

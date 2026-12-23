@@ -27,7 +27,7 @@ Board પર ગૂંચવાયેલા cute, રંગબેરંગી �
 | USP 4 | Daily Challenge (weekday modifier + jungle silhouettes) + 7-day Streak ladder |
 
 ## 4. Platform & Tech (one-liner)
-Android + iOS · Flutter 3.x (Dart 3, Impeller) · `CustomPainter` + `Ticker` game loop (Flame નહીં) · `flutter_bloc` · shared pure-Dart engine `packages/puzzle_core` · `hive_ce` saves · AdMob + UMP · `in_app_purchase` · Firebase Analytics/Crashlytics/Remote Config · `games_services` leaderboards · `audioplayers` ([Sound standard](./SOUND_EFFECTS_IMPLEMENTATION.md)) · `AppLogger` + Crashlytics ([Logging standard](./LOGGING_AND_ERROR_TRACKING.md)) · offline-first.
+Android (iOS હમણાં નહીં) · Flutter 3.x (Dart 3, Impeller) · `CustomPainter` + `Ticker` game loop (Flame નહીં) · `flutter_bloc` · shared pure-Dart engine `packages/puzzle_core` · `hive_ce` saves · AdMob + UMP · `in_app_purchase` · Firebase Analytics/Crashlytics/Remote Config · `games_services` leaderboards · `audioplayers` ([Sound standard](./SOUND_EFFECTS_IMPLEMENTATION.md)) · `AppLogger` + Crashlytics ([Logging standard](./LOGGING_AND_ERROR_TRACKING.md)) · offline-first.
 
 ## 5. Key Numbers Summary
 બધા values = launch defaults (Remote Config થી tune થઈ શકે). Source: shared standard.

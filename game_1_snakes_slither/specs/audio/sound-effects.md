@@ -28,8 +28,6 @@ Implement the audio engine service, asset structure, and theme mappings:
   - SFX: `PlayerMode.lowLatency` (backed by Android `SoundPool`).
   - Music: `PlayerMode.mediaPlayer`.
   - Audio focus: `AndroidAudioFocus.gain` for music; `AndroidAudioFocus.none` for SFX (never terminates external podcast/music players).
-- **iOS Configuration:**
-  - `AVAudioSession` set to `ambient` category with `AudioContextConfig(respectSilence: true)`. Honours hardware silent/mute switch.
 - **Background Music Detection:**
   - If third-party music (Spotify, Apple Music) is already active at launch, in-game background music is automatically muted while SFX remain active. Settings toggles remain unchanged.
 
@@ -40,7 +38,6 @@ Implement the audio engine service, asset structure, and theme mappings:
 | **Music Loops** | `.m4a` | AAC-LC 128 kbps stereo, 44.1 kHz, 60–120 s seamless loop. 20 ms crossfade at loop points | <= 2 MB each |
 | **Stingers** | `.m4a` | AAC 128 kbps, length <= 4 s | <= 100 KB each |
 
-- OGG format is strictly forbidden due to lack of native decoding on iOS.
 - Total Phase 1 audio budget is strictly <= 10 MB.
 - Integrated loudness: Music at -18 LUFS.
 
@@ -107,7 +104,6 @@ All items initialized with status **"Not run"**:
 - AUD-04: Sound toggle disables SFX/UI audio; music unaffected.
 - AUD-05: Music toggle stops/resumes loop with smooth fade.
 - AUD-06: Haptics toggle disables device vibration.
-- AUD-07: iOS silent switch mutes audio.
 - AUD-08: Android ringer silent mode mutes audio.
 - AUD-09: Background music from other apps mutes in-game music while SFX play.
 - AUD-10: Ad presentation pauses game audio and restores on return.

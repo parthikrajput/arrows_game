@@ -22,7 +22,7 @@ Deploy Cloud Functions (Node.js 20 / TypeScript) and verify all 10 release prere
 ### 1. Release Prerequisites Checklist (R1–R10)
 | # | Prerequisite | Detailed Requirements | Verification Doc |
 |---|---|---|---|
-| **R1** | Firebase Auth | Anonymous provider enabled; Google Sign-In and Sign in with Apple configured with production fingerprints (SHA-1/SHA-256 for Android, Apple Service ID for iOS). | `phase_2/05 §3` |
+| **R1** | Firebase Auth | Anonymous provider enabled; Google Sign-In configured with production fingerprints (SHA-1/SHA-256 for Android). | `phase_2/05 §3` |
 | **R2** | Cloud Firestore | Collections `users/{uid}`, `races/{weekKey}`, `ghostPool/{band}` provisioned. Security rules deployed: client read-own only, direct client writes blocked (`allow write: if false`). | `phase_2/05 §5` |
 | **R3** | Cloud Functions | Functions `syncPush`, `mergeAnonymous`, `deleteAccount`, `verifyPurchase`, `raceJoin`, `raceProgress`, and scheduled `raceFinalize` deployed. | `phase_2/05`, `04` |
 | **R4** | Server Level Data | `phase_2.json.gz` bundled inside the Cloud Functions environment for server-side `par_moves` plausibility checks. | `phase_2/04 §3.7` |

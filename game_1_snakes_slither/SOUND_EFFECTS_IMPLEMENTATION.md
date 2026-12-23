@@ -45,8 +45,7 @@ puzzle_core (pure Dart)            app layer (Flutter)
 |---|---|
 | Package | `audioplayers` (shared standard §13). SFX માટે `AudioPool` (low-latency, pre-loaded). Music માટે 2 × `AudioPlayer` (crossfade). |
 | Android | SFX: `PlayerMode.lowLatency` (SoundPool backed). Music: `PlayerMode.mediaPlayer`. Audio focus: `AndroidAudioFocus.gainTransientMayDuck` **નહીં**. Music માટે `AndroidAudioFocus.gain`, SFX માટે `AndroidAudioFocus.none` (બીજી app ના audio ને રોકે નહીં). |
-| iOS | `AVAudioSession` category **`ambient`**: silent switch respect કરે અને બીજી app નું music ચાલુ રહે. `AudioContextConfig(respectSilence: true)`. |
-| Other app music already playing | Launch વખતે (iOS `secondaryAudioShouldBeSilencedHint`, Android `AudioManager.isMusicActive` via small platform channel) બીજું music ચાલતું હોય તો **game music આપમેળે mute** થાય અને SFX ચાલુ રહે. Settings બદલાતા નથી. |
+| Other app music already playing | Launch વખતે (Android `AudioManager.isMusicActive` via small platform channel) બીજું music ચાલતું હોય તો **game music આપમેળે mute** થાય અને SFX ચાલુ રહે. Settings બદલાતા નથી. |
 
 ```dart
 // app/lib/services/audio/audio_context.dart
@@ -368,13 +367,12 @@ Asset files event IDs પ્રમાણે નામવાળી રહે (`pa
 
 | ID | Test | Expected | Status |
 |---|---|---|---|
-| AUD-01 | Tap path on mid-tier Android (Galaxy A14 class) & iPhone 11; measure tap → sound with 240 fps video | ≤ 50 ms | Not run |
+| AUD-01 | Tap path on mid-tier Android (Galaxy A14 class); measure tap → sound with 240 fps video | ≤ 50 ms | Not run |
 | AUD-02 | Bump timing | Sound on contact frame (± 1 frame), not on tap | Not run |
 | AUD-03 | Spam-tap 10 taps/sec for 10 s | No crackle, no stacking > 8 voices, no crash, no memory growth | Not run |
 | AUD-04 | Sound toggle off | No SFX/UI sounds; music unaffected | Not run |
 | AUD-05 | Music toggle off/on | Stops / resumes with fade; persists after restart | Not run |
 | AUD-06 | Haptics toggle off | No haptic calls | Not run |
-| AUD-07 | iOS silent switch on | Silent, haptics per setting | Not run |
 | AUD-08 | Android ringer silent | Silent | Not run |
 | AUD-09 | Spotify playing, launch game | Game music muted, SFX play, Spotify keeps playing | Not run |
 | AUD-10 | Interstitial / rewarded ad | Game audio paused during ad, restored after | Not run |

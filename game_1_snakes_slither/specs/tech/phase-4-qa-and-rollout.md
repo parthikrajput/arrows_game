@@ -22,7 +22,7 @@ Implement the offline validation pipeline, metadata bundler, and QA verification
 ### 1. CI Offline Pre-Validation Pipeline
 Prior to publishing an app update containing Phase 4:
 1. **Full Seed Sweep:** CI executes `tools/levelgen` across all 500 levels (L1501–2000) with attempts $k = 0 \dots 63$.
-2. **Deterministic Parity:** Compares generated JSON across ARM64 Android, iOS simulator, and x64 Linux runners to guarantee byte-identical outputs across all target architectures.
+2. **Deterministic Parity:** Compares generated JSON across ARM64 Android and x64 Linux runners to guarantee byte-identical outputs across all target architectures.
 3. **Validator Gates:**
    - **100% Solvability:** Every level must be solvable with 0 hearts lost and 0 boosters used.
    - **Difficulty Plateaus:** Difficulty $D$ must fall within **60 to 76** (±3 tolerance margin; $x9$ Hard $\approx 84$; Finale $\approx 91$).
@@ -68,7 +68,7 @@ Prior to publishing an app update containing Phase 4:
 | **P4-QA-04** | Knot Hole One-Way | M153 Knot Hole | Snake drops downward only; cannot ascend; bumps if landing is blocked |
 | **P4-QA-05** | Lift Locked Tap | M154 Vine Lift | Snake partially on platform triggers Locked Tap (0 moves, 0 hearts lost) |
 | **P4-QA-06** | Camera Auto-Pan | Inter-floor snake travel | Camera smoothly tracks snake across floors to target floor |
-| **P4-QA-07** | Determinism | Seed regeneration | Identical board JSON produced on Android, iOS, and CI |
+| **P4-QA-07** | Determinism | Seed regeneration | Identical board JSON produced on Android and CI |
 | **P4-QA-08** | 0-Hearts Check | Solvability sweep | All 500 levels solvable with 0 hearts lost and 0 boosters |
 | **P4-QA-09** | Finale L2000 | Phase 4 completion | L2000 awards 1,000 coins + 6 boosters + Phase 4 Master Badge |
 

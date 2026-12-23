@@ -35,7 +35,6 @@ Extend build tools and test suites for Phase 8 verification and staged rollout:
 - Run generation and solver suites on:
   1. Linux CI x64 runner
   2. Android ARM64 emulator / device farm
-  3. iOS Simulator / TestFlight build
 - **Acceptance Criteria:** Bit-exact SHA-256 hash match for all generated level JSON representations across all platforms.
 
 ---
@@ -70,7 +69,7 @@ Extend build tools and test suites for Phase 8 verification and staged rollout:
 | **P8-QA-05** | Seed Pod Trample | Snake traverses active Seed Pod | Pod is crushed and destroyed; does not sprout | Not run |
 | **P8-QA-06** | Seed Pod Sprout | Seed Pod timer reaches 0 untrampled | Pod bursts and spawns new Wild Vine blocker | Not run |
 | **P8-QA-07** | Bloom Gate Unlock | All linked vines eliminated | M354 Bloom Gate immediately unlocks and clears path | Not run |
-| **P8-QA-08** | Determinism | Seed re-generation across devices | Exact identical board layout and solver parity across Android/iOS/CI | Not run |
+| **P8-QA-08** | Determinism | Seed re-generation across devices | Exact identical board layout and solver parity across Android/CI | Not run |
 | **P8-QA-09** | Phase Finale | Complete Level 4000 | 1,000 coins + 6 boosters + Phase 8 Badge correctly awarded | Not run |
 
 ## Affected Files
