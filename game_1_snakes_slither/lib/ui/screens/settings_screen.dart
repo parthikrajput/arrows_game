@@ -1,5 +1,5 @@
 // OWNER: UI agent. Canvas: Settings.dc.html.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/app_info.dart';
 import '../../contracts/app_keys.dart';

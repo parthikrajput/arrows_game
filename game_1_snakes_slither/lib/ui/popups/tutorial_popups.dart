@@ -2,7 +2,7 @@
 // (mechanic intro card), Tortoise.dc.html (Grandpa Tortoise).
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';

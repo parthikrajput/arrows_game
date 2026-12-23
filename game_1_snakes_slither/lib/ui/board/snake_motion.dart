@@ -6,7 +6,7 @@
 // Arc lengths are in cells, pictures in board units (one cell = 10).
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/view_models.dart';
 import 'snake_painter.dart';

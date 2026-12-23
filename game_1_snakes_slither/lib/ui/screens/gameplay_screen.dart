@@ -1,7 +1,7 @@
 // OWNER: UI agent. Gameplay: HUD, text line, board and booster cards.
 // Spec: specs/ui/ui-ux-screens.md §4.6. [board] is a ready-made widget: placed
 // in the remaining space, never wrapped in gesture detectors.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../contracts/view_models.dart';

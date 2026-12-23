@@ -1,5 +1,5 @@
 // OWNER: UI agent. Canvas: Leaderboards.dc.html.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/app_keys.dart';
 import '../../models/leaderboard_entry.dart';

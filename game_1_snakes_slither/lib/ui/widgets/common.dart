@@ -2,7 +2,7 @@
 // pills, paper backgrounds and small motions. Values: design-system spec §7.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/ui_feedback.dart';
 import '../intro/intro_stage.dart';
