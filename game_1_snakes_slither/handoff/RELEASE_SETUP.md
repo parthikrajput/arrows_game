@@ -6,6 +6,8 @@ The code is ready for each item below. The only thing missing is a key, a file o
 1. Create the Firebase project and add the Android app (`com.snakesslither.snakes_slither`).
 2. Put `google-services.json` in `android/app/`. The Gradle build then turns on the Google Services and Crashlytics plugins automatically.
 3. Remote Config: create the keys in `lib/services/remote_config.dart` (`RemoteValues.defaults`). Their defaults are the 04 §13 launch values. List values (`gift_coins_tiers`, `rush_snakes_by_tier`) are JSON strings such as `[150,180,210,250,300]`. A fetched value takes effect on the **next** launch.
+4. Every release: raise `version: x.y.z+N` in pubspec.yaml and `appBuild` in lib/contracts/app_info.dart together. Once build N is live on Google Play, set Remote Config `latest_version_code` = N so older builds show the update popup. Set `min_version_code` only to force an update.
+5. Firestore: deploy the rules after each change (`firebase deploy --only firestore:rules`). Game reviews land in the `reviews` collection (one document per player).
 4. `levelOverrides`: comma-separated level numbers, e.g. `42,77`. Each listed level is replaced by the same-numbered level in `assets/levels/phase_1_alt.json` (validated in CI).
 5. Crashlytics alerts (velocity + crash-free) go to the team channel (LOG-22).
 

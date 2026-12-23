@@ -2970,6 +2970,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language: {language}'**
   String problemReportLanguage(String language);
+
+  /// No description provided for @reviewBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR REVIEW'**
+  String get reviewBadge;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enjoying Snakes Slither?'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what you think. Your review helps us make the game better.'**
+  String get reviewBody;
+
+  /// No description provided for @reviewTapStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a star to rate'**
+  String get reviewTapStar;
+
+  /// No description provided for @reviewRating1.
+  ///
+  /// In en, this message translates to:
+  /// **'Not for me'**
+  String get reviewRating1;
+
+  /// No description provided for @reviewRating2.
+  ///
+  /// In en, this message translates to:
+  /// **'Could be better'**
+  String get reviewRating2;
+
+  /// No description provided for @reviewRating3.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s okay'**
+  String get reviewRating3;
+
+  /// No description provided for @reviewRating4.
+  ///
+  /// In en, this message translates to:
+  /// **'I like it'**
+  String get reviewRating4;
+
+  /// No description provided for @reviewRating5.
+  ///
+  /// In en, this message translates to:
+  /// **'I love it!'**
+  String get reviewRating5;
+
+  /// No description provided for @reviewCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us more (optional)'**
+  String get reviewCommentHint;
+
+  /// No description provided for @reviewSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Send review'**
+  String get reviewSubmit;
+
+  /// No description provided for @reviewNotNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get reviewNotNow;
+
+  /// No description provided for @reviewThanksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you!'**
+  String get reviewThanksTitle;
+
+  /// No description provided for @reviewThanksBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your review was sent. Pip is wiggling with joy.'**
+  String get reviewThanksBody;
+
+  /// No description provided for @reviewStarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 5 stars'**
+  String reviewStarLabel(int count);
+
+  /// No description provided for @updateBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW UPDATE'**
+  String get updateBadge;
+
+  /// No description provided for @updateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A new update is here!'**
+  String get updateTitle;
+
+  /// No description provided for @updateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Snakes Slither to get the newest levels, fixes and a smoother game.'**
+  String get updateBody;
+
+  /// No description provided for @updateForcedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This version is too old to keep playing. Please update to continue.'**
+  String get updateForcedBody;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update now'**
+  String get updateNow;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
 }
 
 class _AppLocalizationsDelegate

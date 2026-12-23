@@ -7,5 +7,6 @@ void main() {
   test('app version matches pubspec.yaml', () {
     final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
     expect(line.split(':').last.trim().split('+').first, appVersion);
+    expect(int.parse(line.split('+').last.trim()), appBuild);
   });
 }

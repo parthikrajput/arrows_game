@@ -66,6 +66,11 @@ class Analytics {
     'app_error',
     'level_perf',
     'ad_revenue',
+    'review_prompt',
+    'review_dismiss',
+    'review_submit',
+    'update_prompt',
+    'update_click',
     // Firebase standard event (GA4 revenue reports read it).
     'purchase',
   };

@@ -20,11 +20,13 @@ Group | File Path | Description | Status
 | gameplay | specs/gameplay/obstacle-catalog-phase-1.md | Catalog of 49 jungle mechanics (M001–M049) and Phase 1 Finale with collision, hammer, and solver rules | Implemented |
 | economy | specs/economy/boosters-coins-shop.md | Boosters, coins inflow/outflow, Gift Baskets, Golden Slither Rush, Lucky Lily Wheel, Shop, ads, and VIP | Implemented |
 | meta | specs/meta/daily-challenge-and-streak.md | Daily Jungle Puzzle, 7 weekday modifiers, silhouettes, 7-day streak ladder, Saver Leaf, and leaderboards | Implemented |
+| meta | specs/meta/game-review-prompt.md | Game review popup: stars and a note after 5 levels, again every 10 levels until a review is sent, stored in Firestore | Implemented |
 | ui | specs/ui/design-system-moss-stone.md | Light Moss and Natural Stone design system: colours, gradients, type, shapes, shadows, motion, shared widgets, and old-to-new token map | Implemented |
 | ui | specs/ui/art-assets-moss-stone.md | Art style, Pip and snake rules, obstacle materials, full asset list, export rules, and size budgets | Implemented |
 | ui | specs/ui/obstacle-look-moss-stone.md | Look, states, markers, intro texts, and checks for all 49 Phase 1 obstacles in the new style | Implemented |
 | ui | specs/ui/ui-ux-screens.md | Layout, states, and checks for every Phase 1 screen and popup in the new look | Approved |
 | tech | specs/tech/frontend-implementation-and-qa.md | Flutter architecture, pure-Dart puzzle_core engine, BLoCs, CustomPainter renderer, persistence, and QA matrix | Implemented |
+| tech | specs/tech/update-prompt.md | New-version popup driven by Remote Config build numbers, Later until next launch, forced below the minimum build | Implemented |
 | tech | specs/tech/analytics.md | Product analytics for GA4: question list, event and user-property inventory, consent hold, custom definitions checklist | Implemented |
 | audio | specs/audio/sound-effects.md | Audio engine, audioplayers setup, jungle ASMR sound effects, music loops, ducking, and audio QA checklist | Implemented |
 | tech | specs/tech/logging-and-error-tracking.md | AppLogger ring buffer and file sink, Crashlytics, tap tracing, deterministic replay, and problem reporting | Implemented |

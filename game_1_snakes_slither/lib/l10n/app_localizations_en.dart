@@ -1664,4 +1664,73 @@ class AppLocalizationsEn extends AppLocalizations {
   String problemReportLanguage(String language) {
     return 'Language: $language';
   }
+
+  @override
+  String get reviewBadge => 'YOUR REVIEW';
+
+  @override
+  String get reviewTitle => 'Enjoying Snakes Slither?';
+
+  @override
+  String get reviewBody =>
+      'Tell us what you think. Your review helps us make the game better.';
+
+  @override
+  String get reviewTapStar => 'Tap a star to rate';
+
+  @override
+  String get reviewRating1 => 'Not for me';
+
+  @override
+  String get reviewRating2 => 'Could be better';
+
+  @override
+  String get reviewRating3 => 'It\'s okay';
+
+  @override
+  String get reviewRating4 => 'I like it';
+
+  @override
+  String get reviewRating5 => 'I love it!';
+
+  @override
+  String get reviewCommentHint => 'Tell us more (optional)';
+
+  @override
+  String get reviewSubmit => 'Send review';
+
+  @override
+  String get reviewNotNow => 'Not now';
+
+  @override
+  String get reviewThanksTitle => 'Thank you!';
+
+  @override
+  String get reviewThanksBody =>
+      'Your review was sent. Pip is wiggling with joy.';
+
+  @override
+  String reviewStarLabel(int count) {
+    return '$count of 5 stars';
+  }
+
+  @override
+  String get updateBadge => 'NEW UPDATE';
+
+  @override
+  String get updateTitle => 'A new update is here!';
+
+  @override
+  String get updateBody =>
+      'Update Snakes Slither to get the newest levels, fixes and a smoother game.';
+
+  @override
+  String get updateForcedBody =>
+      'This version is too old to keep playing. Please update to continue.';
+
+  @override
+  String get updateNow => 'Update now';
+
+  @override
+  String get updateLater => 'Later';
 }

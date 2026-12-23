@@ -1664,4 +1664,73 @@ class AppLocalizationsHi extends AppLocalizations {
   String problemReportLanguage(String language) {
     return 'भाषा: $language';
   }
+
+  @override
+  String get reviewBadge => 'आपका रिव्यू';
+
+  @override
+  String get reviewTitle => 'Snakes Slither पसंद आ रहा है?';
+
+  @override
+  String get reviewBody =>
+      'हमें बताइए आप क्या सोचते हैं। आपका रिव्यू गेम को बेहतर बनाने में मदद करता है।';
+
+  @override
+  String get reviewTapStar => 'रेटिंग देने के लिए तारे पर टैप करें';
+
+  @override
+  String get reviewRating1 => 'मुझे पसंद नहीं आया';
+
+  @override
+  String get reviewRating2 => 'और बेहतर हो सकता है';
+
+  @override
+  String get reviewRating3 => 'ठीक है';
+
+  @override
+  String get reviewRating4 => 'मुझे पसंद है';
+
+  @override
+  String get reviewRating5 => 'बहुत पसंद है!';
+
+  @override
+  String get reviewCommentHint => 'और बताइए (ज़रूरी नहीं)';
+
+  @override
+  String get reviewSubmit => 'रिव्यू भेजें';
+
+  @override
+  String get reviewNotNow => 'अभी नहीं';
+
+  @override
+  String get reviewThanksTitle => 'धन्यवाद!';
+
+  @override
+  String get reviewThanksBody =>
+      'आपका रिव्यू भेज दिया गया। Pip खुशी से झूम रहा है।';
+
+  @override
+  String reviewStarLabel(int count) {
+    return '5 में से $count तारे';
+  }
+
+  @override
+  String get updateBadge => 'नया अपडेट';
+
+  @override
+  String get updateTitle => 'नया अपडेट आ गया है!';
+
+  @override
+  String get updateBody =>
+      'नए levels, सुधार और और भी स्मूद गेम के लिए Snakes Slither अपडेट करें।';
+
+  @override
+  String get updateForcedBody =>
+      'यह version अब नहीं चल सकता। आगे खेलने के लिए अपडेट करें।';
+
+  @override
+  String get updateNow => 'अभी अपडेट करें';
+
+  @override
+  String get updateLater => 'बाद में';
 }

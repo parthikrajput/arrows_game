@@ -18,10 +18,12 @@ import '../../state/ads_cubit.dart';
 import '../../state/daily_cubit.dart';
 import '../../state/economy.dart';
 import '../../state/progress_cubit.dart';
+import '../../state/review_cubit.dart';
 import '../../state/settings_cubit.dart';
 import '../../state/streak_cubit.dart';
 import '../../state/wallet_cubit.dart';
 import '../../ui/popups/popups.dart';
+import '../../ui/popups/review_popup.dart';
 import '../../ui/screens/gameplay_screen.dart';
 import '../../ui/theme/tokens.dart';
 import '../../state/tutorial_cubit.dart';
@@ -168,13 +170,43 @@ class _GameplayViewState extends State<_GameplayView> {
   /// it) ⇒ next level, or after L500 the Phase Complete screen.
   Future<void> _afterRewards(BuildContext context, LevelCompleteData r) async {
     final router = GoRouter.of(context);
+    final ads = context.read<AdsCubit>();
+    // The review question takes this break's place: no ad right after it.
+    final asked = await _maybeAskReview(context, r.level);
+    if (!mounted) return;
     if (r.rushNext) {
       router.go('/rush/${r.level}');
       return;
     }
-    await context.read<AdsCubit>().maybeShowInterstitial(_winContext(r));
+    if (!asked) await ads.maybeShowInterstitial(_winContext(r));
     if (!mounted) return;
     router.go(r.hasNext ? '/play/${r.level + 1}' : '/map');
+  }
+
+  /// Asks for a game review when it is due (after 5 levels, then every 10
+  /// more until one is sent). True when the popup was shown.
+  Future<bool> _maybeAskReview(BuildContext context, int level) async {
+    final review = context.read<ReviewCubit>();
+    if (!review.state.due) return false;
+    review.shown();
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    var sent = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => ReviewPopup(
+        maxCommentLength: ReviewCubit.maxCommentLength,
+        onSubmit: (rating, comment) {
+          sent = true;
+          review.submit(rating: rating, comment: comment, level: level, locale: locale);
+        },
+        onNotNow: () => Navigator.of(dialogCtx).pop(),
+        onDone: () => Navigator.of(dialogCtx).pop(),
+      ),
+    );
+    // Closed with Not now or the back button: ask again later.
+    if (!sent) review.dismissed();
+    return true;
   }
 
   int _lastCueSeq = 0;
@@ -235,7 +267,23 @@ class _GameplayViewState extends State<_GameplayView> {
   /// Back on a finished board leaves it, like the popup's map/home button.
   void _leaveFinished(BuildContext context, GameStatus s) {
     if (widget.isDaily) return context.go('/daily');
+    final r = context.read<GameBloc>().state.result;
+    if (s == GameStatus.won && r != null) {
+      _leaveWon(context, r, '/map');
+      return;
+    }
     context.go(s == GameStatus.won ? '/map' : '/');
+  }
+
+  /// Leaves a won map level for [to] with the same review and interstitial
+  /// rules as Next, so replays get ads exactly like first clears.
+  Future<void> _leaveWon(BuildContext context, LevelCompleteData r, String to) async {
+    final router = GoRouter.of(context);
+    final ads = context.read<AdsCubit>();
+    final asked = await _maybeAskReview(context, r.level);
+    if (!mounted) return;
+    if (!asked) await ads.maybeShowInterstitial(_winContext(r));
+    if (mounted) router.go(to);
   }
 
   @override
@@ -270,6 +318,7 @@ class _GameplayViewState extends State<_GameplayView> {
             _dailyPayout = context.read<DailyCubit>().completeDaily();
           } else {
             context.read<AdsCubit>().recordWin(_winContext(s.result!));
+            context.read<ReviewCubit>().recordLevelPlayed();
           }
         }
         _onCue(context, s);
@@ -480,7 +529,9 @@ class _GameplayViewState extends State<_GameplayView> {
           onDouble: () => bloc.add(const DoubleCoinsRequested()),
           // Win sequence: Gift Basket (if any) ⇒ interstitial check ⇒ next level.
           onNext: () => r.gift != null ? setState(() => _showGift = true) : _afterRewards(context, r),
-          onMap: () => context.go('/map'),
+          // Leaving to the map (the usual way out of a replay) runs the same
+          // review and ad checks as Next.
+          onMap: () => _leaveWon(context, r, '/map'),
         );
       default:
         return null;

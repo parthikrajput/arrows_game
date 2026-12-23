@@ -12,6 +12,7 @@ import 'package:snakes_slither/features/gameplay/game_bloc.dart';
 import 'package:snakes_slither/services/ads_service.dart';
 import 'package:snakes_slither/services/audio_service.dart';
 import 'package:snakes_slither/state/progress_cubit.dart';
+import 'package:snakes_slither/state/review_cubit.dart';
 import 'package:snakes_slither/state/tutorial_cubit.dart';
 import 'package:snakes_slither/state/wallet_cubit.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
@@ -51,8 +52,7 @@ Future<void> go(WidgetTester t, Key k) async {
   await t.pumpAndSettle();
 }
 
-T read<T extends StateStreamable<Object?>>(WidgetTester t, Key screen) =>
-    t.element(find.byKey(screen)).read<T>();
+T read<T extends StateStreamable<Object?>>(WidgetTester t, Key screen) => t.element(find.byKey(screen)).read<T>();
 
 void main() {
   late SaveStore store;
@@ -71,12 +71,7 @@ void main() {
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await t.pumpWidget(
-      SnakesSlitherApp(
-        store: store,
-        levels: testLevels(),
-        ads: InstantAds(),
-        audio: AudioService(enabled: false),
-      ),
+      SnakesSlitherApp(store: store, levels: testLevels(), ads: InstantAds(), audio: AudioService(enabled: false)),
     );
     await t.pumpAndSettle();
   }
@@ -103,6 +98,53 @@ void main() {
     await go(t, AppKeys.next);
     expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 2);
     expect(read<ProgressCubit>(t, AppKeys.gameplayScreen).state.highestCleared, 1);
+  });
+
+  Future<void> clearL1(WidgetTester t) async {
+    await go(t, AppKeys.homePlay);
+    await tapCell(t, 0, 1, 4);
+    await tapCell(t, 1, 3, 4);
+    expect(find.byKey(AppKeys.completePopup), findsOneWidget);
+  }
+
+  testWidgets('5th level: review popup, Not now asks again 10 levels later', (t) async {
+    // Real file IO: it must run outside the test's fake clock.
+    await t.runAsync(() => store.write('review', {'levelsPlayed': 4, 'nextPromptAt': 5, 'submitted': false}));
+    await boot(t);
+    await clearL1(t);
+    await go(t, AppKeys.next);
+    expect(find.byKey(AppKeys.reviewPopup), findsOneWidget);
+    await t.ensureVisible(find.byKey(AppKeys.reviewNotNow));
+    await go(t, AppKeys.reviewNotNow);
+    expect(find.byKey(AppKeys.reviewPopup), findsNothing);
+    expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 2);
+    final s = read<ReviewCubit>(t, AppKeys.gameplayScreen).state;
+    expect((s.levelsPlayed, s.nextPromptAt, s.submitted), (5, 15, false));
+  });
+
+  testWidgets('review sent from the popup is never asked again', (t) async {
+    // Real file IO: it must run outside the test's fake clock.
+    await t.runAsync(() => store.write('review', {'levelsPlayed': 4, 'nextPromptAt': 5, 'submitted': false}));
+    await boot(t);
+    await clearL1(t);
+    await go(t, AppKeys.next);
+    await go(t, AppKeys.reviewStar(5));
+    await t.ensureVisible(find.byKey(AppKeys.reviewSubmit));
+    await go(t, AppKeys.reviewSubmit);
+    await go(t, AppKeys.reviewDone);
+    expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 2);
+    final review = read<ReviewCubit>(t, AppKeys.gameplayScreen);
+    expect(review.state.submitted, isTrue);
+    expect(review.state.pending?.rating, 5); // no Firebase in tests: kept for later
+    expect(store.read('review')?['submitted'], isTrue);
+  });
+
+  testWidgets('before 5 levels Next goes straight on', (t) async {
+    await boot(t);
+    await clearL1(t);
+    await go(t, AppKeys.next);
+    expect(find.byKey(AppKeys.reviewPopup), findsNothing);
+    expect(read<ReviewCubit>(t, AppKeys.gameplayScreen).state.levelsPlayed, 1);
   });
 
   testWidgets('3 bonks → Second Chance → No thanks → Failed → Try again', (t) async {
@@ -150,12 +192,7 @@ void main() {
     await tapCell(t, 1, 3, 4);
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(
-      SnakesSlitherApp(
-        store: store,
-        levels: testLevels(),
-        ads: InstantAds(),
-        audio: AudioService(enabled: false),
-      ),
+      SnakesSlitherApp(store: store, levels: testLevels(), ads: InstantAds(), audio: AudioService(enabled: false)),
     );
     await t.pumpAndSettle();
     expect(read<ProgressCubit>(t, AppKeys.homeScreen).state.nextLevel, 2);
@@ -256,6 +293,42 @@ void main() {
     expect(find.byKey(AppKeys.rushResultsDialog), findsOneWidget);
     await go(t, AppKeys.rushResultsContinue);
     expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 26);
+  });
+
+  testWidgets('replaying a cleared level and leaving by Map shows the interstitial', (t) async {
+    // Real file IO runs outside the test's fake clock.
+    await t.runAsync(() async {
+      final p = ProgressCubit(store);
+      for (var n = 1; n <= 30; n++) {
+        p.levelWon(n, 3);
+      }
+      await p.close();
+      // Four counted wins already: this replay is the fifth.
+      await store.write('ads', {'wins': 4});
+    });
+    final ads = InstantAds();
+    t.view.physicalSize = const Size(412 * 3, 915 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await t.pumpWidget(
+      SnakesSlitherApp(store: store, levels: testLevels(), ads: ads, audio: AudioService(enabled: false)),
+    );
+    await t.pumpAndSettle();
+    GoRouter.of(t.element(find.byKey(AppKeys.homeScreen))).go('/play/12');
+    await t.pumpAndSettle();
+    final bloc = read<GameBloc>(t, AppKeys.gameplayScreen);
+    for (final id in bloc.state.level.solution) {
+      final a = bloc.state.attempt;
+      final s = a.play.sim.snakeIndex(id);
+      bloc.add(s >= 0 ? SnakeTapped(s) : ObstacleTapped(a.play.sim.mechIndex(id)));
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(AppKeys.completePopup), findsOneWidget);
+    await go(t, AppKeys.completeMap);
+    expect(ads.interstitials, 1);
+    expect(find.byKey(AppKeys.mapScreen), findsOneWidget);
   });
 
   testWidgets('Leaderboards show local stats from Home › Ranks', (t) async {

@@ -46,6 +46,9 @@ import '../ui/board/board_art.dart';
 import '../ui/widgets/art.dart';
 import '../ui/intro/jungle_dawn.dart';
 import '../ui/theme/tokens.dart';
+import '../services/review_service.dart';
+import '../state/review_cubit.dart';
+import '../state/update_cubit.dart';
 import 'router.dart';
 
 class SnakesSlitherApp extends StatefulWidget {
@@ -91,6 +94,9 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   final GoRouter _router = buildRouter();
   late final AudioService _audio = widget.audio ?? (AudioService()..init());
   late final Analytics _analytics = widget.analytics ?? Analytics(store: widget.store);
+
+  /// Kept here so a review written offline can be sent once Firebase starts.
+  late final ReviewCubit _review = ReviewCubit(widget.store, upload: ReviewService.upload)..onTrack = _analytics.log;
 
   // Consent inputs: "Share diagnostics" (Settings) and the age gate.
   bool _diagnostics = true;
@@ -194,6 +200,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       diagnostics: _diagnostics,
       analyticsOn: _diagnostics && _ageGateDone,
     );
+    unawaited(_review.retryPending());
     if (LeaderboardService.isSupported) {
       final p = ProgressCubit(widget.store).state;
       final streakDays = widget.store.read('streak')?['totalStreakDays'] as int? ?? 0;
@@ -267,6 +274,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   @override
   void dispose() {
+    _review.close();
     _stageBTimer?.cancel();
     _dayTimer?.cancel();
     _life.dispose();
@@ -298,6 +306,8 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
         BlocProvider(create: (_) => ProgressCubit(widget.store)),
         BlocProvider(create: (_) => WalletCubit(widget.store)..onTrack = _analytics.log),
         BlocProvider(create: (_) => SettingsCubit(widget.store)),
+        BlocProvider.value(value: _review),
+        BlocProvider(create: (_) => UpdateCubit()..onTrack = _analytics.log),
         BlocProvider(
           create: (_) => TutorialCubit(widget.store)..onStep = (s) => _analytics.log('ftue_step', {'step': s}),
         ),
