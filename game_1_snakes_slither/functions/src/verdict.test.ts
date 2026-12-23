@@ -2,9 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   TryLater,
-  appleHttpFailure,
-  appleTransaction,
-  appleTransactionId,
   googleProduct,
   googleSubscription,
   googleTokenGone,
@@ -50,25 +47,4 @@ test('only a dead Google token is final; a permission error is not', () => {
   assert.equal(googleTokenGone({ response: { status: 410 } }), true);
   assert.equal(googleTokenGone({ code: 401 }), false);
   assert.equal(googleTokenGone(new Error('network')), false);
-});
-
-test('wrong Apple credentials or an Apple outage never refuse a purchase', () => {
-  for (const s of [401, 429, 500]) assert.throws(() => appleHttpFailure(s), TryLater);
-  assert.equal(appleHttpFailure(404).valid, false);
-});
-
-test('Apple purchases: product, refund and expiry are checked', () => {
-  assert.equal(appleTransaction('coins_s', { productId: 'coins_s' }, now, false).valid, true);
-  assert.equal(appleTransaction('coins_xl', { productId: 'coins_s' }, now, false).valid, false);
-  assert.equal(appleTransaction('coins_s', { productId: 'coins_s', revocationDate: 1 }, now, false).valid, false);
-  assert.equal(appleTransaction('vip_monthly', { productId: 'vip_monthly', expiresDate: now + 1 }, now, true).valid, true);
-  assert.equal(appleTransaction('vip_monthly', { productId: 'vip_monthly', expiresDate: now - 1 }, now, true).valid, false);
-});
-
-test('the Apple transaction number is found, never made up', () => {
-  const jws = `h.${Buffer.from(JSON.stringify({ transactionId: '2000000123' })).toString('base64url')}.s`;
-  assert.equal(appleTransactionId('42', jws), '42');
-  assert.equal(appleTransactionId('coins_s:1766361600000', jws), '2000000123');
-  assert.equal(appleTransactionId(undefined, 'junk'), null);
-  assert.equal(appleTransactionId('../42', 'junk'), null);
 });

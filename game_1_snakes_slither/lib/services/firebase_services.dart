@@ -66,7 +66,6 @@ class FirebaseServices {
     try {
       await FirebaseAppCheck.instance.activate(
         providerAndroid: kDebugMode ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
-        providerApple: kDebugMode ? const AppleDebugProvider() : const AppleDeviceCheckProvider(),
       );
     } catch (e) {
       AppLogger.instance.warn('config', LogCodes.appCheckFailure, 'app check not activated', {'error': '$e'});

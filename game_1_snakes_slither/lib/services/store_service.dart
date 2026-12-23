@@ -58,7 +58,7 @@ class StorePurchase {
   /// Server verification data (purchase token / receipt).
   final String receipt;
 
-  /// "google_play" or "app_store".
+  /// "google_play" (or "fake" in tests).
   final String source;
   final Object? native;
 }
