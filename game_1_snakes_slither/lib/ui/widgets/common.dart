@@ -1,7 +1,9 @@
 // OWNER: UI agent. Shared pieces of the moss and stone look: buttons, cards,
 // pills, paper backgrounds and small motions. Values: design-system spec §7.
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../contracts/ui_feedback.dart';
@@ -74,27 +76,48 @@ class ShineSweep extends StatefulWidget {
 }
 
 class _ShineSweepState extends State<ShineSweep> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 6000));
+  // The band crosses in 2.1 s, then waits 3.9 s. Only the crossing runs the
+  // ticker; the wait is a plain timer, so an idle button costs no frames.
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
+  Timer? _wait;
+
+  bool get _off => AppMotion.reduced(context) || PipView.stillOnly;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (AppMotion.reduced(context)) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
+    if (_off) {
+      _stop();
+    } else if (!_c.isAnimating && _wait == null) {
+      _sweep();
     }
+  }
+
+  void _sweep() {
+    _wait = null;
+    if (!mounted) return;
+    _c.forward(from: 0).whenComplete(() {
+      if (mounted && !_off) _wait = Timer(const Duration(milliseconds: 3900), _sweep);
+    });
+  }
+
+  void _stop() {
+    _wait?.cancel();
+    _wait = null;
+    _c.stop();
+    _c.value = 1;
   }
 
   @override
   void dispose() {
+    _wait?.cancel();
     _c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (AppMotion.reduced(context)) return const SizedBox.shrink();
+    if (_off) return const SizedBox.shrink();
     return IgnorePointer(
       child: ClipRRect(
         borderRadius: widget.radius,
@@ -102,7 +125,7 @@ class _ShineSweepState extends State<ShineSweep> with SingleTickerProviderStateM
           builder: (_, box) => AnimatedBuilder(
             animation: _c,
             builder: (_, _) {
-              final t = Curves.easeInOut.transform((_c.value / .35).clamp(0, 1));
+              final t = Curves.easeInOut.transform(_c.value);
               final w = box.maxWidth * .4;
               return Stack(
                 children: [
@@ -290,7 +313,10 @@ class GameButton extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (shine && enabled && green) Positioned.fill(child: ShineSweep(radius: r)),
+                if (shine && enabled && green)
+                  Positioned.fill(
+                    child: RepaintBoundary(child: ShineSweep(radius: r)),
+                  ),
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: height * .3),
                   child: ConstrainedBox(
@@ -859,8 +885,12 @@ class Sparkles extends StatefulWidget {
   State<Sparkles> createState() => _SparklesState();
 }
 
-class _SparklesState extends State<Sparkles> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+class _SparklesState extends State<Sparkles> {
+  // A slow twinkle needs about 15 pictures a second, not one per screen
+  // refresh (60–120): a timer drives it instead of a ticker.
+  final _c = ValueNotifier<double>(0);
+  Timer? _timer;
+  final _clock = Stopwatch();
 
   bool get _off => AppMotion.reduced(context) || PipView.stillOnly;
 
@@ -868,14 +898,19 @@ class _SparklesState extends State<Sparkles> with SingleTickerProviderStateMixin
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_off) {
-      _c.stop();
-    } else if (!_c.isAnimating) {
-      _c.repeat();
+      _timer?.cancel();
+      _timer = null;
+    } else {
+      _clock.start();
+      _timer ??= Timer.periodic(const Duration(milliseconds: 66), (_) {
+        _c.value = (_clock.elapsedMilliseconds % 2600) / 2600;
+      });
     }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _c.dispose();
     super.dispose();
   }
@@ -887,7 +922,7 @@ class _SparklesState extends State<Sparkles> with SingleTickerProviderStateMixin
 
 class _SparklePainter extends CustomPainter {
   _SparklePainter(this.t, this.w) : super(repaint: t);
-  final Animation<double> t;
+  final ValueListenable<double> t;
   final double w;
   @override
   void paint(Canvas canvas, Size size) {
@@ -931,7 +966,7 @@ class _BobState extends State<Bob> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (AppMotion.reduced(context)) {
+    if (AppMotion.reduced(context) || PipView.stillOnly) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
@@ -944,10 +979,11 @@ class _BobState extends State<Bob> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  // The child is drawn once into its own layer; each frame only moves it.
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _c,
-    child: widget.child,
+    child: RepaintBoundary(child: widget.child),
     builder: (_, child) =>
         Transform.translate(offset: Offset(0, -widget.distance * Curves.easeInOut.transform(_c.value)), child: child),
   );

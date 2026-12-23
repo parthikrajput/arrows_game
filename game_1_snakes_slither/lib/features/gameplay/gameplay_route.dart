@@ -37,12 +37,7 @@ import '../meta/daily_route.dart';
 
 /// Loads a level and connects GameBloc to the gameplay screen and popups.
 class GameplayRoute extends StatelessWidget {
-  const GameplayRoute({
-    super.key,
-    required this.levelNumber,
-    this.customLevel,
-    this.isDaily = false,
-  });
+  const GameplayRoute({super.key, required this.levelNumber, this.customLevel, this.isDaily = false});
 
   final int levelNumber;
   final Level? customLevel;
@@ -95,10 +90,7 @@ class GameplayRoute extends StatelessWidget {
         boosterLevel: isDaily ? progress.state.nextLevel : null,
         parMovesForThreeStars: dailyState?.modifier == DailyModifier.parMoves,
       ),
-      child: _GameplayView(
-        isDaily: isDaily,
-        introType: isDaily ? null : repo.introducesMechanic(level.number),
-      ),
+      child: _GameplayView(isDaily: isDaily, introType: isDaily ? null : repo.introducesMechanic(level.number)),
     );
   }
 }
@@ -209,6 +201,10 @@ class _GameplayViewState extends State<_GameplayView> {
     return true;
   }
 
+  bool _richBackdrop(BuildContext context) =>
+      context.read<PerfSettings>().profile(batterySaver: context.read<SettingsCubit>().state.batterySaver).tier ==
+      DeviceTier.high;
+
   int _lastCueSeq = 0;
   GameStatus? _lastStatus;
 
@@ -304,11 +300,7 @@ class _GameplayViewState extends State<_GameplayView> {
           final perf = context.read<PerfSettings>();
           final r = _frames.stop();
           perf.levelFinished(r);
-          context.read<GameBloc>().tracker?.perf(
-            frames: r.frames,
-            jankRatio: r.jankRatio,
-            p95RasterUs: r.p95RasterUs,
-          );
+          context.read<GameBloc>().tracker?.perf(frames: r.frames, jankRatio: r.jankRatio, p95RasterUs: r.p95RasterUs);
         }
         if (s.status == GameStatus.won && s.result != null && !_winRecorded) {
           _winRecorded = true;
@@ -328,9 +320,7 @@ class _GameplayViewState extends State<_GameplayView> {
         final a = s.attempt;
         final popup = _popup(context, s, wallet, settings, progress, ads);
         final playing = s.status == GameStatus.playing || s.status == GameStatus.animating;
-        final tip = widget.isDaily || popup != null || !playing
-            ? null
-            : Tutorials.tipFor(s, tutorial);
+        final tip = widget.isDaily || popup != null || !playing ? null : Tutorials.tipFor(s, tutorial);
         final intro = widget.isDaily ? null : Tutorials.introFor(lv, widget.introType, tutorial);
         final focus = tip?.focus ?? TipFocus.none;
         return PopScope(
@@ -400,10 +390,15 @@ class _GameplayViewState extends State<_GameplayView> {
                 MechanicIntroCard(data: intro, onGotIt: () => context.read<TutorialCubit>().markSeen(intro.type)),
               ],
               if (popup != null) ...[
-                BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-                  child: const ModalBarrier(color: AppColors.scrim, dismissible: false),
-                ),
+                // A full-screen blur is redone every frame the popup animates, so
+                // only High tier phones (not on Battery Saver) get it.
+                if (_richBackdrop(context))
+                  BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                    child: const ModalBarrier(color: AppColors.scrim, dismissible: false),
+                  )
+                else
+                  const ModalBarrier(color: AppColors.scrim, dismissible: false),
                 popup,
               ],
             ],
@@ -500,7 +495,9 @@ class _GameplayViewState extends State<_GameplayView> {
           final cleared = paid?.streak;
           final nextDay = streakState.currentDay;
           final nextReward = StreakState.ladder[(nextDay - 1).clamp(0, 6)];
-          final nextBooster = nextReward.booster != null ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!)) : '';
+          final nextBooster = nextReward.booster != null
+              ? context.l10n.plusOneBooster(context.l10n.boosterName(nextReward.booster!))
+              : '';
           final tomorrowRewardText = context.l10n.tomorrowReward(nextBooster, nextReward.coins, nextDay);
 
           return DailyResultPopup(

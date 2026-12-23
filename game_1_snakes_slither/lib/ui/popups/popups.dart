@@ -594,12 +594,19 @@ class Confetti extends StatefulWidget {
 }
 
 class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
+  // One 5 s shower, then the animation stops instead of looping for as long
+  // as the popup stays open.
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!AppMotion.reduced(context) && !_c.isAnimating) _c.repeat();
+    if (_started || AppMotion.reduced(context) || PipView.stillOnly) return;
+    _started = true;
+    _c.forward().whenComplete(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -610,10 +617,12 @@ class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    if (AppMotion.reduced(context)) return const SizedBox.shrink();
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_c.value)),
+    if (AppMotion.reduced(context) || PipView.stillOnly || _c.isCompleted) return const SizedBox.shrink();
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_c.value)),
+      ),
     );
   }
 }

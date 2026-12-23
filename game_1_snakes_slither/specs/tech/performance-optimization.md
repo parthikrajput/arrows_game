@@ -136,3 +136,4 @@ All items initialized with status **"Not run"**:
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
+- 2026-12-23 | Heat fix: button shine runs its ticker only while the band moves (timer in between); Pip sparkles redraw 15 times a second on a timer; Bob moves a cached layer; confetti plays one 5 s shower instead of looping; shine, sparkles, bob and confetti are off on Low tier and Battery Saver; the full-screen popup blur over gameplay is High tier only. Idle Home and an idle board now schedule no frames | Lag and heat in long sessions | user
