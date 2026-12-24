@@ -46,6 +46,10 @@ class RemoteValues {
     // Comma-separated level numbers swapped for their pre-validated
     // alternates in phase_1_alt.json.gz ("" = none).
     'levelOverrides': '',
+    // Newest build on Google Play, and the oldest build still allowed to
+    // play (0 = no update popup / no forced update).
+    'latest_version_code': 0,
+    'min_version_code': 0,
   };
 
   static final Map<String, Object> _live = {};

@@ -54,6 +54,7 @@ class AppKeys {
   static const completePopup = Key('popup.complete');
   static const claimDouble = Key('popup.complete.double');
   static const next = Key('popup.complete.next');
+  static const completeMap = Key('popup.complete.map');
   static const miniShop = Key('popup.miniShop');
   static const giftBasket = Key('popup.gift');
   static const giftCollect = Key('popup.gift.collect');
@@ -95,6 +96,15 @@ class AppKeys {
   static const saverWatchAd = Key('popup.saver.ad');
   static const saverCoins = Key('popup.saver.coins');
   static const saverDecline = Key('popup.saver.decline');
+  static const reviewPopup = Key('popup.review');
+  static Key reviewStar(int n) => Key('popup.review.star.$n');
+  static const reviewComment = Key('popup.review.comment');
+  static const reviewSubmit = Key('popup.review.submit');
+  static const reviewNotNow = Key('popup.review.notNow');
+  static const reviewDone = Key('popup.review.done');
+  static const updatePopup = Key('popup.update');
+  static const updateNow = Key('popup.update.now');
+  static const updateLater = Key('popup.update.later');
   // Golden Slither Rush
   static const rushIntroDialog = Key('rush.intro');
   static const rushIntroStart = Key('rush.intro.start');

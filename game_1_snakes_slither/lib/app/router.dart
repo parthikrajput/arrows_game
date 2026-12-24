@@ -42,6 +42,9 @@ import '../ui/screens/phase_complete_screen.dart';
 import '../ui/screens/settings_screen.dart';
 import '../ui/screens/vip_screen.dart';
 import '../ui/theme/tokens.dart';
+import '../services/store_link.dart';
+import '../state/update_cubit.dart';
+import '../ui/popups/update_popup.dart';
 
 GoRouter buildRouter() => GoRouter(
   // First launch answers the neutral age question before anything else.
@@ -147,6 +150,28 @@ class _HomeRoute extends StatelessWidget {
       banner: ads.bannerFor(next) ? ads.service.banner() : null,
       bannerHeight: ads.bannerFor(next) ? AdsCubit.bannerReserve : 0,
     );
+    final update = context.watch<UpdateCubit>();
+    if (update.state.show) {
+      // A newer build comes before any offer; a forced one cannot be closed.
+      update.shown();
+      return PopScope(
+        canPop: !update.state.forced,
+        child: Stack(
+          children: [
+            home,
+            const ModalBarrier(color: AppColors.scrim, dismissible: false),
+            UpdatePopup(
+              forced: update.state.forced,
+              onUpdate: () {
+                update.updateTapped();
+                StoreLink.openListing();
+              },
+              onLater: update.later,
+            ),
+          ],
+        ),
+      );
+    }
     if (starter == null) return home;
     // Shown once after L15; the offer stays in Shop › Offers until it ends.
     return Stack(

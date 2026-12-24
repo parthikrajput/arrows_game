@@ -42,6 +42,8 @@ abstract final class LogCodes {
   // Leaderboard & remote config
   static const leaderboardAuthFailure = 'W-LB-AUTH';
   static const leaderboardSyncFailure = 'W-LB-001';
+  static const reviewUploadFailure = 'W-REV-001';
+  static const storeLinkFailure = 'W-UPD-001';
   static const remoteConfigBadValue = 'W-RC-001';
   static const remoteConfigFetchFailure = 'W-RC-002';
 

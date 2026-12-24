@@ -1706,4 +1706,73 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get cloudRestored => 'તમારું ક્લાઉડ સેવ લોડ થઈ ગયું છે.';
+
+  @override
+  String get reviewBadge => 'તમારો રિવ્યૂ';
+
+  @override
+  String get reviewTitle => 'Snakes Slither ગમે છે?';
+
+  @override
+  String get reviewBody =>
+      'તમને શું લાગે છે તે કહો. તમારો રિવ્યૂ ગેમને વધુ સારી બનાવવામાં મદદ કરે છે.';
+
+  @override
+  String get reviewTapStar => 'રેટિંગ આપવા તારા પર ટૅપ કરો';
+
+  @override
+  String get reviewRating1 => 'મને નથી ગમી';
+
+  @override
+  String get reviewRating2 => 'વધુ સારી થઈ શકે';
+
+  @override
+  String get reviewRating3 => 'ઠીક છે';
+
+  @override
+  String get reviewRating4 => 'મને ગમે છે';
+
+  @override
+  String get reviewRating5 => 'ખૂબ જ ગમે છે!';
+
+  @override
+  String get reviewCommentHint => 'વધુ કહો (ફરજિયાત નથી)';
+
+  @override
+  String get reviewSubmit => 'રિવ્યૂ મોકલો';
+
+  @override
+  String get reviewNotNow => 'હમણાં નહીં';
+
+  @override
+  String get reviewThanksTitle => 'આભાર!';
+
+  @override
+  String get reviewThanksBody =>
+      'તમારો રિવ્યૂ મોકલાઈ ગયો. Pip ખુશીથી નાચી રહ્યો છે.';
+
+  @override
+  String reviewStarLabel(int count) {
+    return '5 માંથી $count તારા';
+  }
+
+  @override
+  String get updateBadge => 'નવું અપડેટ';
+
+  @override
+  String get updateTitle => 'નવું અપડેટ આવી ગયું છે!';
+
+  @override
+  String get updateBody =>
+      'નવાં levels, સુધારા અને વધુ સરળ ગેમ માટે Snakes Slither અપડેટ કરો.';
+
+  @override
+  String get updateForcedBody =>
+      'આ version હવે ચાલી શકે તેમ નથી. આગળ રમવા માટે અપડેટ કરો.';
+
+  @override
+  String get updateNow => 'હમણાં અપડેટ કરો';
+
+  @override
+  String get updateLater => 'પછી';
 }

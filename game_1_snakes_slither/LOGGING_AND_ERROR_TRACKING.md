@@ -60,6 +60,8 @@
 | `iap` | `E-IAP-` | `E-IAP-001` purchase error, `E-IAP-002` verification fail, `E-IAP-003` pending > 24 h, `E-IAP-004` restore fail, `E-IAP-005` verifier URL missing |
 | `leaderboard` | `W-LB-` | `W-LB-AUTH` anonymous sign-in fail, `W-LB-001` leaderboard sync fail |
 | `account` | `W-ACCT-`, `I-ACCT-` | `W-ACCT-001` Play Games link fail, `W-ACCT-002` cloud save upload fail, `I-ACCT-003` cloud save restored |
+| `review` | `W-REV-` | `W-REV-001` game review upload fail (kept on device, sent on a later launch) |
+| `update` | `W-UPD-` | `W-UPD-001` Play Store page could not be opened from the update popup |
 | `config` | `W-RC-` | `W-RC-001` invalid Remote Config value, `W-RC-002` Remote Config fetch fail |
 | `startup` | `E-START-` | `E-START-001` fatal startup failure |
 | `net` | `W-NET-` | `W-NET-001` server time fetch fail, `W-NET-002` Remote Config fetch timeout |

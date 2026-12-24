@@ -17,6 +17,8 @@ import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
+import 'package:snakes_slither/ui/popups/review_popup.dart';
+import 'package:snakes_slither/ui/popups/update_popup.dart';
 import 'package:snakes_slither/ui/popups/tutorial_popups.dart';
 import 'package:snakes_slither/ui/screens/daily_screen.dart';
 import 'package:snakes_slither/ui/screens/gameplay_screen.dart';
@@ -297,6 +299,19 @@ void main() {
       onBack: nop,
     ),
     'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop),
+    'review': game(
+      12,
+      overlay: ReviewPopup(onSubmit: (_, _) {}, onNotNow: nop, onDone: nop),
+    ),
+    'review_rated': game(
+      12,
+      overlay: ReviewPopup(initialRating: 4, onSubmit: (_, _) {}, onNotNow: nop, onDone: nop),
+    ),
+    'review_thanks': game(
+      12,
+      overlay: ReviewPopup(initialRating: 4, initialSent: true, onSubmit: (_, _) {}, onNotNow: nop, onDone: nop),
+    ),
+
     'daily': DailyScreen(
       data: const DailyData(
         dayTitle: 'Day 3',
@@ -456,6 +471,16 @@ void main() {
       onClose: nop,
     ),
   };
+
+  for (final forced in [false, true]) {
+    shots[forced ? 'update_forced' : 'update'] = Stack(
+      children: [
+        shots['home']!,
+        const ModalBarrier(color: AppColors.scrim),
+        UpdatePopup(forced: forced, onUpdate: nop, onLater: nop),
+      ],
+    );
+  }
 
   for (final e in shots.entries) {
     testWidgets('screenshot ${e.key}', skip: _out == null, (t) async {
