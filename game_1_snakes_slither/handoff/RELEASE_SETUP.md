@@ -33,6 +33,17 @@ Without steps 1 and 4 the "Cloud save" row is hidden and nothing signs in. Playe
 4. Check the events in DebugView (spec "Acceptance").
 5. Optional: GA4 MCP so Claude can run reports (analytics prompt, Phase 5). It needs your Google login, so run it yourself.
 
+## 1c. Release signing (upload key)
+- Upload key: `%USERPROFILE%/keystores/snakes_slither_upload.jks` (alias `upload`, RSA 4096, valid 10,000 days). Its passwords are in `android/key.properties`, which git ignores. **Back up both files somewhere safe (password manager).** Losing them means asking Google for an upload key reset.
+- `android/app/build.gradle.kts` signs release builds with it whenever `android/key.properties` exists; otherwise it warns and uses the debug key, which Play rejects.
+- Upload key SHA-1 `6E:46:79:16:5E:84:3B:6F:F1:75:D5:4B:44:78:3A:7C:9F:76:1F:FD`. On the first upload, accept **Play App Signing**: Google re-signs installs with its own app signing key, whose SHA-1 must be in Firebase and in a Play Games Android credential (Play Console → Test and release → App integrity).
+- Play App Signing keys (Play Console → App signing), all registered in Firebase. Each SHA-1 needs a Play Games Android credential, or sign-in fails for Play Store installs:
+  - current app signing key: SHA-1 `24:49:22:83:A1:F0:B9:8E:62:89:22:2F:E2:43:40:E8:18:F6:7A:20`
+  - previous key: SHA-1 `E3:F4:B8:93:9D:44:97:CD:CD:2C:B5:50:A8:73:78:C8:71:A2:88:51`
+  - post-quantum key (beta): SHA-1 `40:D2:C9:3C:01:5B:D7:3B:21:2D:20:5E:A0:64:F7:31:24:85:B8:01`
+- Internal testing: release 1 (1.0.0) rolled out 2026-12-24; testers list "Snakes Slither internal".
+- Build: `flutter build appbundle --release`, then upload `build/app/outputs/bundle/release/app-release.aab`.
+
 ## 2. Build-time IDs (`--dart-define`)
 | Key | What |
 |---|---|
@@ -52,6 +63,9 @@ After editing `assets/levels/phase_1.json` (or `phase_1_alt.json`), run `dart ru
 
 ## 5. CI
 `.github/workflows/snakes_slither_ci.yml` runs the level validator, the engine tests on Linux, macOS and Windows (same generator hash), and the app's analyze and tests. To block merges, mark the `levels`, `engine` and `app` jobs as required in GitHub branch protection (QA-CI-02).
+
+## 5a. Play Console App content
+Privacy policy https://snakes-slither-0b391.web.app/privacy and deletion page https://snakes-slither-0b391.web.app/delete (source `hosting/privacy.html`, `hosting/delete.html`; `firebase deploy --only hosting`). The Data safety, Ads, Content rating and Target audience answers are in [PLAY_DATA_SAFETY.md](./PLAY_DATA_SAFETY.md).
 
 ## 6. Not code (owner)
 - E4: store name trademark/search check.
