@@ -58,7 +58,7 @@ footer a{color:#fbe9bc}
  <div class="wrap">
   <div style="padding-bottom:clamp(28px,4vw,56px)">
    <h1>Snakes Slither privacy policy</h1>
-   <p>Snakes Slither is a puzzle game you can play without an account. We collect only what we need to run the game, show ads, fix crashes and keep purchases safe. We never ask for your name, email, phone number or location.</p>
+   <p>Snakes Slither is a puzzle game you can play without an account. We collect only what we need to run the game, show ads, fix crashes and keep purchases safe. We never ask for your real name, email, phone number or GPS location.</p>
    <p class="meta">Effective 24 December 2026 · Applies to the Snakes Slither app on Android</p>
   </div>
   <svg viewBox="0 0 440 300" role="img" aria-label="A green snake on a stone puzzle board, guarded by a shield">
@@ -91,14 +91,14 @@ footer a{color:#fbe9bc}
 </header>
 
 <nav class="scroll" aria-label="Sections">
- <a href="#glance">At a glance</a><a href="#collect">What we collect</a><a href="#partners">Who we share with</a><a href="#children">Children</a><a href="#choices">Your choices</a><a href="#keep">Keeping and deleting</a><a href="#contact">Contact</a>
+ <a href="#glance">At a glance</a><a href="#collect">What we collect</a><a href="#partners">Who we share with</a><a href="#children">Children</a><a href="#choices">Your choices</a><a href="#keep">Keeping data</a><a href="#delete">Delete your data</a><a href="#contact">Contact</a>
 </nav>
 
 <section class="band" id="glance">
  <div class="wrap">
   <h2>At a glance</h2>
   <div class="glance">
-   <div><b>No account needed</b><p>You can play every level without signing in. We do not ask for your name, email, phone number, contacts, photos or location.</p></div>
+   <div><b>No account needed</b><p>You can play every level without signing in. We do not ask for your real name, email, phone number, contacts or photos, and never use your GPS location.</p></div>
    <div><b>Ads and analytics</b><p>The game shows ads from Google AdMob and uses Google Firebase to count how the game is played and to report crashes.</p></div>
    <div><b>Extra care under 13</b><p>Players under 13 get only non-personalised, family-safe ads, and never sign in or appear on the online leaderboard.</p></div>
    <div><b>You can turn it off</b><p>Switch off "Share diagnostics" in Settings to stop analytics and crash reports leaving your phone.</p></div>
@@ -116,11 +116,11 @@ footer a{color:#fbe9bc}
    <tbody>
     <tr><td>Gameplay events (levels started and finished, boosters used, purchases made), app version, device model, language, and a random app instance ID</td><td>While you play, if "Share diagnostics" is on</td><td>To understand how the game is played and improve difficulty and features</td><td>Google Firebase Analytics</td></tr>
     <tr><td>Crash reports: what the app was doing when it crashed, device model, Android version</td><td>When the app crashes, if "Share diagnostics" is on</td><td>To find and fix bugs</td><td>Google Firebase Crashlytics</td></tr>
-    <tr><td>Problem reports you choose to send from Settings, with a short technical log</td><td>Only when you tap send</td><td>To fix the problem you reported</td><td>Google Firebase</td></tr>
-    <tr><td>Advertising ID, IP address and basic device information</td><td>When an ad loads</td><td>To show ads, limit how often you see them, and stop ad fraud</td><td>Google AdMob</td></tr>
+    <tr><td>Problem reports you choose to send from Settings: a report ID, app version, phone type, highest level, language and the last lines of the game's technical log. You cannot type personal details into it</td><td>Only when you tap send, and only if "Share diagnostics" is on</td><td>To fix the problem you reported</td><td>Google Firebase Crashlytics</td></tr>
+    <tr><td>Advertising ID, IP address, approximate location worked out from the IP address (city or region, never GPS), basic device information, and how you interact with ads</td><td>When an ad loads</td><td>To show ads, measure them, limit how often you see them, and stop ad fraud</td><td>Google AdMob</td></tr>
     <tr><td>Purchase details: product, order ID and purchase token. Never your card or bank details</td><td>When you buy coins, a pack or VIP</td><td>To check the purchase is real with Google Play before giving you the item</td><td>Google Play Billing and our server on Google Cloud (Firebase)</td></tr>
     <tr><td>A random player ID, an automatically made player name, snake colour, highest level, total stars and streak days</td><td>Players aged 13 and over, when the online leaderboard syncs</td><td>To show the online leaderboard</td><td>Google Firebase Authentication (anonymous) and Cloud Firestore</td></tr>
-    <tr><td>Your saved progress (levels, stars, coins and settings) linked to your Google Play Games account</td><td>Only if you turn on cloud save and sign in with Play Games</td><td>To restore your progress on a new phone</td><td>Google Play Games Services and Cloud Firestore</td></tr>
+    <tr><td>Your saved progress (levels, stars, coins and settings), your Google Play Games player ID and your Play Games gamer name (a nickname you chose in Play Games)</td><td>Only if you turn on cloud save and sign in with Play Games</td><td>To restore your progress on a new phone</td><td>Google Play Games Services and Cloud Firestore</td></tr>
     <tr><td>Scores and achievements</td><td>Only if you sign in to Google Play Games</td><td>To show Play Games leaderboards and achievements</td><td>Google Play Games Services</td></tr>
     <tr><td>An app integrity check from your device</td><td>When the app talks to our server</td><td>To make sure requests come from the real app, not a copy or a cheat tool</td><td>Firebase App Check with Google Play Integrity</td></tr>
     <tr><td>A random app instance ID</td><td>When the game starts</td><td>To fetch game settings such as event dates and difficulty tuning</td><td>Firebase Remote Config</td></tr>
@@ -130,7 +130,7 @@ footer a{color:#fbe9bc}
   <h3>Age check</h3>
   <p>On first launch the game asks for your birth year. It is used on your phone to decide whether you are under 13. Only that yes-or-no answer is saved, on your phone. Your birth year is never stored or sent.</p>
   <h3>What we never collect</h3>
-  <p>Your name, email address, phone number, precise or approximate location, contacts, photos, files, microphone, camera, or messages. The game has no chat and no way for players to talk to each other.</p>
+  <p>Your real name, email address, phone number, precise (GPS) location, contacts, photos, files, microphone, camera, or messages. The game has no chat and no way for players to talk to each other.</p>
  </div>
 </section>
 
@@ -177,13 +177,26 @@ footer a{color:#fbe9bc}
 
 <section class="band" id="keep">
  <div class="wrap">
-  <h2>Keeping and deleting your data</h2>
+  <h2>How long we keep data</h2>
   <ul>
    <li>Game progress on your phone is deleted when you uninstall the game.</li>
    <li>Firebase Analytics data is kept for no more than 14 months, then deleted automatically. Crash reports are kept for up to 90 days.</li>
-   <li>Leaderboard entries and cloud saves are kept while you play. Contact us, and we will delete them.</li>
+   <li>Leaderboard entries and cloud saves are kept while you play, until you ask us to delete them.</li>
    <li>Purchase records are kept as long as the law requires for tax and accounting.</li>
   </ul>
+ </div>
+</section>
+
+<section class="band" id="delete">
+ <div class="wrap">
+  <h2>Deleting your account and data</h2>
+  <p>You never need an account to play. If you are 13 or over and signed in with Google Play Games for cloud save, or your scores appear on the online leaderboard, the game keeps a small record for you on our server. To delete it:</p>
+  <ol>
+   <li>Follow the steps on our <a href="https://snakes-slither-0b391.web.app/delete">delete your account and data</a> page, or email <a href="mailto:parthikbb@gmail.com?subject=Snakes%20Slither%20data%20deletion">parthikbb@gmail.com</a> with the subject "Snakes Slither data deletion".</li>
+   <li>Include your Google Play Games player name, or the name shown for you on the game's leaderboard.</li>
+   <li>We delete your cloud save, your leaderboard entry and your player ID, then reply to confirm.</li>
+  </ol>
+  <p>Purchase records may be kept where the law requires it, for tax and accounting. Analytics and crash data are not linked to your name and are deleted automatically, as described above. Uninstalling the game deletes everything saved on your phone.</p>
  </div>
 </section>
 
