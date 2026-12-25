@@ -38,6 +38,11 @@ import 'package:snakes_slither/ui/theme/tokens.dart';
 final _out = Platform.environment['UI_SHOTS'];
 final _w = double.tryParse(Platform.environment['UI_SHOTS_WIDTH'] ?? '') ?? 390;
 
+/// UI_SHOTS_HEIGHT and UI_SHOTS_DPR set the screen height and sharpness, e.g. for
+/// tablet-sized or full-resolution store screenshots.
+final _h = double.tryParse(Platform.environment['UI_SHOTS_HEIGHT'] ?? '') ?? 844;
+final _dpr = double.tryParse(Platform.environment['UI_SHOTS_DPR'] ?? '') ?? 2;
+
 /// UI_SHOTS_LOCALE=gu (or hi) renders the screens in that language.
 final _locale = Locale(Platform.environment['UI_SHOTS_LOCALE'] ?? 'en');
 
@@ -484,9 +489,9 @@ void main() {
 
   for (final e in shots.entries) {
     testWidgets('screenshot ${e.key}', skip: _out == null, (t) async {
-      t.view.physicalSize = Size(_w * 2, 844 * 2);
-      t.view.devicePixelRatio = 2;
-      t.view.padding = const FakeViewPadding(top: 47 * 2, bottom: 34 * 2);
+      t.view.physicalSize = Size(_w * _dpr, _h * _dpr);
+      t.view.devicePixelRatio = _dpr;
+      t.view.padding = FakeViewPadding(top: 47 * _dpr, bottom: 34 * _dpr);
       addTearDown(t.view.reset);
       t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -519,7 +524,7 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await t.runAsync(() async {
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final img = await boundary.toImage(pixelRatio: 2);
+        final img = await boundary.toImage(pixelRatio: _dpr);
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
         Directory(_out!).createSync(recursive: true);
         File('$_out/${e.key}.png').writeAsBytesSync(png!.buffer.asUint8List());
