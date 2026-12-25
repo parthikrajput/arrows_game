@@ -4,4 +4,4 @@ const appVersion = '1.0.0';
 
 /// Build number (the part after `+` in pubspec.yaml, Android's versionCode).
 /// The update popup compares it with the newest build in Remote Config.
-const appBuild = 1;
+const appBuild = 2;
