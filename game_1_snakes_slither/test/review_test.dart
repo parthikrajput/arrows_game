@@ -20,7 +20,7 @@ void main() {
   }
 
   test('first asks after 5 levels played', () {
-    final c = ReviewCubit(store);
+    final c = ReviewCubit(store, allowed: () => true);
     play(c, 4);
     expect(c.state.due, isFalse);
     play(c, 1);
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('closing without a review asks again every 10 more levels', () {
-    final c = ReviewCubit(store);
+    final c = ReviewCubit(store, allowed: () => true);
     play(c, 5);
     c.dismissed();
     expect(c.state.due, isFalse);
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('a late close counts from where the player is', () {
-    final c = ReviewCubit(store);
+    final c = ReviewCubit(store, allowed: () => true);
     play(c, 7); // popup was due at 5 but first shown now
     c.dismissed();
     play(c, 9);
@@ -52,7 +52,7 @@ void main() {
   });
 
   test('after a review is sent it is never asked again', () async {
-    final c = ReviewCubit(store);
+    final c = ReviewCubit(store, allowed: () => true);
     play(c, 5);
     await c.submit(rating: 4, comment: '  Fun!  ', level: 5, locale: 'en');
     expect(c.state.submitted, isTrue);
@@ -63,16 +63,16 @@ void main() {
   });
 
   test('state survives a restart', () async {
-    final c = ReviewCubit(store);
+    final c = ReviewCubit(store, allowed: () => true);
     play(c, 6);
     c.dismissed();
     await c.close();
-    final again = ReviewCubit(store);
+    final again = ReviewCubit(store, allowed: () => true);
     expect(again.state.levelsPlayed, 6);
     expect(again.state.nextPromptAt, 16);
     await again.submit(rating: 5, comment: '', level: 6, locale: 'gu');
     await again.close();
-    expect(ReviewCubit(store).state.submitted, isTrue);
+    expect(ReviewCubit(store, allowed: () => true).state.submitted, isTrue);
   });
 
   test('an offline review is kept and sent on a later launch', () async {
@@ -84,7 +84,7 @@ void main() {
       return true;
     }
 
-    final c = ReviewCubit(store, upload: upload);
+    final c = ReviewCubit(store, allowed: () => true, upload: upload);
     play(c, 5);
     await c.submit(rating: 9, comment: 'x' * 900, level: 5, locale: 'hi');
     expect(c.state.pending, isNotNull);
@@ -93,7 +93,7 @@ void main() {
     await c.close();
 
     online = true;
-    final later = ReviewCubit(store, upload: upload);
+    final later = ReviewCubit(store, allowed: () => true, upload: upload);
     expect(later.state.pending, isNotNull);
     await later.retryPending();
     expect(sent, hasLength(1));
@@ -102,9 +102,46 @@ void main() {
     expect(later.state.submitted, isTrue);
   });
 
+  test('a child is never asked and nothing is sent', () async {
+    final sent = <ReviewDraft>[];
+    final c = ReviewCubit(
+      store,
+      allowed: () => false,
+      upload: (d) async {
+        sent.add(d);
+        return true;
+      },
+    );
+    play(c, 5);
+    expect(c.state.due, isTrue);
+    expect(c.due, isFalse);
+    await c.submit(rating: 5, comment: 'my name is', level: 5, locale: 'en');
+    expect((sent.length, c.state.pending, c.state.submitted), (0, null, false));
+  });
+
+  test("a child's review waiting from an older version is dropped, not sent", () async {
+    final old = ReviewCubit(store, allowed: () => true, upload: (_) async => false);
+    await old.submit(rating: 5, comment: 'my name is', level: 5, locale: 'en');
+    expect(old.state.pending, isNotNull);
+    await old.close();
+
+    var calls = 0;
+    final c = ReviewCubit(
+      store,
+      allowed: () => false,
+      upload: (_) async {
+        calls++;
+        return true;
+      },
+    );
+    await c.retryPending();
+    expect((calls, c.state.pending), (0, null));
+    expect(store.read('review')?['pending'], isNull);
+  });
+
   test('analytics: shown, dismiss, submit', () async {
     final events = <String>[];
-    final c = ReviewCubit(store)..onTrack = (name, _) => events.add(name);
+    final c = ReviewCubit(store, allowed: () => true)..onTrack = (name, _) => events.add(name);
     play(c, 5);
     c.shown();
     c.dismissed();

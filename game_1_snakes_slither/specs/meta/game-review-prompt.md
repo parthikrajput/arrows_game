@@ -17,6 +17,7 @@ Let players rate the game (1–5 stars) and leave an optional note, asking at a 
   - First time: when 5 map levels have been played (won; replays count, the Daily Puzzle does not).
   - Closed without a review (Not now or the back button): it opens again after 10 more levels (5, 15, 25 …, counted from where the player closed it).
   - A review was sent: it never opens again.
+  - Under 13 (or age question not answered): it never opens. A review is free text stored under an online id, which children must not have. A child's review still waiting from an older version is deleted, not sent.
 - **What it holds:** title, 5 tappable stars with a word for the chosen rating, an optional note (500 characters), Send review (enabled once a star is chosen), Not now. After sending, a thank-you card with Continue.
 - **Ads:** the interstitial check is skipped on the break where the review popup was shown, so a player never gets the popup and an ad back to back.
 - **Where reviews go:** Firestore `reviews/{uid}` (anonymous Firebase sign-in, one document per player). Fields: rating, comment, level, levelsPlayed, locale, appVersion, platform, createdAt. Players cannot read reviews; they are read in the Firebase console.
@@ -49,3 +50,4 @@ Let players rate the game (1–5 stars) and leave an optional note, asking at a 
 
 ## Change Request History
 - 2026-12-23 | Created and implemented: review popup after 5 levels, again every 10 levels after Not now, never after a review | New feature | Product owner
+- 2026-12-26 | Players under 13 are never asked and nothing of theirs is sent; reviews added to the privacy page, the deletion page and the Data safety answers | Children's privacy (Play Families policy) | Product owner

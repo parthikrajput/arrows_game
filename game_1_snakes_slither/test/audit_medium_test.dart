@@ -308,7 +308,7 @@ void main() {
       expect(wallet.state.coins, coins + 350, reason: 'the paid pack still arrives');
 
       await store.write('review', {'levelsPlayed': 4, 'nextPromptAt': 'x'});
-      expect((ReviewCubit(store).state.levelsPlayed, ReviewCubit(store).state.nextPromptAt), (4, 5));
+      expect((ReviewCubit(store, allowed: () => true).state.levelsPlayed, ReviewCubit(store, allowed: () => true).state.nextPromptAt), (4, 5));
     });
 
     test('a damaged age answer is asked again, never read as an adult', () async {

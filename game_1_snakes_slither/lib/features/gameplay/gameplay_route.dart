@@ -188,7 +188,7 @@ class _GameplayViewState extends State<_GameplayView> {
   /// more until one is sent). True when the popup was shown.
   Future<bool> _maybeAskReview(BuildContext context, int level) async {
     final review = context.read<ReviewCubit>();
-    if (!review.state.due) return false;
+    if (!review.due) return false;
     review.shown();
     final locale = Localizations.localeOf(context).toLanguageTag();
     var sent = false;

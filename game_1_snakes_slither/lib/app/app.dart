@@ -115,7 +115,11 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   late final Analytics _analytics = widget.analytics ?? Analytics(store: widget.store);
 
   /// Kept here so a review written offline can be sent once Firebase starts.
-  late final ReviewCubit _review = ReviewCubit(widget.store, upload: ReviewService.upload)..onTrack = _analytics.log;
+  late final ReviewCubit _review = ReviewCubit(
+    widget.store,
+    allowed: () => _ranksAllowed,
+    upload: ReviewService.upload,
+  )..onTrack = _analytics.log;
 
   // Consent inputs: "Share diagnostics" (Settings) and the age gate.
   bool _diagnostics = true;

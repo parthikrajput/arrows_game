@@ -1,5 +1,5 @@
 # Play Console: Data safety, Ads and App content answers
-What to enter in Play Console → App content for Snakes Slither, worked out from the app code (2026-12-24).
+What to enter in Play Console → App content for Snakes Slither, worked out from the app code (2026-12-26).
 
 Related docs: [RELEASE_SETUP.md](./RELEASE_SETUP.md) · [Privacy policy page](../hosting/privacy.html) · [Deletion page](../hosting/delete.html)
 
@@ -32,8 +32,9 @@ Contains ads: **Yes** (Google AdMob; banner, interstitial, rewarded).
 | Financial info → Purchase history | Yes | No | Optional | App functionality | Product + purchase token sent to the `verifyPurchase` function |
 | Location → Approximate location | Yes | Yes | Required | Advertising or marketing, Analytics, Fraud prevention | IP-based, by the AdMob SDK |
 | App activity → App interactions | Yes | Yes | Required | Analytics, Advertising or marketing, Fraud prevention | Firebase Analytics events; AdMob ad interactions |
-| App activity → Other actions | Yes | No | Optional | App functionality | Game progress in the cloud save and Ranks entry |
-| App info and performance → Crash logs | Yes | No | Optional | Analytics | Crashlytics ("Share diagnostics" toggle) |
+| App activity → Other actions | Yes | No | Optional | App functionality | Game progress in the cloud save and Ranks entry; review stars |
+| App activity → Other user-generated content | Yes | No | Optional | App functionality, Analytics | Note typed in the game review popup (13+), Firestore `reviews/{uid}` |
+| App info and performance → Crash logs | Yes | Yes | Required | Analytics, Advertising or marketing, Fraud prevention | Crashlytics ("Share diagnostics" toggle); the AdMob SDK also collects crash logs, per Google's disclosure page |
 | App info and performance → Diagnostics | Yes | Yes | Required | Analytics, Advertising or marketing, Fraud prevention | Crashlytics logs, "Report a problem"; AdMob SDK performance data (not covered by "Share diagnostics") |
 | Device or other IDs | Yes | Yes | Required | Advertising or marketing, Analytics, Fraud prevention, App functionality | Advertising ID (AdMob, 13+ with consent), Firebase installation and app instance IDs, App Check |
 
@@ -47,6 +48,6 @@ Advertising ID declaration: Yes; Advertising or marketing, Analytics (ad measure
 | Privacy policy | https://snakes-slither-0b391.web.app/privacy |
 | Ads | Yes |
 | App access (sign-in details) | All features are available without special access: no login needed (Play Games sign-in is optional) |
-| Target audience | Mixed audience per the docs (10–50): include under-13 and 13+ age groups. The game shows a neutral age gate first. The owner completes the children's privacy certification. |
+| Target audience | Mixed audience per the docs (10–50): tick 9-12, 13-15, 16-17 and 18+ (the privacy page says ages 10 and up). The game shows a neutral age gate first. The owner completes the children's privacy certification. |
 | Government apps / Financial features / Health | No / None / No |
-| Content rating questionnaire | Category Game. No violence, fear, sexual content, drugs, gambling with real money or crude humour. Users can't chat or share content (Ranks show generated names only). Contains ads and in-app purchases (digital). The Lucky Spin awards in-game items only, can't be bought with money and shows its odds. |
+| Content rating questionnaire | Category Game. No violence, fear, sexual content, drugs, gambling with real money or crude humour. Users can't chat or share content (Ranks show generated names only; game reviews go to the developer only). Contains ads and in-app purchases (digital). The Lucky Spin awards in-game items only, can't be bought with money and shows its odds. |

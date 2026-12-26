@@ -122,6 +122,19 @@ void main() {
     expect((s.levelsPlayed, s.nextPromptAt, s.submitted), (5, 15, false));
   });
 
+  testWidgets('5th level: a player under 13 is never asked for a review', (t) async {
+    await t.runAsync(() async {
+      await store.write('compliance', {'ageGateDone': true, 'underAge': true});
+      await store.write('review', {'levelsPlayed': 4, 'nextPromptAt': 5, 'submitted': false});
+    });
+    await boot(t);
+    await clearL1(t);
+    await go(t, AppKeys.next);
+    expect(find.byKey(AppKeys.reviewPopup), findsNothing);
+    expect(read<GameBloc>(t, AppKeys.gameplayScreen).state.level.number, 2);
+    expect(read<ReviewCubit>(t, AppKeys.gameplayScreen).state.levelsPlayed, 5);
+  });
+
   testWidgets('review sent from the popup is never asked again', (t) async {
     // Real file IO: it must run outside the test's fake clock.
     await t.runAsync(() => store.write('review', {'levelsPlayed': 4, 'nextPromptAt': 5, 'submitted': false}));

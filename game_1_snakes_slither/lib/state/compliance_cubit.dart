@@ -13,8 +13,9 @@ class ComplianceState extends Equatable {
   /// personalisation in analytics.
   final bool underAge;
 
-  /// The online Ranks list needs a lasting account id. Children get none
-  /// (Families policy), and nobody does before answering the age question.
+  /// The online Ranks list, cloud save and reviews need a lasting account id.
+  /// Children get none (Families policy), and nobody does before answering
+  /// the age question.
   bool get onlineRanksAllowed => ageGateDone && !underAge;
 
   @override
