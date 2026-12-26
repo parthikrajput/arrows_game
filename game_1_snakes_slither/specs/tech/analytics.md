@@ -87,21 +87,22 @@ Common context on gameplay events: `level_id`, `tier`, `slot` (text; numbered le
 | revive | type T (ad, coins) | bloc revive handlers |
 | booster_use | booster T, moves N | bloc booster handlers |
 | booster_out | booster T, choice T (single, pack, dismiss), can_afford T | gameplay_route mini shop |
-| hint_fail | — | bloc `_onHintFound` |
+| hint_fail | — | bloc `_giveHint` |
+| softlock | moves N | bloc `_onWayFound` (Stuck sheet) |
 | gift_open / chest_open | coins N | bloc `_win` |
 | level_perf | frames N, jank_pct N, p95_raster_ms N (device tier = user property) | gameplay_route on win/fail |
 | coins_earn | source T, amount N, balance N | `WalletCubit.earn` |
 | coins_spend | sink T, item T, amount N, balance N | `WalletCubit.spend` |
 | not_enough_coins | sink T, item T, need N, have N | `WalletCubit.spend` |
 | ad_offer | placement T, ready T | `AdsCubit.offered` (revive, win_2x, shop_free_coins, wheel_extra_spin, streak_saver) |
-| ad_show | format T, placement T, earned T (rewarded) / level ctx (interstitial) | `AdsCubit` |
+| ad_show | format T, placement T, earned T (rewarded) / level ctx (interstitial, sent only when the ad really showed) | `AdsCubit` |
 | ad_fail | format T, placement T, code T | `AdsCubit` / AdMob callbacks |
 | ad_revenue | format T, placement T, ad_value N, ad_currency T | AdMob paid event via `AdsCubit` |
 | iap_start | product T, source T | `IapCubit.buy` |
 | iap_fail | product T, reason T, source T | `IapCubit` |
 | purchase (standard) | value N, currency T, transaction_id T, product T, source T | `IapCubit._grant` |
 | iap_purchase | product T, restored T | `IapCubit._grant` |
-| rush_end | level ctx, cleared N, total N, coins N, full_clear T, skipped T | `RushCubit._finish` |
+| rush_end | level ctx, cleared N, total N, coins N, full_clear T, skipped T (also sent for Skip on the intro) | `RushCubit._finish` |
 | spin_result | segment T, prize T, via T | `WheelCubit._grant` |
 | streak_update | day N, total_days N, trophy T | `StreakCubit.onDailyCompleted` |
 | streak_saver | via T (ad, coins, decline), day N | `StreakCubit` |
@@ -196,3 +197,4 @@ Automated: test/analytics_test.dart (context conversion, slot/tier vs level file
 ## Change Request History
 - 2026-11-05 | Created from the analytics starter prompt, adapted to Snakes Slither | Product analytics setup | user
 - 2026-12-22 | Early events no longer lost for returning players (audit B2) | Firebase audit | user
+- 2026-12-25 | `ad_show` counted interstitials that never showed; Rush skipped on the intro sent no `rush_end` (audit L1, L4) | Code audit | user

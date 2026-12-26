@@ -84,7 +84,7 @@ Implement the wallet, shop, boosters, ads, and IAP services:
   - Starter Pack (One-time): ₹79 for 800 coins + 3 Hint + 2 Hammer + 2 Shield. Offered for 48 hours after clearing L15.
   - VIP No-Ads Pass: ₹20/month auto-renewing subscription. Removes all banner and interstitial ads while active. Rewarded ads remain optional.
 - Server-side receipt validation via Firebase Cloud Function `verifyPurchase`.
-- "Restore purchases" button in Settings and Shop footer restores VIP and Starter Pack.
+- "Restore purchases" button in Settings and Shop footer restores VIP. A Starter Pack that was already delivered is marked as bought but its coins and boosters are not paid again; one that was paid for but never delivered is paid out.
 
 ### 6. Ad Integration & Policies (AdMob)
 - **Interstitial Ads:**
@@ -106,6 +106,7 @@ Implement the wallet, shop, boosters, ads, and IAP services:
 
 ### 7. Compliance & Neutral Age Gate
 - First launch presents neutral birth year picker.
+- Only the birth year is asked, so a player who turns 13 this year may still be 12. They are treated as under 13 until the next calendar year (`ComplianceCubit.submitBirthYear`).
 - If under 13: `tagForChildDirectedTreatment: true`, non-personalized ads, max ad content rating G, analytics ad personalization disabled. Google Play Families policy certified.
 - UMP consent form presented in EEA/UK regions prior to loading ads.
 
@@ -136,3 +137,4 @@ Implement the wallet, shop, boosters, ads, and IAP services:
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-22 | Paid purchases could be lost, paid twice or never delivered; purchase flow made safe (see Implementation Notes). An unverified purchase is no longer confirmed at the store first, so Google refunds it after 3 days if it can't be delivered | Audit findings | user
+- 2026-12-25 | Buying from the in-level mini shop uses the booster right away; Back closes the mini shop (audit L5, L6). Age gate wording made exact (audit L2) | Code audit | user

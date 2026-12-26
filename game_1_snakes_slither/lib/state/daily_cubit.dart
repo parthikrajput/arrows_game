@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../services/time_guard.dart';
 import 'economy.dart';
 import 'progress_cubit.dart';
@@ -33,6 +34,7 @@ class DailyState extends Equatable {
     this.initialHearts = 3,
     this.adReviveUsed = false,
     this.timeLocked = false,
+    this.ruleLevel = 0,
   });
 
   final String dayKey;
@@ -47,6 +49,10 @@ class DailyState extends Equatable {
   /// The device clock was moved back: no Daily rewards until it is right.
   final bool timeLocked;
 
+  /// Highest cleared level when today's Daily was first seen. Today's rule
+  /// and board are chosen from it, so more progress can't change them.
+  final int ruleLevel;
+
   DailyState copyWith({
     String? dayKey,
     DailyModifier? modifier,
@@ -55,6 +61,7 @@ class DailyState extends Equatable {
     int? initialHearts,
     bool? adReviveUsed,
     bool? timeLocked,
+    int? ruleLevel,
   }) =>
       DailyState(
         dayKey: dayKey ?? this.dayKey,
@@ -64,10 +71,11 @@ class DailyState extends Equatable {
         initialHearts: initialHearts ?? this.initialHearts,
         adReviveUsed: adReviveUsed ?? this.adReviveUsed,
         timeLocked: timeLocked ?? this.timeLocked,
+        ruleLevel: ruleLevel ?? this.ruleLevel,
       );
 
   @override
-  List<Object?> get props => [dayKey, modifier, completed, unlocked, initialHearts, adReviveUsed, timeLocked];
+  List<Object?> get props => [dayKey, modifier, completed, unlocked, initialHearts, adReviveUsed, timeLocked, ruleLevel];
 }
 
 /// What clearing today's Daily paid.
@@ -83,7 +91,8 @@ class DailyPayout {
 class DailyCubit extends Cubit<DailyState> {
   DailyCubit(this._store, this._time, this._progress, this._wallet, this._streak)
       : super(_load(_store, _time, _progress)) {
-    // Clearing L15 (or a later modifier level) takes effect right away.
+    _lockRule();
+    // Clearing L15 takes effect right away.
     _progressSub = _progress.stream.listen((_) => refresh());
   }
 
@@ -99,10 +108,12 @@ class DailyCubit extends Cubit<DailyState> {
   static DailyState _load(SaveStore s, TimeGuard t, ProgressCubit p) {
     final j = s.read(_key) ?? const {};
     final dayKey = t.dayKey();
-    final completed = (j['completedDayKey'] as String? ?? '') == dayKey;
+    final completed = (j.stringAt('completedDayKey') ?? '') == dayKey;
     final unlocked = p.state.highestCleared >= unlockAfterLevel;
 
-    final modifier = _determineModifier(t.clock.now(), p.state.highestCleared);
+    final locked = unlocked && j.stringAt('ruleDayKey') == dayKey ? j.intAt('ruleLevel') : null;
+    final ruleLevel = locked ?? p.state.highestCleared;
+    final modifier = _determineModifier(t.now(), ruleLevel);
     final hearts = modifier == DailyModifier.oneHeart ? 1 : 3;
 
     return DailyState(
@@ -111,8 +122,9 @@ class DailyCubit extends Cubit<DailyState> {
       completed: completed,
       unlocked: unlocked,
       initialHearts: hearts,
-      adReviveUsed: (j['adReviveDayKey'] as String? ?? '') == dayKey,
+      adReviveUsed: (j.stringAt('adReviveDayKey') ?? '') == dayKey,
       timeLocked: t.isTimeTravel,
+      ruleLevel: ruleLevel,
     );
   }
 
@@ -137,11 +149,28 @@ class DailyCubit extends Cubit<DailyState> {
     }
   }
 
-  void _persist(DailyState s) {
+  /// Modifier of another local [date] at the current progress (today keeps
+  /// the rule it already has).
+  DailyModifier modifierFor(DateTime date) => _determineModifier(
+    date,
+    TimeGuard.keyOf(date) == state.dayKey ? state.ruleLevel : _progress.state.highestCleared,
+  );
+
+  void _persist({String? completedDayKey, String? adReviveDayKey}) {
+    final j = _store.read(_key) ?? const {};
     _store.write(_key, {
-      'completedDayKey': s.completed ? s.dayKey : '',
-      'adReviveDayKey': s.adReviveUsed ? s.dayKey : '',
+      ...j,
+      'completedDayKey': completedDayKey ?? j.stringAt('completedDayKey') ?? '',
+      'adReviveDayKey': adReviveDayKey ?? j.stringAt('adReviveDayKey') ?? '',
     });
+  }
+
+  /// Fixes today's rule and board the first time the open Daily is seen.
+  void _lockRule() {
+    if (!state.unlocked || state.timeLocked) return;
+    final j = _store.read(_key) ?? const {};
+    if (j.stringAt('ruleDayKey') == state.dayKey && j.intAt('ruleLevel') != null) return;
+    _store.write(_key, {...j, 'ruleDayKey': state.dayKey, 'ruleLevel': state.ruleLevel});
   }
 
   /// Re-reads the day, unlock and clock lock. Called when progress changes,
@@ -150,33 +179,41 @@ class DailyCubit extends Cubit<DailyState> {
     if (isClosed) return;
     final next = _load(_store, _time, _progress);
     if (next != state) emit(next);
+    _lockRule();
   }
 
   /// Kept for callers that only care about the L15 unlock.
   void checkUnlock() => refresh();
 
-  void markAdRevive() {
-    final next = state.copyWith(adReviveUsed: true);
-    emit(next);
-    _persist(next);
+  /// The Daily of [day] (default today) used its one ad revive. A board
+  /// opened before midnight keeps its own day.
+  void markAdRevive({String? day}) {
+    final key = day ?? state.dayKey;
+    _persist(adReviveDayKey: key);
+    if (key == state.dayKey) emit(state.copyWith(adReviveUsed: true));
   }
 
-  /// Marks today's Daily done, pays the daily coins and advances the streak.
+  bool reviveUsedOn(String day) => _store.read(_key)?['adReviveDayKey'] == day;
+
+  /// Marks the Daily of [day] done (the day its board was opened, default
+  /// today: a win after midnight leaves the new day's Daily open), pays the daily coins and advances the streak.
   /// Returns what was paid, or null when nothing was. Pays nothing while the
   /// device clock has been moved back, so changing the date can't replay a
   /// Daily for its rewards.
-  DailyPayout? completeDaily() {
+  DailyPayout? completeDaily({String? day}) {
     _time.observe();
     refresh();
-    if (state.timeLocked || state.completed) return null;
+    final key = day ?? state.dayKey;
+    final last = _store.read(_key)?.stringAt('completedDayKey') ?? '';
+    // Day keys sort by date. Each day pays once, and never an older one later.
+    if (state.timeLocked || last.compareTo(key) >= 0) return null;
 
     final coins = Economy.dailyClearCoins;
     _wallet.earn(coins, source: 'daily');
-    final streak = _streak.onDailyCompleted();
+    final streak = _streak.onDailyCompleted(day: key);
 
-    final next = state.copyWith(completed: true);
-    emit(next);
-    _persist(next);
+    _persist(completedDayKey: key);
+    if (key == state.dayKey) emit(state.copyWith(completed: true));
     return DailyPayout(clearCoins: coins, streak: streak);
   }
 

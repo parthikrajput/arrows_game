@@ -2,9 +2,11 @@ import 'dart:isolate';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:puzzle_core/full_rules.dart' show St;
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../../contracts/view_models.dart';
+import '../../logging/app_logger.dart';
 import '../../state/ads_cubit.dart';
 import '../../state/daily_cubit.dart';
 import '../../state/economy.dart';
@@ -13,7 +15,7 @@ import '../../state/rewards.dart';
 import '../../state/wallet_cubit.dart';
 import 'play_tracker.dart';
 
-enum GameStatus { playing, animating, hammerTarget, paused, secondChance, won, failed }
+enum GameStatus { playing, animating, hammerTarget, paused, secondChance, stuck, won, failed }
 
 /// What the UI should react to once (sound, haptics, toasts). Not a state.
 enum GameCue {
@@ -108,10 +110,12 @@ class Restarted extends GameEvent {
   const Restarted();
 }
 
-class _HintFound extends GameEvent {
-  const _HintFound(this.target, this.seq);
-  final HintTarget? target;
-  final int seq;
+class _WayFound extends GameEvent {
+  const _WayFound(this.way, this.from);
+  final WayOut way;
+
+  /// Board the search started from.
+  final St from;
 }
 
 /// A tap waiting for the running animation (input queue of 1).
@@ -161,7 +165,7 @@ class GameState extends Equatable {
   final int? hintSnakeId;
   final int? hintObstacleId;
 
-  /// The Hint solver is searching (off the stored solution).
+  /// A pressed Hint waits for the search (off the known way out).
   final bool hintBusy;
 
   /// Jungle Night: the last snake that moved.
@@ -270,6 +274,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     int? boosterLevel,
     this.parMovesForThreeStars = false,
   }) : _hasNext = hasNextLevel,
+       dailyDay = daily?.state.dayKey,
+       dailyModifier = daily?.state.modifier,
        boosterLevel = boosterLevel ?? level.number,
        super(
          GameState(
@@ -278,6 +284,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
            status: GameStatus.playing,
          ),
        ) {
+    _knowSolution();
     if (savesProgress) _wallet.grantTutorialBoosters(level.number);
     on<SnakeTapped>(_onSnakeTapped);
     on<ObstacleTapped>(_onObstacleTapped);
@@ -285,9 +292,11 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     on<PreviewStarted>(_onPreviewStarted);
     on<PreviewEnded>((e, emit) => emit(state.copyWith(preview: () => null)));
     on<BoosterPressed>(_onBoosterPressed);
-    on<_HintFound>(_onHintFound);
+    on<_WayFound>(_onWayFound);
     on<HammerCancelled>((e, emit) {
-      if (state.status == GameStatus.hammerTarget) emit(state.copyWith(status: GameStatus.playing));
+      if (state.status != GameStatus.hammerTarget) return;
+      emit(state.copyWith(status: GameStatus.playing));
+      _showStuck(emit);
     });
     on<ReviveWithAd>(_onReviveAd);
     on<ReviveWithCoins>(_onReviveCoins);
@@ -304,6 +313,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
       if (state.status != GameStatus.paused) return;
       emit(state.copyWith(status: state.resumeTo));
       if (state.status != GameStatus.secondChance) tracker?.resume();
+      _showStuck(emit);
     });
     on<Restarted>(_onRestarted);
     on<_MiniShopClosed>((e, emit) => emit(state.copyWith(miniShopFor: () => null)));
@@ -342,6 +352,11 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   /// level number.
   final DailyCubit? daily;
 
+  /// Day and rule this Daily board was opened with. They stay when midnight
+  /// passes while it is being played.
+  final String? dailyDay;
+  final DailyModifier? dailyModifier;
+
   /// Hearts each attempt starts with (Daily One Heart gives 1).
   final int startHearts;
 
@@ -353,16 +368,31 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   final bool parMovesForThreeStars;
 
   bool get adReviveUsed =>
-      daily != null ? daily!.state.adReviveUsed : _progress.state.adReviveUsed.contains(state.level.number);
+      daily != null ? daily!.reviveUsedOn(dailyDay!) : _progress.state.adReviveUsed.contains(state.level.number);
 
-  void _markAdRevive() => daily != null ? daily!.markAdRevive() : _progress.markAdRevive(state.level.number);
+  void _markAdRevive() => daily != null ? daily!.markAdRevive(day: dailyDay) : _progress.markAdRevive(state.level.number);
 
   int _motionSeq = 0;
-  int _hintSeq = 0;
 
-  /// The attempt a running Hint search started from. A move made while it
-  /// searches makes its answer stale.
-  Attempt? _hintFrom;
+  /// Moves that clear the board from here, or null when not known.
+  List<String>? _plan;
+
+  /// The last known plan: a good order to try after the player left it.
+  List<String> _guide = const [];
+
+  /// Proven: only a Hammer or a restart can save this board.
+  bool _dead = false;
+  bool _searching = false;
+
+  /// Board the waiting Hint was asked on. A move made meanwhile drops it.
+  St? _hintFrom;
+
+  void _knowSolution() {
+    final sol = state.level.solution;
+    _guide = sol;
+    _plan = sol.isEmpty ? null : sol;
+    _dead = false;
+  }
 
   void closeMiniShop() => add(const _MiniShopClosed());
 
@@ -456,6 +486,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
 
   void _onAnimationCompleted(AnimationCompleted e, Emitter<GameState> emit) {
     if (state.status != GameStatus.animating || state.motion?.id != e.motionId) return;
+    final before = state.attempt;
     final next = state.pending!.attempt;
     final queued = state.queued;
     emit(
@@ -467,7 +498,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         queued: () => null,
       ),
     );
-    if (_settle(emit)) return;
+    _boardChanged(before);
+    if (_settle(emit) || _showStuck(emit)) return;
     if (queued != null) _play(queued, emit);
   }
 
@@ -478,6 +510,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         _win(emit);
         return true;
       case AttemptStatus.outOfHearts:
+        // Never sell a heart for a board that can't be won.
+        if (_showStuck(emit)) return true;
         final canAd = !adReviveUsed;
         final canRefill = state.attempt.refillsLeft > 0;
         emit(
@@ -564,6 +598,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         hintObstacleId: () => null,
       ),
     );
+    _dead = false;
+    _boardChanged(a);
     _settle(emit);
   }
 
@@ -585,6 +621,8 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         hintObstacleId: () => null,
       ),
     );
+    _dead = false;
+    _boardChanged(a);
     _settle(emit);
   }
 
@@ -606,6 +644,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     final b = e.booster;
     if (b == Booster.hammer && state.status == GameStatus.hammerTarget) {
       emit(state.copyWith(status: GameStatus.playing));
+      _showStuck(emit);
       return;
     }
     if (!state.acceptsBoosters || state.hintBusy) return;
@@ -630,39 +669,20 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   }
 
   void _startHint(Emitter<GameState> emit) {
-    final a = state.attempt;
-    final sol = state.level.solution;
-    final seq = ++_hintSeq;
-    _hintFrom = a;
-    // On the stored solution the answer is instant; otherwise search off the
-    // UI isolate so a hard board never drops frames.
-    final onPath = a.boosterUses[Booster.hammer] == null &&
-        sol.length > a.history.length &&
-        [for (var i = 0; i < a.history.length; i++) a.history[i] == sol[i]].every((x) => x);
-    if (onPath || !useIsolateForHint) {
-      add(_HintFound(a.nextHint(solution: sol), seq));
+    final plan = _plan;
+    if (plan != null && plan.isNotEmpty) {
+      _giveHint(plan.first, emit);
       return;
     }
+    _hintFrom = state.attempt.st;
     emit(state.copyWith(hintBusy: true));
-    final play = a.play;
-    final st = a.st;
-    Isolate.run(() => Attempt.resume(play, st).nextHint())
-        .then((t) => add(_HintFound(t, seq)))
-        .catchError((Object _) => add(_HintFound(null, seq)));
+    _search();
   }
 
-  /// Tests run the solver inline (no isolates in fake async).
-  static bool useIsolateForHint = true;
-
-  void _onHintFound(_HintFound e, Emitter<GameState> emit) {
-    if (e.seq != _hintSeq) return;
-    if (!state.acceptsBoosters || !identical(state.attempt, _hintFrom)) {
-      emit(state.copyWith(hintBusy: false));
-      return;
-    }
-    final t = e.target;
+  void _giveHint(String? move, Emitter<GameState> emit) {
+    final t = move == null ? null : state.attempt.targetOf(move);
     if (t == null) {
-      // No solution from here: tell the player, keep the Hint.
+      // No way found from here: tell the player, keep the Hint.
       tracker?.hintFail();
       emit(state.copyWith(hintBusy: false, cue: GameCue.hintNoSolution));
       return;
@@ -677,6 +697,99 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         hintObstacleId: () => t.obstacleId,
       ),
     );
+  }
+
+  // ---- way out: Hint and the Stuck sheet
+
+  /// Call after every committed change of the board. While the player follows
+  /// the plan nothing needs searching; off it, a search finds a new one or
+  /// proves the board can't be cleared.
+  void _boardChanged(Attempt before) {
+    final a = state.attempt;
+    if (identical(a.st, before.st)) return; // a locked tap
+    final plan = _plan;
+    if (plan != null && plan.isNotEmpty && a.history.length == before.history.length + 1 && a.history.last == plan.first) {
+      final s = a.play.sim.snakeIndex(plan.first);
+      // A Two-Headed Hydra may have left by the other end.
+      if (s < 0 || !a.play.lv.snakes[s].hydra) {
+        _plan = plan.sublist(1);
+        return;
+      }
+    }
+    if (plan != null) _guide = plan;
+    _plan = null;
+    if (!_dead && a.status != AttemptStatus.won && a.play.canGetStuck) _search();
+  }
+
+  /// One search at a time; when it ends on an old board, the current one is
+  /// searched next.
+  void _search() {
+    if (_searching) return;
+    _searching = true;
+    final a = state.attempt;
+    void found(WayOut way) {
+      if (!isClosed) add(_WayFound(way, a.st));
+    }
+
+    if (!useIsolateForHint) {
+      found(a.wayOut(plan: _guide));
+      return;
+    }
+    _searchAside(a.play, a.st, _guide).then(found, onError: (Object _) => found(WayOut.unknown));
+  }
+
+  /// Off the UI isolate, so a hard board never drops frames. Static: the
+  /// closure must not carry the bloc along.
+  static Future<WayOut> _searchAside(PlayLevel play, St st, List<String> plan) =>
+      Isolate.run(() => Attempt.resume(play, st).wayOut(plan: plan));
+
+  /// Tests run the solver inline (no isolates in fake async).
+  static bool useIsolateForHint = true;
+
+  void _onWayFound(_WayFound e, Emitter<GameState> emit) {
+    _searching = false;
+    final a = state.attempt;
+    final current = identical(e.from, a.st);
+    final hintWaits = state.hintBusy && identical(_hintFrom, a.st) && state.acceptsBoosters;
+    if (state.hintBusy && !hintWaits) emit(state.copyWith(hintBusy: false));
+    if (!current) {
+      final over = state.status == GameStatus.won || state.status == GameStatus.failed;
+      if (hintWaits || (!over && !_dead && _plan == null && a.play.canGetStuck)) _search();
+      return;
+    }
+    if (e.way.outlook == Outlook.stuck) {
+      _dead = true;
+      if (hintWaits) emit(state.copyWith(hintBusy: false));
+      AppLogger.instance.error('game', LogCodes.gameSoftLock, 'no way to win from here', {
+        'level': state.level.number,
+        'moves': a.moves,
+        'history': a.history.join(' '),
+      });
+      tracker?.softlock(a);
+      _showStuck(emit);
+      return;
+    }
+    _plan = e.way.path;
+    if (hintWaits) _giveHint(e.way.first, emit);
+  }
+
+  /// Shows the Stuck sheet when the board is proven dead and nothing else is
+  /// going on. A move, a pause or Hammer mode is finished first.
+  bool _showStuck(Emitter<GameState> emit) {
+    final s = state.status;
+    if (!_dead || !(s == GameStatus.playing || (s == GameStatus.secondChance && !state.adBusy))) return false;
+    emit(
+      state.copyWith(
+        status: GameStatus.stuck,
+        queued: () => null,
+        preview: () => null,
+        hintSnakeId: () => null,
+        hintObstacleId: () => null,
+        miniShopFor: () => null,
+      ),
+    );
+    tracker?.pause();
+    return true;
   }
 
   // ---- second chance
@@ -699,6 +812,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         adBusy: false,
       ),
     );
+    _showStuck(emit);
   }
 
   void _onReviveCoins(ReviveWithCoins e, Emitter<GameState> emit) {
@@ -709,6 +823,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     }
     tracker?.revive('coins');
     emit(state.copyWith(attempt: state.attempt.refillHeart(), status: GameStatus.playing));
+    _showStuck(emit);
   }
 
   Future<void> _onDouble(DoubleCoinsRequested e, Emitter<GameState> emit) async {
@@ -735,6 +850,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     }
     // An animating move is finished first so pause never leaves a half-move.
     if (s == GameStatus.animating) {
+      final before = state.attempt;
       emit(
         state.copyWith(
           attempt: state.pending!.attempt,
@@ -744,10 +860,16 @@ class GameBloc extends Bloc<GameEvent, GameState> {
           status: GameStatus.playing,
         ),
       );
+      _boardChanged(before);
       if (_settle(emit)) return;
     }
     emit(
-      state.copyWith(status: GameStatus.paused, resumeTo: GameStatus.playing, preview: () => null),
+      state.copyWith(
+        status: GameStatus.paused,
+        // Picking a Hammer target goes on after the pause.
+        resumeTo: s == GameStatus.hammerTarget ? s : GameStatus.playing,
+        preview: () => null,
+      ),
     );
     tracker?.pause();
   }
@@ -755,7 +877,6 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   void _onRestarted(Restarted e, Emitter<GameState> emit) {
     tracker?.quit(state.attempt, reason: 'restart', onSecondChance: state.status == GameStatus.secondChance);
     // New attempt; the per-level ad revive flag deliberately survives restarts.
-    _hintSeq++;
     emit(
       GameState(
         level: state.level,
@@ -764,6 +885,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
         cueSeq: state.cueSeq,
       ),
     );
+    _knowSolution();
     tracker?.start(retry: true);
   }
 }

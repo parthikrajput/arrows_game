@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:puzzle_core/full_rules.dart' show findWayOut;
 import 'package:puzzle_core/puzzle_core.dart';
 import 'package:test/test.dart';
 
@@ -73,6 +74,54 @@ void main() {
     a = a.tapSnake(pick).attempt;
     final h = a.nextHint(solution: level.solution);
     expect(h, isNotNull);
+  });
+
+  /// Board after action [id] on a fresh level.
+  Attempt after(int level, String id) => _step(Attempt.forLevel(_lv(all, level)), id);
+
+  /// Every legal first move that isn't the stored one.
+  Iterable<Attempt> otherStarts(Level level) sync* {
+    final a = Attempt.forLevel(level);
+    for (final id in a.play.strict.actions(a.st)) {
+      if (id != level.solution.first && a.play.strict.apply(a.st, id).kind >= 0) yield _step(a, id);
+    }
+  }
+
+  test('Hint finds a way out after any other first move, on every level', () {
+    final dead = <String>[], unknown = <String>[];
+    for (final raw in all) {
+      final level = LevelCodec.decodePlay(raw);
+      for (final a in otherStarts(level)) {
+        final way = a.wayOut(plan: level.solution);
+        final at = 'L${level.number} ${a.history.single}';
+        if (way.outlook == Outlook.unknown) {
+          unknown.add(at);
+          continue;
+        }
+        if (way.outlook == Outlook.stuck) {
+          dead.add(at);
+          continue;
+        }
+        final path = way.path;
+        if (path == null) continue; // only a costly way out
+        var b = a;
+        for (final id in path) {
+          b = _step(b, id);
+        }
+        expect(b.status, AttemptStatus.won, reason: at);
+        expect(b.stars, 3, reason: at);
+      }
+    }
+    expect(dead, containsAll(['L197 p7', 'L219 p13', 'L334 p8']));
+    // No free way out here; whether bumps could still win is too big to search.
+    expect(unknown, ['L499 p10']);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('stuck is never claimed when the budget runs out', () {
+    final a = after(219, 'p13');
+    expect(a.wayOut().outlook, Outlook.stuck);
+    final cut = findWayOut(a.play.strict, a.play.sim, a.st, hintLimit: 10, stuckLimit: 10);
+    expect(cut.outlook, Outlook.unknown);
   });
 
   test('a bump does not pollute solution history for Hint', () {

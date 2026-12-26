@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../logging/app_logger.dart';
 import '../services/remote_config.dart';
 import '../services/store_service.dart';
@@ -124,11 +125,17 @@ class IapCubit extends Cubit<IapState> {
   static IapState _load(SaveStore s) {
     final j = s.read(_key) ?? const {};
     return IapState(
-      granted: {...((j['granted'] as List?) ?? const []).cast<String>()},
-      starterBought: j['starterBought'] as bool? ?? false,
-      starterStartUtc: DateTime.tryParse(j['starterStartUtc'] as String? ?? '')?.toUtc(),
+      granted: {...j.listAt<String>('granted')},
+      starterBought: j.boolAt('starterBought') ?? false,
+      starterStartUtc: j.dateAt('starterStartUtc')?.toUtc(),
       pending: [
-        for (final p in (j['pending'] as List?) ?? const []) (p as Map).cast<String, String>(),
+        // Without its product and order id a purchase can't be checked again.
+        for (final p in j.listAt<Map<dynamic, dynamic>>('pending'))
+          if (p['productId'] is String && p['purchaseId'] is String)
+            {
+              for (final e in p.entries)
+                if (e.value case final String v) '${e.key}': v,
+            },
       ],
     );
   }
@@ -361,6 +368,21 @@ class IapCubit extends Cubit<IapState> {
       return;
     }
     if (!restored && _refused.contains(p.purchaseId)) return;
+    // The Starter Pack stays owned for good, so the store returns it after a
+    // reinstall too. Its coins and boosters were paid out back then. One still
+    // waiting in this save is owed to the player whatever the store says.
+    final waiting = state.pending.any((x) => x['purchaseId'] == p.purchaseId);
+    if (p.productId == StoreIds.starterPack && p.delivered && !waiting) {
+      emit(
+        state.copyWith(
+          granted: {...state.granted, p.purchaseId},
+          starterBought: true,
+          busy: () => null,
+          message: restored && !_silent ? () => IapMessage.restored : null,
+        ),
+      );
+      return;
+    }
     // Saved before asking the server: the app may be closed while it waits.
     emit(
       state.copyWith(

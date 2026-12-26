@@ -1425,6 +1425,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sunday => 'Sunday';
 
   @override
+  String get stuckTitle => 'The snakes are stuck';
+
+  @override
+  String get stuckSub => 'No heart lost, and this is not a fail';
+
+  @override
+  String get stuckBody =>
+      'From here, no order of moves can clear the garden. Start this level again with full hearts.';
+
+  @override
+  String get stuckRestart => 'Restart level';
+
+  @override
   String get hintNoSolution => 'No way out from here. Try Restart.';
 
   @override

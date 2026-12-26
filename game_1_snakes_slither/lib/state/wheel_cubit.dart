@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../services/analytics.dart';
 import '../services/time_guard.dart';
 import 'ads_cubit.dart';
@@ -65,8 +66,8 @@ class WheelCubit extends Cubit<WheelState> {
     if (j['dayKey'] != t.dayKey()) return WheelState(dayKey: t.dayKey());
     return WheelState(
       dayKey: t.dayKey(),
-      freeUsed: j['freeUsed'] as bool? ?? false,
-      adUsed: j['adUsed'] as bool? ?? false,
+      freeUsed: j.boolAt('freeUsed') ?? false,
+      adUsed: j.boolAt('adUsed') ?? false,
     );
   }
 

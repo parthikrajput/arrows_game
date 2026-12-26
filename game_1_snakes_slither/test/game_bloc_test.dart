@@ -300,4 +300,81 @@ void main() {
     await pumpEventQueue();
     expect(b.state.hintSnakeId != null || b.state.hintObstacleId != null, isTrue);
   });
+
+  int snake(GameBloc b, String id) => b.state.attempt.play.sim.snakeIndex(id);
+
+  test('Hint works on a hard level after another first move, and leads to the win', () async {
+    final b = start(500);
+    wallet.grantBooster(Booster.hint, 3);
+    final a = b.state.attempt;
+    final other = a.play.strict
+        .actions(a.st)
+        .firstWhere((id) => id != b.state.level.solution.first && a.play.strict.apply(a.st, id).kind == 0);
+    await tap(b, snake(b, other));
+    b.add(const BoosterPressed(Booster.hint));
+    await pumpEventQueue();
+    expect(b.state.hintBusy, isFalse);
+    expect(b.state.hintSnakeId != null || b.state.hintObstacleId != null, isTrue);
+  });
+
+  group('Stuck sheet', () {
+    test('shows after a move that kills the board; costs no heart; Restart plays on', () async {
+      final b = start(197);
+      await tap(b, snake(b, 'p7'));
+      expect(b.state.status, GameStatus.stuck);
+      expect(b.state.attempt.hearts, 3);
+      b.add(const Restarted());
+      await pumpEventQueue();
+      expect((b.state.status, b.state.attempt.moves), (GameStatus.playing, 0));
+      await tap(b, snake(b, b.state.level.solution.first));
+      expect(b.state.status, GameStatus.playing);
+    });
+
+    test('other first moves on the same level are left alone', () async {
+      for (final id in ['p1', 'p11', 'p14']) {
+        final b = start(197);
+        await tap(b, snake(b, id));
+        expect(b.state.status, GameStatus.playing, reason: id);
+      }
+    });
+
+    test('a pause is finished first', () async {
+      final b = start(197);
+      b.add(SnakeTapped(snake(b, 'p7')));
+      await pumpEventQueue();
+      b.add(const Paused());
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.paused);
+      b.add(const Resumed());
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.stuck);
+    });
+
+    test('Second Chance is not sold on a dead board', () async {
+      final b = start(219);
+      final bad = blockedSnake(b);
+      await tap(b, bad);
+      await tap(b, bad);
+      expect((b.state.status, b.state.attempt.hearts), (GameStatus.playing, 1));
+      final dead = snake(b, 'p13');
+      b
+        ..add(SnakeTapped(dead))
+        ..add(SnakeTapped(bad)); // queued behind it
+      await pumpEventQueue();
+      b.add(AnimationCompleted(b.state.motion!.id));
+      await pumpEventQueue();
+      if (b.state.motion != null) b.add(AnimationCompleted(b.state.motion!.id));
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.stuck);
+    });
+
+    test('found on a real background isolate too', () async {
+      GameBloc.useIsolateForHint = true;
+      addTearDown(() => GameBloc.useIsolateForHint = false);
+      final b = start(197);
+      final stuck = b.stream.firstWhere((s) => s.status == GameStatus.stuck);
+      await tap(b, snake(b, 'p7'));
+      await stuck.timeout(const Duration(seconds: 20));
+    });
+  });
 }

@@ -97,7 +97,7 @@ class RushState extends Equatable {
   final bool skipped;
 
   int get coins => cleared * RushRules.coinsPerSnake;
-  bool get fullClear => cleared == total;
+  bool get fullClear => total > 0 && cleared == total;
   int get bonus => fullClear ? RushRules.fullClearBonus : 0;
 
   RushState copyWith({

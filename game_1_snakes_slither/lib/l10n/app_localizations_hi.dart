@@ -1425,6 +1425,19 @@ class AppLocalizationsHi extends AppLocalizations {
   String get sunday => 'रविवार';
 
   @override
+  String get stuckTitle => 'साँप फँस गए हैं';
+
+  @override
+  String get stuckSub => 'कोई हार्ट नहीं गया, यह हार नहीं है';
+
+  @override
+  String get stuckBody =>
+      'यहाँ से किसी भी क्रम में बगीचा खाली नहीं हो सकता। पूरे हार्ट के साथ यह लेवल फिर से शुरू करें।';
+
+  @override
+  String get stuckRestart => 'लेवल फिर से शुरू करें';
+
+  @override
   String get hintNoSolution =>
       'यहाँ से कोई रास्ता नहीं। फिर से शुरू करके देखें।';
 

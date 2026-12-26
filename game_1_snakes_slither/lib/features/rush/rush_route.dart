@@ -158,7 +158,7 @@ class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixi
                     data: data,
                     onStart: cubit.start,
                     onSkip: () {
-                      context.read<ProgressCubit>().clearPendingRush();
+                      cubit.skip(); // logs rush_end and uses up the round
                       _leave(context, s.level);
                     },
                   )

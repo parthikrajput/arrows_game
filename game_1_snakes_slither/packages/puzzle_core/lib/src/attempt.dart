@@ -1,5 +1,6 @@
 import 'engine.dart';
 import 'full_rules/rules.dart' as fr;
+import 'full_rules/way_out.dart';
 import 'model.dart';
 import 'play.dart';
 
@@ -16,8 +17,13 @@ class AttemptRules {
   static int maxRefillsPerAttempt = 2;
   static const boosterCap = {Booster.hint: 3, Booster.shield: 1, Booster.hammer: 2};
 
-  /// On-device Hint search budget.
+  /// Boards the on-device Hint search may look at. The Phase 1 levels need
+  /// fewer than 10,000.
   static const hintNodeLimit = 50000;
+
+  /// Boards looked at to prove that a level can't be won any more. Past it
+  /// the answer stays unknown and the player is left to play on.
+  static const stuckNodeLimit = 12000;
 }
 
 enum AttemptStatus { playing, outOfHearts, won }
@@ -281,24 +287,30 @@ class Attempt {
     return play.lane(st, snakeId, t, tail: tail);
   }
 
-  /// Next correct action from here, or null when the board can't be solved
-  /// within the search budget. Uses the level's own solution while the
-  /// player has followed it exactly.
+  /// Whether this board can still be cleared, and how. [plan] is the order to
+  /// try first (what is left of a known solution).
+  WayOut wayOut({List<String> plan = const []}) => findWayOut(
+    play.strict,
+    play.sim,
+    st,
+    plan: plan,
+    hintLimit: AttemptRules.hintNodeLimit,
+    stuckLimit: AttemptRules.stuckNodeLimit,
+  );
+
+  /// Next correct action from here, or null when none was found. Uses the
+  /// level's own solution while the player has followed it exactly.
   HintTarget? nextHint({List<String> solution = const []}) {
-    String? next;
-    if (solution.length > history.length &&
-        boosterUses[Booster.hammer] == null &&
-        _isPrefix(history, solution)) {
-      next = solution[history.length];
-    } else {
-      final solver = fr.Solver(play.strict, nodeLimit: AttemptRules.hintNodeLimit);
-      final path = solver.solve(from: st);
-      if (path != null && path.isNotEmpty) next = path.first;
-    }
-    if (next == null) return null;
-    final s = play.sim.snakeIndex(next);
+    final onPlan = solution.length > history.length && _isPrefix(history, solution);
+    final next = wayOut(plan: onPlan ? solution.sublist(history.length) : solution).first;
+    return next == null ? null : targetOf(next);
+  }
+
+  /// The snake or obstacle behind an action id.
+  HintTarget? targetOf(String id) {
+    final s = play.sim.snakeIndex(id);
     if (s >= 0) return HintTarget(snakeId: s);
-    final m = play.sim.mechIndex(next);
+    final m = play.sim.mechIndex(id);
     if (m >= 0) return HintTarget(obstacleId: m);
     return null;
   }

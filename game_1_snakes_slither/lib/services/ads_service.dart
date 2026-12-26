@@ -21,6 +21,9 @@ abstract class AdsService {
   Widget banner() => const SizedBox.shrink();
 
   bool get rewardedReady;
+
+  /// [rewardedReady] changed: an ad finished loading or was used up.
+  void Function()? onRewardedChanged;
   bool get interstitialReady;
 
   /// True only when the reward callback fired (closing early = false).

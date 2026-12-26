@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 
 abstract class Clock {
   DateTime now();
@@ -17,10 +18,10 @@ class SystemClock implements Clock {
 class TimeGuard {
   TimeGuard(this._store, this.clock, {this.onTimeTravel}) {
     final j = _store.read(_key) ?? const {};
-    _lastTrustedUtc = DateTime.tryParse(j['lastTrustedUtc'] as String? ?? '')?.toUtc();
-    final skewMs = j['serverSkewMs'] as int?;
+    _lastTrustedUtc = j.dateAt('lastTrustedUtc')?.toUtc();
+    final skewMs = j.intAt('serverSkewMs');
     _serverSkew = skewMs == null ? null : Duration(milliseconds: skewMs);
-    installId = j['installId'] as String? ?? _newInstallId();
+    installId = j.stringAt('installId') ?? _newInstallId();
     observe();
   }
 
@@ -41,17 +42,19 @@ class TimeGuard {
   /// Random, per install. Seeds the wheel so results can't be shared.
   late final String installId;
 
-  DateTime _effectiveNow() {
+  /// The time every daily feature goes by: the device clock, corrected by
+  /// the server offset once one is known.
+  DateTime now() {
     final n = clock.now();
     return _serverSkew == null ? n : n.subtract(_serverSkew!);
   }
 
   /// Local date YYYY-MM-DD; rolls over at local midnight.
-  String dayKey() => keyOf(_effectiveNow());
+  String dayKey() => keyOf(now());
 
   /// Day key of the local day before today.
   String yesterdayKey() {
-    final n = _effectiveNow();
+    final n = now();
     return keyOf(DateTime(n.year, n.month, n.day - 1));
   }
 

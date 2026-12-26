@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../services/time_guard.dart';
 import '../services/analytics.dart';
 import 'ads_cubit.dart';
@@ -102,14 +103,15 @@ class StreakCubit extends Cubit<StreakState> {
   final WalletCubit _wallet;
   final AdsCubit _ads;
 
-  static StreakState _load(SaveStore s, TimeGuard t) {
+  /// The streak as seen on [day] (default today).
+  static StreakState _load(SaveStore s, TimeGuard t, {String? day}) {
     final j = s.read(_key) ?? const {};
-    final dayKey = t.dayKey();
-    final lastKey = j['lastClearedDayKey'] as String? ?? '';
-    int currentDay = (j['currentDay'] as num?)?.toInt() ?? 1;
-    final totalDays = (j['totalStreakDays'] as num?)?.toInt() ?? 0;
-    final tierIdx = (j['trophyTier'] as num?)?.toInt() ?? 0;
-    bool cycleSaverUsed = j['cycleSaverUsed'] as bool? ?? false;
+    final dayKey = day ?? t.dayKey();
+    final lastKey = j.stringAt('lastClearedDayKey') ?? '';
+    int currentDay = (j.intAt('currentDay') ?? 1).clamp(1, 7);
+    final totalDays = j.intAt('totalStreakDays') ?? 0;
+    final tierIdx = j.intAt('trophyTier') ?? 0;
+    bool cycleSaverUsed = j.boolAt('cycleSaverUsed') ?? false;
     bool hasSaverOffer = false;
 
     if (lastKey.isNotEmpty && lastKey != dayKey) {
@@ -205,16 +207,16 @@ class StreakCubit extends Cubit<StreakState> {
     _persist(next);
   }
 
-  /// Called upon completing today's Daily Jungle Challenge
-  StreakReward? onDailyCompleted() {
+  /// The Daily of [day] was won (default today; the day before when its
+  /// board was still open at midnight).
+  StreakReward? onDailyCompleted({String? day}) {
     _time.observe();
     if (_time.isTimeTravel) return null;
-    refresh();
-    final todayKey = _time.dayKey();
-    if (state.lastClearedDayKey == todayKey) {
-      // Already completed today
-      return null;
-    }
+    final key = day ?? _time.dayKey();
+    final then = _load(_store, _time, day: key);
+    // That day, or a later one, already counted.
+    if (then.lastClearedDayKey.compareTo(key) >= 0) return null;
+    emit(then);
     // Playing on without the Leaf means the missed day breaks the streak.
     if (state.hasSaverOffer) _resetCycle();
 
@@ -244,7 +246,7 @@ class StreakCubit extends Cubit<StreakState> {
       currentDay: nextDay,
       totalStreakDays: state.totalStreakDays + 1,
       trophyTier: nextTier,
-      lastClearedDayKey: todayKey,
+      lastClearedDayKey: key,
       hasSaverOffer: false,
       cycleSaverUsed: state.currentDay >= 7 ? false : state.cycleSaverUsed,
     );
@@ -257,6 +259,7 @@ class StreakCubit extends Cubit<StreakState> {
       'total_days': nextState.totalStreakDays,
       'trophy': nextTier.name,
     });
+    refresh(); // back to how it looks today
     return reward;
   }
 }

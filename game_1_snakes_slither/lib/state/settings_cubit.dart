@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../contracts/view_models.dart';
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 
 class SettingsCubit extends Cubit<SettingsData> {
   SettingsCubit(this._store) : super(_load(_store));
@@ -11,7 +12,7 @@ class SettingsCubit extends Cubit<SettingsData> {
 
   static SettingsData _load(SaveStore s) {
     final j = s.read(_key) ?? const {};
-    bool b(String k, bool d) => j[k] as bool? ?? d;
+    bool b(String k, bool d) => j.boolAt(k) ?? d;
     return SettingsData(
       sound: b('sound', true),
       music: b('music', true),
@@ -22,7 +23,7 @@ class SettingsCubit extends Cubit<SettingsData> {
       batterySaver: b('batterySaver', false),
       // On by default (06 §5.6); the player can turn it off in Settings.
       shareDiagnostics: b('shareDiagnostics', true),
-      language: j['language'] as String? ?? 'en',
+      language: j.stringAt('language') ?? 'en',
     );
   }
 

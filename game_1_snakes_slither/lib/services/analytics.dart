@@ -66,6 +66,7 @@ class Analytics {
     'streak_saver',
     'time_lock',
     'hint_fail',
+    'softlock',
     'ad_fail',
     'level_quit',
     'out_of_hearts',
@@ -254,8 +255,12 @@ class Analytics {
   Map<String, int> _attempts() {
     final s = store;
     if (s == null) return _memAttempts;
-    final raw = s.read(_key)?['attempts'] as Map? ?? const {};
-    return {for (final e in raw.entries) '${e.key}': (e.value as num).toInt()};
+    final raw = s.read(_key)?['attempts'];
+    return {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.value case final int n) '${e.key}': n,
+    };
   }
 
   void _saveAttempts(Map<String, int> a) {

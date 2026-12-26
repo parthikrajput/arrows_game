@@ -26,10 +26,13 @@ class ComplianceCubit extends Cubit<ComplianceState> {
   ComplianceCubit(this._store) : super(readFrom(_store));
 
   /// The saved answer, without creating a cubit.
-  static ComplianceState readFrom(SaveStore store) => ComplianceState(
-    ageGateDone: store.read(_key)?['ageGateDone'] as bool? ?? false,
-    underAge: store.read(_key)?['underAge'] as bool? ?? false,
-  );
+  static ComplianceState readFrom(SaveStore store) {
+    final j = store.read(_key) ?? const {};
+    final done = j['ageGateDone'], under = j['underAge'];
+    // A damaged answer is asked again: a child must never pass as an adult.
+    if (done != true || (under != null && under is! bool)) return const ComplianceState();
+    return ComplianceState(ageGateDone: true, underAge: under == true);
+  }
 
   static const _key = 'compliance';
   static const adultAge = 13;

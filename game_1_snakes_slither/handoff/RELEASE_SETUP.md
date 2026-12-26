@@ -37,14 +37,14 @@ Without steps 1 and 4 the "Cloud save" row is hidden and nothing signs in. Playe
 
 ## 1c. Release signing (upload key)
 - Upload key: `%USERPROFILE%/keystores/snakes_slither_upload.jks` (alias `upload`, RSA 4096, valid 10,000 days). Its passwords are in `android/key.properties`, which git ignores. **Back up both files somewhere safe (password manager).** Losing them means asking Google for an upload key reset.
-- `android/app/build.gradle.kts` signs release builds with it whenever `android/key.properties` exists; otherwise it warns and uses the debug key, which Play rejects.
+- `android/app/build.gradle.kts` signs release builds with it whenever `android/key.properties` exists; without it the release build stops.
 - Upload key SHA-1 `6E:46:79:16:5E:84:3B:6F:F1:75:D5:4B:44:78:3A:7C:9F:76:1F:FD`. On the first upload, accept **Play App Signing**: Google re-signs installs with its own app signing key, whose SHA-1 must be in Firebase and in a Play Games Android credential (Play Console → Test and release → App integrity).
 - Play App Signing keys (Play Console → App signing), all registered in Firebase. Each SHA-1 needs a Play Games Android credential, or sign-in fails for Play Store installs:
   - current app signing key: SHA-1 `24:49:22:83:A1:F0:B9:8E:62:89:22:2F:E2:43:40:E8:18:F6:7A:20`
   - previous key: SHA-1 `E3:F4:B8:93:9D:44:97:CD:CD:2C:B5:50:A8:73:78:C8:71:A2:88:51`
   - post-quantum key (beta): SHA-1 `40:D2:C9:3C:01:5B:D7:3B:21:2D:20:5E:A0:64:F7:31:24:85:B8:01`
 - Internal testing: release 1 (1.0.0) rolled out 2026-12-24; testers list "Snakes Slither internal".
-- Build: `flutter build appbundle --release`, then upload `build/app/outputs/bundle/release/app-release.aab`.
+- Build: use the command in section 2, then upload `build/app/outputs/bundle/release/app-release.aab`.
 
 ## 2. Build-time IDs (`--dart-define`)
 | Key | What |
@@ -53,6 +53,14 @@ Without steps 1 and 4 the "Cloud save" row is hidden and nothing signs in. Playe
 | `-PadmobAppId=…` (Gradle) | AdMob app id |
 | `LB_LEVEL`, `LB_STARS`, `LB_STREAK` | Play Games leaderboard ids |
 | `VERIFY_PURCHASE_URL` | URL of the deployed `verifyPurchase` function |
+
+A release build **stops** when the upload key, the AdMob app id, an ad unit id or `VERIFY_PURCHASE_URL` is missing, or when an AdMob id is Google's test id (`checkReleaseConfig` in `android/app/build.gradle.kts`). The leaderboard ids are not checked.
+
+```
+flutter build appbundle --release -P admobAppId=<app id> --dart-define=ADMOB_BANNER_ANDROID=<id> --dart-define=ADMOB_INTERSTITIAL_ANDROID=<id> --dart-define=ADMOB_REWARDED_ANDROID=<id> --dart-define=VERIFY_PURCHASE_URL=<https url>
+```
+
+To try a release build on your own phone without these values, add `-P allowTestConfig=true`. Never upload that build: its ads earn nothing and purchases are not delivered.
 
 ## 3. Purchase verification
 1. App Check (required, or every purchase waits forever): in the Firebase console register the Android app with **Play Integrity** (add the SHA-256 of the Play signing key). Debug builds print a debug token in the device log; add it under App Check → Manage debug tokens.

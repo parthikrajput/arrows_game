@@ -130,6 +130,9 @@ class PlayTracker {
   void boosterOut(Booster b, String choice, {required bool canAfford}) =>
       _log('booster_out', {'booster': b.name, 'choice': choice, 'can_afford': canAfford});
 
+  /// The board can't be won any more (Stuck sheet).
+  void softlock(Attempt a) => _log('softlock', {'moves': a.moves});
+
   void hintFail() => _log('hint_fail', const {});
 
   void gift({required bool chest, required int coins}) =>

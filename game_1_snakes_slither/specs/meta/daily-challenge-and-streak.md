@@ -119,6 +119,10 @@ Three platform leaderboards using Google Play Games Services / Apple Game Center
   - The Daily unlocks right after the L15 clear, rolls over at local midnight while the app stays open, and pays nothing while the device clock has been moved back.
   - Streak Saver: playing on without the Leaf after a missed day restarts at Day 1. A saved streak survives an app restart. A declined offer isn't shown again. Day gaps ignore daylight-saving changes.
 - 2026-12-22: The online Ranks list (Firestore `leaderboard`, anonymous sign-in) is used only after the age gate and only by players 13+. Children see just their own numbers, and no account id is created for them. Test: test/ranks_privacy_test.dart.
+- 2026-12-25: A Daily belongs to the day its board was opened. Won after midnight, it pays and counts for that day (coins, streak, ad revive) and the new day's Daily stays open. Day, rule, title and time left all use `TimeGuard.now()`. Test: test/audit_medium_test.dart.
+- 2026-12-25: Today's rule and board are fixed the first time the unlocked Daily is seen (highest cleared level saved as `ruleLevel` with `ruleDayKey`). Clearing L41, L101 or L491 later that day counts from the next day. Test: test/audit_low_test.dart.
 
 ## Change Request History
+- 2026-12-25 | Today's Daily rule could change during the day (audit L3) | Code audit | user
+- 2026-12-25 | A Daily played across midnight used up the new day's Daily (audit M3) | Code audit | user
 - 2026-12-22 | No anonymous sign-in or Ranks upload for under-13 players or before the age gate (audit B3) | Firebase audit, Families policy | user

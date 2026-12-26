@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 
 /// One review the player wrote, kept until the upload succeeds.
 class ReviewDraft extends Equatable {
@@ -30,14 +31,14 @@ class ReviewDraft extends Equatable {
   };
 
   static ReviewDraft? fromJson(Object? raw) {
-    if (raw is! Map) return null;
+    if (raw is! Map<String, dynamic>) return null;
     final rating = raw['rating'];
     if (rating is! int) return null;
     return ReviewDraft(
       rating: rating,
       comment: '${raw['comment'] ?? ''}',
-      level: (raw['level'] as int?) ?? 0,
-      levelsPlayed: (raw['levelsPlayed'] as int?) ?? 0,
+      level: raw.intAt('level') ?? 0,
+      levelsPlayed: raw.intAt('levelsPlayed') ?? 0,
       locale: '${raw['locale'] ?? ''}',
     );
   }
@@ -109,8 +110,8 @@ class ReviewCubit extends Cubit<ReviewState> {
     final raw = store.read(_key);
     if (raw == null) return const ReviewState();
     return ReviewState(
-      levelsPlayed: (raw['levelsPlayed'] as int?) ?? 0,
-      nextPromptAt: (raw['nextPromptAt'] as int?) ?? firstPromptAt,
+      levelsPlayed: raw.intAt('levelsPlayed') ?? 0,
+      nextPromptAt: raw.intAt('nextPromptAt') ?? firstPromptAt,
       submitted: raw['submitted'] == true,
       pending: ReviewDraft.fromJson(raw['pending']),
     );

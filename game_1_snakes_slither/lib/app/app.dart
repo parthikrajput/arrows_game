@@ -14,6 +14,7 @@ import '../contracts/ui_feedback.dart';
 import '../contracts/view_models.dart';
 import '../data/level_repository.dart';
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../logging/app_logger.dart';
 import '../logging/tap_logger.dart';
 import '../services/ads_service.dart';
@@ -278,7 +279,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     unawaited(_review.retryPending());
     if (LeaderboardService.isSupported && _ranksAllowed) {
       final p = ProgressCubit(widget.store).state;
-      final streakDays = widget.store.read('streak')?['totalStreakDays'] as int? ?? 0;
+      final streakDays = widget.store.read('streak')?.intAt('totalStreakDays') ?? 0;
       unawaited(
         LeaderboardService.syncEntry(
           highestLevel: p.highestCleared,

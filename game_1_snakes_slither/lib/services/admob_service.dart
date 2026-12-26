@@ -93,11 +93,16 @@ class AdMobService extends AdsService {
     ),
   );
 
+  void _setRewarded(RewardedAd? ad) {
+    _rewarded = ad;
+    onRewardedChanged?.call();
+  }
+
   void _loadRewarded() => RewardedAd.load(
     adUnitId: AdUnits.rewarded,
     request: _request,
     rewardedAdLoadCallback: RewardedAdLoadCallback(
-      onAdLoaded: (ad) => _rewarded = ad,
+      onAdLoaded: _setRewarded,
       onAdFailedToLoad: (e) {
         AppLogger.instance.warn('ads', LogCodes.adsLoadFailure, 'rewarded', {'error': e.message});
         Future.delayed(const Duration(seconds: 30), _loadRewarded);
@@ -109,7 +114,7 @@ class AdMobService extends AdsService {
   Future<bool> showRewarded(String placement) async {
     final ad = _rewarded;
     if (ad == null) return false;
-    _rewarded = null;
+    _setRewarded(null);
     final done = Completer<bool>();
     var earned = false;
     ad.onPaidEvent = (_, valueMicros, _, currency) => onPaid?.call('rewarded', placement, valueMicros / 1e6, currency);

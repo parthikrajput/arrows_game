@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -18,11 +19,53 @@ if (file("google-services.json").exists()) {
 }
 
 // Upload key for Play: android/key.properties (git-ignored) names the
-// keystore and its passwords. Without it, release builds fall back to the
-// debug key, which Play Console rejects.
+// keystore and its passwords. Release builds stop without it (see below).
 val uploadKey = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+
+// A release build with a missing value would still run, but with Google's test
+// ads, or taking payments it can never deliver. It stops here instead.
+// -PallowTestConfig=true builds one anyway, for local testing only.
+val dartDefines: Map<String, String> = ((findProperty("dart-defines") as String?) ?: "")
+    .split(",")
+    .filter { it.isNotBlank() }
+    .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .associate { it.substringBefore("=") to it.substringAfter("=", "") }
+
+val releaseProblems: List<String> = buildList {
+    val testPublisher = "ca-app-pub-3940256099942544"
+    fun checkAdId(name: String, value: String?) {
+        if (value.isNullOrBlank()) add("$name is missing")
+        else if (value.startsWith(testPublisher)) add("$name is Google's test id")
+    }
+    if (uploadKey.isEmpty) add("android/key.properties (upload key) is missing")
+    checkAdId("-PadmobAppId", findProperty("admobAppId") as String?)
+    for (key in listOf("ADMOB_BANNER_ANDROID", "ADMOB_INTERSTITIAL_ANDROID", "ADMOB_REWARDED_ANDROID")) {
+        checkAdId("--dart-define=$key", dartDefines[key])
+    }
+    if (dartDefines["VERIFY_PURCHASE_URL"]?.startsWith("https://") != true) {
+        add("--dart-define=VERIFY_PURCHASE_URL is missing or not https")
+    }
+}
+val allowTestConfig = findProperty("allowTestConfig") == "true"
+
+val checkReleaseConfig = tasks.register("checkReleaseConfig") {
+    val problems = releaseProblems
+    val allowed = allowTestConfig
+    doLast {
+        if (problems.isEmpty()) return@doLast
+        val list = problems.joinToString("\n") { "  - $it" }
+        if (!allowed) {
+            throw GradleException("Release build stopped, settings missing:\n$list\nSee handoff/RELEASE_SETUP.md, section 2.")
+        }
+        logger.warn("TEST CONFIG release build, do not upload to Play:\n$list")
+    }
+}
+// Both, so it stops before the slow Dart compile too.
+tasks.matching { it.name == "preReleaseBuild" || it.name == "compileFlutterBuildRelease" }.configureEach {
+    dependsOn(checkReleaseConfig)
 }
 
 android {
@@ -48,7 +91,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Release builds pass -PadmobAppId=…; the default is Google's test app id.
+        // Release builds must pass -PadmobAppId=…; debug uses Google's test app id.
         manifestPlaceholders["admobAppId"] =
             (project.findProperty("admobAppId") as String?) ?: "ca-app-pub-3940256099942544~3347511713"
         // Play Games Services project id (Play Console → Play Games Services →
@@ -78,7 +121,7 @@ android {
                 if (uploadKey.isNotEmpty()) {
                     signingConfigs.getByName("upload")
                 } else {
-                    logger.warn("android/key.properties missing: release is signed with the DEBUG key (Play rejects it)")
+                    // Only reached with -PallowTestConfig=true; Play rejects this key.
                     signingConfigs.getByName("debug")
                 }
         }

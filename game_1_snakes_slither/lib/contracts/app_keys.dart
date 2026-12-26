@@ -51,6 +51,8 @@ class AppKeys {
   static const noThanks = Key('popup.secondChance.no');
   static const failedPopup = Key('popup.failed');
   static const retry = Key('popup.failed.retry');
+  static const stuckSheet = Key('popup.stuck');
+  static const stuckRestart = Key('popup.stuck.restart');
   static const completePopup = Key('popup.complete');
   static const claimDouble = Key('popup.complete.double');
   static const next = Key('popup.complete.next');

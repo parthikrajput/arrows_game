@@ -219,6 +219,7 @@ void main() {
       hearts: 0,
       overlay: LevelFailedPopup(onRetry: nop, onHome: nop),
     ),
+    'stuck': game(197, overlay: StuckSheet(onRestart: nop, onHome: nop)),
     'complete': game(
       12,
       overlay: LevelCompletePopup(

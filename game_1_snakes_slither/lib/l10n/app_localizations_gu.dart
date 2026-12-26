@@ -1422,6 +1422,19 @@ class AppLocalizationsGu extends AppLocalizations {
   String get sunday => 'રવિવાર';
 
   @override
+  String get stuckTitle => 'સાપ અટવાઈ ગયા છે';
+
+  @override
+  String get stuckSub => 'કોઈ હાર્ટ ગુમાવ્યું નથી, આ હાર નથી';
+
+  @override
+  String get stuckBody =>
+      'અહીંથી કોઈ પણ ક્રમમાં બગીચો ખાલી થઈ શકે તેમ નથી. પૂરા હાર્ટ સાથે આ લેવલ ફરી શરૂ કરો.';
+
+  @override
+  String get stuckRestart => 'લેવલ ફરી શરૂ કરો';
+
+  @override
   String get hintNoSolution => 'અહીંથી કોઈ રસ્તો નથી. ફરી શરૂ કરી જુઓ.';
 
   @override

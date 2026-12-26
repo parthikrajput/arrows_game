@@ -108,8 +108,10 @@ Every Move must execute through this exact 9-step pipeline:
 ## Implementation Notes
 - 2026-10-31: The full rules model (full_rules/rules.dart) follows the 9-step move order, locks and counters.
 - 2026-11-01: The game screen plays the full rules (packages/puzzle_core/lib/src/play.dart + attempt.dart on full_rules/rules.dart with play mode): bumps are Moves that tick counters, locked taps carry a reason, Restless timeouts cost a heart, tangles allowed, Hydra end by tapped cell, group moves, mud stops, interactive taps. GameBloc: obstacle taps, queue of 1, Hint off-solution on an isolate. Verified: every level's solution wins with ★★★ through the game rules (test/play_test.dart, test/game_bloc_test.dart).
+- 2026-12-25: Hint and Stuck sheet use one search (full_rules/way_out.dart): it never looks at a board twice and tries the stored solution's order first. The bloc keeps the known way out and searches on an isolate only after the player leaves it. "Stuck" (standard §17.31, E-GAME-004) shows only when every move, bumps included, was followed without a win; when the search budget (`AttemptRules.stuckNodeLimit`) runs out, nothing is shown. On a dead board Second Chance is not offered. A Hammer hit makes the board be checked again.
 - Deviation: the separate Engine/MoveResolver files were not created; the 9-step order lives in Sim._endMove / tapSnake (one engine for checker, solver and game).
 
 ## Change Request History
 
+- 2026-12-25 | Hint gave up on 42 hard levels; the Stuck sheet did not exist | Code audit H1, H2 | user
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user

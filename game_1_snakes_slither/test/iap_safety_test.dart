@@ -372,6 +372,18 @@ void main() {
       expect([for (final p in await shop.unfinished()) p.purchaseId], ['paid', 'stuck', 'new-vip']);
     });
 
+    test('a purchase counts as delivered only once Google has it confirmed', () async {
+      final got = <String, bool>{};
+      final sub = shop.purchases.listen((l) => got.addAll({for (final p in l) p.purchaseId: p.delivered}));
+      plugin.stream.add([
+        _play(StoreIds.starterPack, 'old', acknowledged: true)..status = PurchaseStatus.restored,
+        _play(StoreIds.starterPack, 'owed')..status = PurchaseStatus.restored,
+      ]);
+      await pumpEventQueue();
+      expect(got, {'old': true, 'owed': false});
+      await sub.cancel();
+    });
+
     test('the Starter Pack and VIP are confirmed, not used up', () async {
       plugin.play.past = [_play(StoreIds.starterPack, 's1')];
       await shop.complete((await shop.unfinished()).single);

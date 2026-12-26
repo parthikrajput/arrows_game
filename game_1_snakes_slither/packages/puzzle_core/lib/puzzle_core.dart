@@ -2,6 +2,7 @@
 library;
 
 export 'src/attempt.dart';
+export 'src/full_rules/way_out.dart' show Outlook, WayOut;
 export 'src/play.dart' show PlayLevel, dirFromIndex, dirIndex;
 export 'src/engine.dart';
 export 'src/level_codec.dart';

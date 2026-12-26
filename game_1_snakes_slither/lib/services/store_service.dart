@@ -46,6 +46,7 @@ class StorePurchase {
     required this.status,
     required this.receipt,
     required this.source,
+    this.delivered = false,
     this.native,
   });
   final String productId;
@@ -60,6 +61,10 @@ class StorePurchase {
 
   /// "google_play" (or "fake" in tests).
   final String source;
+
+  /// The store already has it down as delivered, on this install or an
+  /// earlier one. A paid purchase that never reached the player stays false.
+  final bool delivered;
   final Object? native;
 }
 
@@ -130,6 +135,9 @@ class PlatformStoreService implements StoreService {
             },
       receipt: p.verificationData.serverVerificationData,
       source: p.verificationData.source,
+      delivered: p is GooglePlayPurchaseDetails
+          ? p.billingClientPurchase.isAcknowledged
+          : p.status == PurchaseStatus.restored,
       native: p,
     );
   }
@@ -345,6 +353,7 @@ class FakeStoreService implements StoreService {
         status: StorePurchaseStatus.restored,
         receipt: 'fake',
         source: 'fake',
+        delivered: true,
       ),
   ]);
 

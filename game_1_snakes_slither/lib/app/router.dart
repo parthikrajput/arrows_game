@@ -89,13 +89,12 @@ GoRouter buildRouter() => GoRouter(
       builder: (c, _) {
         final daily = c.read<DailyCubit>();
         final time = c.read<TimeGuard>();
-        final progress = c.read<ProgressCubit>();
-        final date = time.clock.now();
+        final date = time.now();
         final level = DailyLevelFactory.buildDailyLevel(
           dayKey: daily.state.dayKey,
           date: date,
           modifier: daily.state.modifier,
-          highestCleared: progress.state.highestCleared,
+          highestCleared: daily.state.ruleLevel,
           levels: c.read<LevelRepository>(),
         );
         return GameplayRoute(levelNumber: 0, customLevel: level, isDaily: true);
@@ -128,8 +127,9 @@ class _HomeRoute extends StatelessWidget {
     final home = HomeScreen(
       data: HomeData(
         coins: coins,
-        nextLevel: next,
-        allCleared: !repo.exists(next),
+        // The Rush after the last level is still played from here.
+        nextLevel: progress.pendingRush ?? next,
+        allCleared: progress.pendingRush == null && !repo.exists(next),
         wheelUnlocked: wheel.unlocked,
         freeSpinReady: wheel.freeAvailable,
         vipActive: ads.vipActive,

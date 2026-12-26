@@ -79,6 +79,56 @@ class _AnnounceState extends State<_Announce> {
       : widget.child;
 }
 
+/// Paper sheet at the bottom of the screen, over the visible board.
+class _BottomSheet extends StatelessWidget {
+  const _BottomSheet({required this.sheetKey, required this.children});
+  final Key sheetKey;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: _Announce(
+          table: false,
+          child: Material(
+            key: sheetKey,
+            type: MaterialType.transparency,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(18, 10, 18, 18 + MediaQuery.paddingOf(context).bottom),
+              decoration: const BoxDecoration(
+                color: AppColors.paper,
+                image: DecorationImage(
+                  image: AssetImage('assets/images/bg/paper.webp'),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(AppColors.popupWash, BlendMode.srcOver),
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: AppColors.gold, width: 3)),
+                boxShadow: [BoxShadow(color: Color(0x6B3C3014), offset: Offset(0, -8), blurRadius: 28)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(color: AppColors.cardBorder, borderRadius: BorderRadius.circular(3)),
+                  ),
+                  const SizedBox(height: 12),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Pause ──
 
 class PausePopup extends StatelessWidget {
@@ -462,6 +512,47 @@ class LevelFailedPopup extends StatelessWidget {
   );
 }
 
+// ── Stuck ──
+
+/// No order of moves can win any more (canvas Stuck.dc.html). Not a fail.
+class StuckSheet extends StatelessWidget {
+  const StuckSheet({super.key, required this.onRestart, required this.onHome});
+  final VoidCallback onRestart;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return _BottomSheet(
+      sheetKey: AppKeys.stuckSheet,
+      children: [
+        Row(
+          children: [
+            const PipView(PipPose.curious, width: 76),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.stuckTitle, style: AppText.serif(24)),
+                  const SizedBox(height: 2),
+                  Text(l.stuckSub, style: AppText.ui(15, weight: 700)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(l.stuckBody, style: AppText.ui(16, height: 1.4)),
+        const SizedBox(height: 16),
+        GameButton(key: AppKeys.stuckRestart, label: l.stuckRestart, height: 56, fontSize: 21, onTap: onRestart),
+        const SizedBox(height: 10),
+        GameButton(label: l.home, tone: ButtonTone.cream, height: 48, onTap: onHome),
+      ],
+    );
+  }
+}
+
 // ── Level Complete ──
 
 class LevelCompletePopup extends StatelessWidget {
@@ -714,64 +805,31 @@ class MiniShopSheet extends StatelessWidget {
       );
     }
 
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: _Announce(
-          table: false,
-          child: Material(
-            key: AppKeys.miniShop,
-            type: MaterialType.transparency,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(18, 10, 18, 18 + MediaQuery.paddingOf(context).bottom),
-              decoration: const BoxDecoration(
-                color: AppColors.paper,
-                image: DecorationImage(
-                  image: AssetImage('assets/images/bg/paper.webp'),
-                  fit: BoxFit.cover,
-                  colorFilter: ColorFilter.mode(AppColors.popupWash, BlendMode.srcOver),
-                ),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: AppColors.gold, width: 3)),
-                boxShadow: [BoxShadow(color: Color(0x6B3C3014), offset: Offset(0, -8), blurRadius: 28)],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(color: AppColors.cardBorder, borderRadius: BorderRadius.circular(3)),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.l10n.outOfBooster(context.l10n.boosterName(data.booster)),
-                          style: AppText.serif(23),
-                        ),
-                      ),
-                      CoinPill(coins: data.coins),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      tile(1, data.singlePrice, onBuySingle),
-                      const SizedBox(width: 12),
-                      tile(3, data.packPrice, onBuyPack),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  GameButton(label: context.l10n.close, tone: ButtonTone.cream, height: 48, onTap: onClose),
-                ],
+    return _BottomSheet(
+      sheetKey: AppKeys.miniShop,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.l10n.outOfBooster(context.l10n.boosterName(data.booster)),
+                style: AppText.serif(23),
               ),
             ),
-          ),
+            CoinPill(coins: data.coins),
+          ],
         ),
-      ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            tile(1, data.singlePrice, onBuySingle),
+            const SizedBox(width: 12),
+            tile(3, data.packPrice, onBuyPack),
+          ],
+        ),
+        const SizedBox(height: 14),
+        GameButton(label: context.l10n.close, tone: ButtonTone.cream, height: 48, onTap: onClose),
+      ],
     );
   }
 }

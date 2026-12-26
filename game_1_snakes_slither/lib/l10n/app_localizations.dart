@@ -2551,6 +2551,30 @@ abstract class AppLocalizations {
   /// **'Sunday'**
   String get sunday;
 
+  /// No description provided for @stuckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The snakes are stuck'**
+  String get stuckTitle;
+
+  /// No description provided for @stuckSub.
+  ///
+  /// In en, this message translates to:
+  /// **'No heart lost, and this is not a fail'**
+  String get stuckSub;
+
+  /// No description provided for @stuckBody.
+  ///
+  /// In en, this message translates to:
+  /// **'From here, no order of moves can clear the garden. Start this level again with full hearts.'**
+  String get stuckBody;
+
+  /// No description provided for @stuckRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart level'**
+  String get stuckRestart;
+
   /// No description provided for @hintNoSolution.
   ///
   /// In en, this message translates to:
