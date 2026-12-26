@@ -147,9 +147,10 @@ class _HomeRoute extends StatelessWidget {
     final home = HomeScreen(
       data: HomeData(
         coins: coins,
-        // The Rush after the last level is still played from here.
-        nextLevel: progress.pendingRush ?? next,
-        allCleared: progress.pendingRush == null && !repo.exists(next),
+        // The Rush after the last level and the Phase Complete screen are
+        // still opened from here.
+        nextLevel: progress.pendingRush ?? (progress.phaseCompletePending ? progress.highestCleared : next),
+        allCleared: progress.pendingRush == null && !progress.phaseCompletePending && !repo.exists(next),
         wheelUnlocked: wheel.unlocked,
         freeSpinReady: wheel.freeAvailable,
         vipActive: ads.vipActive,
@@ -160,7 +161,13 @@ class _HomeRoute extends StatelessWidget {
         dailyCompleted: daily.completed,
       ),
       // An earned Golden Slither Rush that was interrupted comes first.
-      onPlay: () => context.go(progress.pendingRush != null ? '/rush/${progress.pendingRush}' : '/play/$next'),
+      onPlay: () => context.go(
+        progress.pendingRush != null
+            ? '/rush/${progress.pendingRush}'
+            : progress.phaseCompletePending
+            ? '/phase-complete'
+            : '/play/$next',
+      ),
       onOpenMap: () => context.go('/map'),
       onOpenSettings: () => context.go('/settings'),
       onOpenShop: () => context.go('/shop'),
@@ -323,7 +330,11 @@ class _PhaseCompleteRoute extends StatelessWidget {
   const _PhaseCompleteRoute();
   @override
   Widget build(BuildContext context) {
-    final p = context.watch<ProgressCubit>().state;
+    final progress = context.watch<ProgressCubit>();
+    final p = progress.state;
+    if (p.phaseCompletePending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => progress.phaseCompleteShown());
+    }
     final repo = context.read<LevelRepository>();
     var stars = 0;
     for (var n = 1; n <= repo.count; n++) {

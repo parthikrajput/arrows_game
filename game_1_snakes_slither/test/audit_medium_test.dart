@@ -82,6 +82,22 @@ void main() {
       expect(find.byType(RushIntroPopup), findsOneWidget);
     });
 
+    testWidgets('closed on its results: Play opens Phase Complete, once', (t) async {
+      await t.runAsync(() async {
+        await store.write('compliance', {'ageGateDone': true, 'underAge': false});
+        await store.write('tutorial', {
+          'seen': ['starter_popup'],
+        });
+        await store.write('progress', cleared(500, rush: 500));
+        final progress = ProgressCubit(store)..clearPendingRush();
+        await progress.close();
+      });
+      await boot(t);
+      await go(t, AppKeys.homePlay);
+      expect(find.byKey(AppKeys.phaseCompleteScreen), findsOneWidget);
+      expect(ProgressCubit(store).state.phaseCompletePending, isFalse);
+    });
+
     testWidgets('without one, Play stays off once every level is cleared', (t) async {
       await t.runAsync(() async {
         await store.write('compliance', {'ageGateDone': true, 'underAge': false});

@@ -49,7 +49,12 @@ class PhaseCompleteScreen extends StatelessWidget {
                     children: [
                       const ArtIcon(Art.star, size: 28),
                       const SizedBox(width: 8),
-                      Text('${fmt(stars)} / ${fmt(maxStars)}', style: AppText.fredoka(24)),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('${fmt(stars)} / ${fmt(maxStars)}', style: AppText.fredoka(24)),
+                        ),
+                      ),
                     ],
                   ),
                 ),
