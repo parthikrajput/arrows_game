@@ -285,6 +285,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Progress is saved on this device only. Uninstalling the app removes it; purchases come back with Restore purchases.';
 
   @override
+  String get localSaveNoteSignIn =>
+      'Progress is saved on this device. Sign in to Google Play Games to keep it if you uninstall; purchases come back with Restore purchases.';
+
+  @override
+  String get cloudSaveNote =>
+      'Progress is backed up to Google Play Games; purchases come back with Restore purchases.';
+
+  @override
   String get pipNeedsBerry => 'Pip needs a berry!';
 
   @override
@@ -1679,16 +1687,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSave => 'Cloud save';
+  String get cloudSave => 'Google Play Games';
 
   @override
-  String get cloudSaveLink => 'Link Play Games';
+  String get cloudSaveLink => 'Sign in';
 
   @override
-  String get cloudSaveOn => 'On';
+  String get cloudSaveOn => 'Signed in';
 
   @override
-  String get cloudSaveBusy => 'Linking…';
+  String get cloudSaveBusy => 'Signing in…';
 
   @override
   String get cloudSaveRetry => 'Try again';

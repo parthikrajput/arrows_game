@@ -35,7 +35,7 @@ The shared standard wins (§13 Phase 2 backend, §17.27, §17.36, §17.37):
 1. Play Games signs in as before.
 2. Once Firebase is up, if the player is 13+ and the build has the ids: if the Firebase user is already linked, nothing happens. Otherwise a **quiet link** runs: only if Play Games is already signed in, never a sign-in sheet.
 
-### Link (quiet, or Settings → "Cloud save")
+### Link (quiet, or Settings → "Google Play Games")
 - Get a PGS server auth code for the project's web client id.
 - No Firebase user (fresh install): sign in with Play Games.
 - Anonymous user: `linkWithCredential`. The uid and the Ranks entry stay.
@@ -50,8 +50,10 @@ The shared standard wins (§13 Phase 2 backend, §17.27, §17.36, §17.37):
 - Synced sections: `progress`, `wallet`, `streak`, `daily`, `wheel`, `shop`, `tutorial`.
 - Uploaded right after linking, then after level clears and streak changes at most once a minute, and always when the app goes to the background with a pending change.
 
-### Settings row "Cloud save"
-Shown only to linked-capable players (13+, Firebase and PGS ids present). Trailing text: "Link Play Games" / "Linking…" / "On" / "Try again". Tapping links, or backs up now when already linked.
+### Settings row "Google Play Games"
+Shown only to linked-capable players (13+, Firebase and PGS ids present). Trailing text: "Sign in" / "Signing in…" / "Signed in" / "Try again". Tapping links, or backs up now when already linked.
+
+The save note above the MORE card follows the same state: row hidden ⇒ "Progress is saved on this device only…"; not linked ⇒ "Progress is saved on this device. Sign in to Google Play Games to keep it if you uninstall…"; linked ⇒ "Progress is backed up to Google Play Games…". Test: `test/settings_save_note_test.dart`.
 
 ---
 

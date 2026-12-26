@@ -33,7 +33,7 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback? onReportProblem;
   final VoidCallback? onRestorePurchases;
 
-  /// Null hides the "Cloud save" row.
+  /// Null hides the "Google Play Games" row.
   final CloudSaveData? cloudSave;
 
   /// Links Play Games, or backs up now when already linked.
@@ -57,7 +57,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           IconWell(child: _SettingGlyph(icon)),
           const SizedBox(width: 12),
           Expanded(child: Text(label, style: AppText.nunito(16))),
-          if (trailing != null) Text(trailing, style: AppText.nunito(14, color: AppColors.muted)),
+          if (trailing != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(trailing, style: AppText.nunito(14, color: AppColors.muted)),
+            ),
           const Padding(
             padding: EdgeInsets.only(left: 6),
             child: _SettingGlyph(_Glyph.chevron, size: 16, color: AppColors.inkMuted),
@@ -106,7 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   children: [
-                    SettingsList(settings: w.settings, onToggle: w.onToggle),
+                    SettingsList(settings: w.settings, onToggle: w.onToggle, cloudSave: w.cloudSave),
                     const SizedBox(height: 14),
                     SectionLabel(context.l10n.sectionMore),
                     StoneCard(

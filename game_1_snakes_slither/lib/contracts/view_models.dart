@@ -405,7 +405,7 @@ class MiniShopData extends Equatable {
   List<Object?> get props => [booster, singlePrice, packPrice, coins];
 }
 
-/// Settings row "Cloud save" (Google Play Games). Null hides the row
+/// Settings row "Google Play Games" (cloud save). Null hides the row
 /// (under 13, or the build has no Firebase / Play Games ids).
 class CloudSaveData extends Equatable {
   const CloudSaveData({this.linked = false, this.busy = false, this.failed = false});

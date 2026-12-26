@@ -26,7 +26,7 @@ The code is ready for each item below. The only thing missing is a key, a file o
 
 Done (2026-12-23): PGS project id `948952629451` and web client `948952629451-ek8ldi3ou6dc9qbddm1m5eqn3lmakt99.apps.googleusercontent.com` are the build defaults (`build.gradle.kts`, `cloud_save_service.dart`), so steps 1 and 4 need no flags. An empty value turns Play Games off.
 
-Without steps 1 and 4 the "Cloud save" row is hidden and nothing signs in. Players under 13 never see it.
+Without steps 1 and 4 the "Google Play Games" row in Settings is hidden and nothing signs in. Players under 13 never see it.
 
 ## 1a. GA4 analytics
 1. Register the custom definitions in specs/tech/analytics.md ("GA4 Custom Definitions Checklist") **before launch**, because nothing is back-filled.

@@ -233,9 +233,13 @@ class PausePopup extends StatelessWidget {
 
 /// Shared by Pause and the Home settings screen.
 class SettingsList extends StatelessWidget {
-  const SettingsList({super.key, required this.settings, required this.onToggle});
+  const SettingsList({super.key, required this.settings, required this.onToggle, this.cloudSave});
   final SettingsData settings;
   final void Function(SettingKey) onToggle;
+
+  /// Picks the save note: null means this player can't use Play Games,
+  /// so progress really is on this device only.
+  final CloudSaveData? cloudSave;
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +286,11 @@ class SettingsList extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          context.l10n.localSaveNote,
+          switch (cloudSave) {
+            null => context.l10n.localSaveNote,
+            CloudSaveData(linked: true) => context.l10n.cloudSaveNote,
+            _ => context.l10n.localSaveNoteSignIn,
+          },
           textAlign: TextAlign.center,
           style: AppText.nunito(13, color: AppColors.muted),
         ),

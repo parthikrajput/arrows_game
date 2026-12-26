@@ -268,7 +268,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It sta
 | MORE | Language, Jungle Guide, Spin odds, Privacy choices, Share diagnostics, Restore purchases, Report a problem, Privacy Policy, Terms |
 
 - **[differs from picture]** The MORE card has six more rows than the picture. They already exist in the app and the store or the law needs several of them. The screen scrolls.
-- Version number and "Progress is saved on this device only" at the bottom.
+- Version number at the bottom. The save note sits above the MORE card and depends on Play Games sign-in: see [auth-and-account-linking.md](../tech/auth-and-account-linking.md), Settings row.
 - Sheets (**No picture**), all in `PopupCard` style from the bottom: language list, Jungle Guide grid (unseen cards as a grey shape), spin odds, privacy choices, report a problem (type, text for 13 and over, report number).
 - Keys: `homeSettings` and all `settings…` keys stay.
 

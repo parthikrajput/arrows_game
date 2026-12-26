@@ -577,6 +577,18 @@ abstract class AppLocalizations {
   /// **'Progress is saved on this device only. Uninstalling the app removes it; purchases come back with Restore purchases.'**
   String get localSaveNote;
 
+  /// No description provided for @localSaveNoteSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress is saved on this device. Sign in to Google Play Games to keep it if you uninstall; purchases come back with Restore purchases.'**
+  String get localSaveNoteSignIn;
+
+  /// No description provided for @cloudSaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress is backed up to Google Play Games; purchases come back with Restore purchases.'**
+  String get cloudSaveNote;
+
   /// No description provided for @pipNeedsBerry.
   ///
   /// In en, this message translates to:
@@ -2998,25 +3010,25 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSave.
   ///
   /// In en, this message translates to:
-  /// **'Cloud save'**
+  /// **'Google Play Games'**
   String get cloudSave;
 
   /// No description provided for @cloudSaveLink.
   ///
   /// In en, this message translates to:
-  /// **'Link Play Games'**
+  /// **'Sign in'**
   String get cloudSaveLink;
 
   /// No description provided for @cloudSaveOn.
   ///
   /// In en, this message translates to:
-  /// **'On'**
+  /// **'Signed in'**
   String get cloudSaveOn;
 
   /// No description provided for @cloudSaveBusy.
   ///
   /// In en, this message translates to:
-  /// **'Linking…'**
+  /// **'Signing in…'**
   String get cloudSaveBusy;
 
   /// No description provided for @cloudSaveRetry.

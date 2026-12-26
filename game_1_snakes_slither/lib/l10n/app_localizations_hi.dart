@@ -285,6 +285,14 @@ class AppLocalizationsHi extends AppLocalizations {
       'प्रगति सिर्फ़ इसी फ़ोन में सेव होती है। ऐप अनइंस्टॉल करने पर यह मिट जाती है; खरीदारी \"खरीदारी वापस पाएँ\" से वापस आ जाती है।';
 
   @override
+  String get localSaveNoteSignIn =>
+      'प्रगति इसी फ़ोन में सेव होती है। ऐप अनइंस्टॉल करने पर भी इसे बचाए रखने के लिए Google Play Games में साइन इन करें; खरीदारी \"खरीदारी वापस पाएँ\" से वापस आ जाती है।';
+
+  @override
+  String get cloudSaveNote =>
+      'प्रगति Google Play Games में सेव रहती है; खरीदारी \"खरीदारी वापस पाएँ\" से वापस आ जाती है।';
+
+  @override
   String get pipNeedsBerry => 'पिप को बेरी चाहिए!';
 
   @override
@@ -1679,16 +1687,16 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get cloudSave => 'क्लाउड सेव';
+  String get cloudSave => 'Google Play Games';
 
   @override
-  String get cloudSaveLink => 'Play Games जोड़ें';
+  String get cloudSaveLink => 'साइन इन';
 
   @override
-  String get cloudSaveOn => 'चालू';
+  String get cloudSaveOn => 'साइन इन है';
 
   @override
-  String get cloudSaveBusy => 'जुड़ रहा है…';
+  String get cloudSaveBusy => 'साइन इन हो रहा है…';
 
   @override
   String get cloudSaveRetry => 'फिर कोशिश करें';
