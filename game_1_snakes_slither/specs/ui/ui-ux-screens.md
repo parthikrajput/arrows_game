@@ -172,7 +172,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It sta
 
 #### 4.11 Pause
 - Pip (`curious`) on stone above the card. "Game Paused", flourish, pill with level and moves.
-- Buttons from top: Resume (green), Restart Level (gold), Sound and Music switches, then Map and Home (pale, side by side).
+- Buttons from top: Resume (green), Restart Level (gold), Sound switch, then Map and Home (pale, side by side).
 - **[differs from picture]** The pill reads "Level 37 · 12 moves", not "12 Moves Left". There is no move limit. Home is added beside Map because the flow needs both.
 - Restart asks for confirmation when moves were made.
 - Haptics, colour-blind mode and the rest are in Settings.
@@ -265,7 +265,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It sta
 
 | Card | Rows |
 |---|---|
-| GAME | Sound, Music, Haptics, Daily reminders (hidden for under-13s) |
+| GAME | Sound, Haptics, Daily reminders (hidden for under-13s) |
 | COMFORT | Colour-blind mode, Reduce motion, Brighter nights, Battery Saver |
 | MORE | Jungle Guide, Spin odds, Privacy choices, Share diagnostics, Restore purchases, Report a problem, Privacy Policy, Terms |
 
@@ -366,3 +366,4 @@ All start as **Not run**.
 - 2026-12-25 | Daily reminder question and Settings switch added | New feature | user
 - 2026-12-26 | Daily texts: HUD says "Daily" instead of "Level 0", the line under the title no longer repeats the modifier, "1 day" is singular | Found on the phone | user
 - 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user
+- 2026-12-26 | Music switch hidden in Settings and Pause until the game has music tracks; the saved setting stays | The switch did nothing | user

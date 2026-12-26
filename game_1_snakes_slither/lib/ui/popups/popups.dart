@@ -208,9 +208,8 @@ class PausePopup extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
+              // A Music switch comes back beside it once the game has tracks.
               toggle(SettingKey.sound, settings.sound, l.sound),
-              const SizedBox(width: 10),
-              toggle(SettingKey.music, settings.music, l.music),
             ],
           ),
           const SizedBox(height: 14),
@@ -266,7 +265,6 @@ class SettingsList extends StatelessWidget {
           child: Column(
             children: [
               row(context.l10n.sound, SettingKey.sound, settings.sound, first: true),
-              row(context.l10n.music, SettingKey.music, settings.music),
               row(context.l10n.haptics, SettingKey.haptics, settings.haptics),
               if (reminders case final on?)
                 SettingRow(
