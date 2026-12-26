@@ -30,7 +30,7 @@ Let players rate the game (1–5 stars) and leave an optional note, asking at a 
 - lib/ui/popups/review_popup.dart (new): the popup.
 - lib/features/gameplay/gameplay_route.dart: counts wins, shows the popup, skips that break's interstitial.
 - lib/app/app.dart: provides ReviewCubit, retries a pending review after Firebase starts.
-- lib/contracts/app_keys.dart, lib/l10n/app_en.arb, app_gu.arb, app_hi.arb.
+- lib/contracts/app_keys.dart, lib/l10n/app_en.arb.
 - lib/services/analytics.dart (3 events), packages/puzzle_core/lib/src/logging/codes.dart (W-REV-001).
 - firestore.rules (`reviews/{uid}`).
 - test/review_test.dart (new), test/flow_test.dart.

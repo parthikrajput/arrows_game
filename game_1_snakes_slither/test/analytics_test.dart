@@ -72,19 +72,19 @@ void main() {
       final be = RecordingBackend();
       final a = Analytics(backend: be)
         ..log('ftue_step', {'step': '1_tap_to_slither'})
-        ..setUserProperty('language', 'gu')
+        ..setUserProperty('payer', 'no')
         ..log('level_start', {'level': 1});
       expect(be.events, isEmpty, reason: 'nothing before the age gate');
       a.setCollection(enabled: true);
       expect([for (final e in be.events) e.$1], ['ftue_step', 'level_start']);
-      expect(be.props['language'], 'gu');
+      expect(be.props['payer'], 'no');
       a.log('level_win', {'level': 1});
       expect(be.events.last.$1, 'level_win');
     });
 
     test('consent given before Firebase starts: everything is held, then sent', () {
       final a = Analytics()
-        ..setUserProperty('language', 'gu')
+        ..setUserProperty('payer', 'no')
         ..log('ftue_step', {'step': '1_tap_to_slither'})
         ..setCollection(enabled: true) // returning player, age gate already done
         ..setUserProperty('device_tier', 'low')
@@ -93,7 +93,7 @@ void main() {
       final be = RecordingBackend();
       a.backend = be;
       expect([for (final e in be.events) e.$1], ['ftue_step', 'level_start']);
-      expect(be.props, {'language': 'gu', 'device_tier': 'low'});
+      expect(be.props, {'payer': 'no', 'device_tier': 'low'});
       expect(be.childDirected, isTrue);
       a.log('level_win', {'level': 1});
       expect(be.events.last.$1, 'level_win', reason: 'after that, events go straight out');

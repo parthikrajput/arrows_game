@@ -30,7 +30,7 @@ flutter pub get (also regenerates translations) · flutter analyze · flutter te
 ## Undocumented Architecture
 This file is read in full every session, every line here is a fixed cost paid on every task. Keep this section lean; a feature-specific invariant belongs in that feature's own spec, not here.
 - ./SHARED_CORE_STANDARD.md (in this folder) is the single source of truth for rules and numbers. If a number in this folder differs, the standard wins. Never change a shared rule or number only in this game; change it in this copy and in the same file of the other three game folders.
-- Player-facing text is never hardcoded: add it to lib/l10n/app_en.arb, app_gu.arb and app_hi.arb together (test/l10n_test.dart fails otherwise). Details: specs/ui/ui-ux-screens.md.
+- Player-facing text is never hardcoded: add it to lib/l10n/app_en.arb (the game is English only). Details: specs/ui/ui-ux-screens.md.
 - Shared standards (game-wise copies, in this folder): SOUND_EFFECTS_IMPLEMENTATION.md, VFX_IMPLEMENTATION.md, LOGGING_AND_ERROR_TRACKING.md, PERFORMANCE_OPTIMIZATION.md, SPLASH_AND_INSTANT_LAUNCH.md.
 
 ## Rules

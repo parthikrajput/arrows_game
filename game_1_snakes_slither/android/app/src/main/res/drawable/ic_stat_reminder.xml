@@ -1,0 +1,15 @@
+<!-- Status bar icon (Android uses only its shape): a snake with raised head. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M3.5,19.5 H16 A3.25,3.25 0 0 0 16,13 H8.5 A3.25,3.25 0 0 1 8.5,6.5 H15"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.5,3 H17 A3.5,3.5 0 0 1 17,10 H14.5 Z" />
+</vector>

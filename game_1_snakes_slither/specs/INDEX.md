@@ -21,6 +21,7 @@ Group | File Path | Description | Status
 | economy | specs/economy/boosters-coins-shop.md | Boosters, coins inflow/outflow, Gift Baskets, Golden Slither Rush, Lucky Lily Wheel, Shop, ads, and VIP | Implemented |
 | meta | specs/meta/daily-challenge-and-streak.md | Daily Jungle Puzzle, 7 weekday modifiers, silhouettes, 7-day streak ladder, Saver Leaf, and leaderboards | Implemented |
 | meta | specs/meta/game-review-prompt.md | Game review popup: stars and a note after 5 levels, again every 10 levels until a review is sent, stored in Firestore | Implemented |
+| meta | specs/meta/daily-reminders.md | Phone reminders for the Daily and streak: one a day at most, opt-in after a Daily win, off for under-13s | Implemented |
 | ui | specs/ui/design-system-moss-stone.md | Light Moss and Natural Stone design system: colours, gradients, type, shapes, shadows, motion, shared widgets, and old-to-new token map | Implemented |
 | ui | specs/ui/art-assets-moss-stone.md | Art style, Pip and snake rules, obstacle materials, full asset list, export rules, and size budgets | Implemented |
 | ui | specs/ui/obstacle-look-moss-stone.md | Look, states, markers, intro texts, and checks for all 49 Phase 1 obstacles in the new style | Implemented |

@@ -17,10 +17,6 @@ void main() {
     for (final (family, files) in [
       ('SourceSerif4', ['SourceSerif4-Bold']),
       ('Roboto', ['Roboto-Medium', 'Roboto-Bold']),
-      ('NotoSansGujarati', ['NotoSansGujarati-Medium', 'NotoSansGujarati-Bold']),
-      ('NotoSansDevanagari', ['NotoSansDevanagari-Medium', 'NotoSansDevanagari-Bold']),
-      ('NotoSerifGujarati', ['NotoSerifGujarati-Bold']),
-      ('NotoSerifDevanagari', ['NotoSerifDevanagari-Bold']),
     ]) {
       final loader = FontLoader(family);
       for (final f in files) {
@@ -42,14 +38,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: SettingsScreen(
-          settings: SettingsData(
-            sound: true,
-            music: true,
-            haptics: true,
-            colourBlind: false,
-            reducedMotion: true,
-            language: locale,
-          ),
+          settings: SettingsData(sound: true, music: true, haptics: true, colourBlind: false, reducedMotion: true),
           onToggle: (_) {},
           onBack: () {},
           cloudSave: cloud,
@@ -60,7 +49,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   }
 
-  for (final locale in ['en', 'hi', 'gu']) {
+  for (final locale in ['en']) {
     final l = lookupAppLocalizations(Locale(locale));
 
     for (final (name, cloud, note, status) in [

@@ -18,6 +18,7 @@ import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
+import 'package:snakes_slither/ui/popups/reminder_popup.dart';
 import 'package:snakes_slither/ui/popups/review_popup.dart';
 import 'package:snakes_slither/ui/popups/update_popup.dart';
 import 'package:snakes_slither/ui/popups/tutorial_popups.dart';
@@ -44,19 +45,12 @@ final _w = double.tryParse(Platform.environment['UI_SHOTS_WIDTH'] ?? '') ?? 390;
 final _h = double.tryParse(Platform.environment['UI_SHOTS_HEIGHT'] ?? '') ?? 844;
 final _dpr = double.tryParse(Platform.environment['UI_SHOTS_DPR'] ?? '') ?? 2;
 
-/// UI_SHOTS_LOCALE=gu (or hi) renders the screens in that language.
-final _locale = Locale(Platform.environment['UI_SHOTS_LOCALE'] ?? 'en');
-
 void main() {
   setUpAll(() async {
     if (_out == null) return;
     for (final (family, files) in [
       ('SourceSerif4', ['SourceSerif4-Bold']),
       ('Roboto', ['Roboto-Medium', 'Roboto-Bold']),
-      ('NotoSansGujarati', ['NotoSansGujarati-Medium', 'NotoSansGujarati-Bold']),
-      ('NotoSansDevanagari', ['NotoSansDevanagari-Medium', 'NotoSansDevanagari-Bold']),
-      ('NotoSerifGujarati', ['NotoSerifGujarati-Bold']),
-      ('NotoSerifDevanagari', ['NotoSerifDevanagari-Bold']),
     ]) {
       final loader = FontLoader(family);
       for (final f in files) {
@@ -355,7 +349,11 @@ void main() {
       onSpinAd: nop,
       onBack: nop,
     ),
-    'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop),
+    'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop, reminders: true, onReminders: nop),
+    'reminder': game(
+      12,
+      overlay: ReminderPopup(onYes: nop, onNotNow: nop),
+    ),
     'review': game(
       12,
       overlay: ReviewPopup(onSubmit: (_, _) {}, onNotNow: nop, onDone: nop),
@@ -554,7 +552,6 @@ void main() {
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
-            locale: _locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: e.value,

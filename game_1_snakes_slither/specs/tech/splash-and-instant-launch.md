@@ -160,7 +160,7 @@ All items initialized with status **"Not run"**:
 - SPL-20: Exceptions thrown in first 200 ms are buffered and transmitted to Crashlytics.
 - SPL-21: Status and navigation bar icons are dark from the first pixel to Home, with no change.
 - SPL-22: Photosensitivity review confirms zero regions flashing > 3 times per second.
-- SPL-23: The word "LOADING" shows correctly in Gujarati and Hindi.
+- SPL-23: Retired (the game is English only).
 - SPL-24: The intro and its pictures are removed after it ends.
 - SPL-25: With the loading bar on, time to a usable Home is the same as with it off (within 20 ms).
 - SPL-26: A phone in dark mode shows the same light splash, with no dark flash.
@@ -176,7 +176,7 @@ All items initialized with status **"Not run"**:
 - `lib/ui/screens/home_screen.dart` (a way to hide Pip, stone and tiles while the intro draws them)
 - `lib/app/app.dart` (start time of heavy work)
 - `assets/images/hero/splash/`: new pictures, see the list below
-- `lib/l10n/app_en.arb`, `app_gu.arb`, `app_hi.arb` ("Loading")
+- `lib/l10n/app_en.arb` ("Loading")
 - `test/intro_test.dart`
 - `SplashExit.kt` (no blur)
 - No change: `GameApp.kt`, `MainActivity.kt`, tap catcher, jank guard
@@ -232,3 +232,4 @@ All items initialized with status **"Not run"**:
 - 2026-12-26 | Jank guard limit 50 ms to 100 ms | The guard skipped the intro on every start on a high-tier phone (start-up frames 52–53 ms) | user
 - 2026-12-26 | Intro pictures decode from `main()`, before the first frame | The full intro fell back to Short on every fresh start because its pictures were not ready in 300 ms | user
 - 2026-12-26 | System splash shows the medal instead of plain paper, and the intro continues from it; the intro never plays twice in one session | The plain paper looked like an empty white screen; a cloud restore replayed the intro on first run | user
+- 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user

@@ -15,6 +15,7 @@ import '../contracts/view_models.dart';
 import '../data/level_repository.dart';
 import '../data/save_store.dart';
 import '../data/save_values.dart';
+import '../features/meta/reminders.dart';
 import '../logging/app_logger.dart';
 import '../logging/tap_logger.dart';
 import '../services/ads_service.dart';
@@ -29,6 +30,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../services/games_service.dart';
 import '../services/perf/perf.dart';
+import '../services/reminder_service.dart';
 import '../services/store_service.dart';
 import '../services/time_guard.dart';
 import '../state/account_cubit.dart';
@@ -38,6 +40,7 @@ import '../services/admob_service.dart';
 import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/progress_cubit.dart';
+import '../state/reminder_cubit.dart';
 import '../state/settings_cubit.dart';
 import '../state/shop_cubit.dart';
 import '../state/streak_cubit.dart';
@@ -69,6 +72,7 @@ class SnakesSlitherApp extends StatefulWidget {
     this.games,
     this.perf,
     this.cloud,
+    this.reminders,
     this.startServices = false,
     this.screenHeightPx,
   });
@@ -91,6 +95,9 @@ class SnakesSlitherApp extends StatefulWidget {
 
   /// Play Games link and cloud save; tests pass a fake.
   final CloudBackend? cloud;
+
+  /// Daily reminders; tests pass a fake.
+  final ReminderService? reminders;
 
   /// Log file and Firebase (the real app only; tests leave them off).
   final bool startServices;
@@ -163,6 +170,32 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
 
   IapCubit? _iap;
 
+  late final ReminderService _reminderService =
+      widget.reminders ?? (widget.startServices && LocalReminders.available ? LocalReminders() : NoReminders());
+  ReminderCubit? _reminders;
+  bool _introDone = false;
+
+  /// Reminders are only touched while the game is really on screen.
+  void _remindersVisible() {
+    if (!_introDone || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    unawaited(_reminders?.onVisible());
+  }
+
+  final _openedReminders = <String>{};
+
+  /// A tapped reminder opens the Daily. Android reports the same tap again on
+  /// every return, so each one counts once.
+  void _onReminderOpened(String payload) {
+    if (!_openedReminders.add(payload)) return;
+    _analytics.log('reminder_open', {'kind': payload.split('|').first});
+    final c = _router.routerDelegate.navigatorKey.currentContext;
+    if (c == null || c.read<UpdateCubit>().state.forced) return;
+    // A board in play is never thrown away.
+    final at = _router.routerDelegate.currentConfiguration.uri.path;
+    if (at.startsWith('/play') || at.startsWith('/rush') || at == '/daily/play') return;
+    _router.go('/daily');
+  }
+
   /// Lives above the save-backed cubits so it survives a cloud restore.
   late final AccountCubit _account = AccountCubit(
     widget.store,
@@ -229,6 +262,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
       _checkDay(force: true);
       // A payment may have finished, or the network come back, meanwhile.
       unawaited(_iap?.refresh());
+      _remindersVisible();
     },
   );
 
@@ -342,7 +376,9 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   /// After the intro: start Stage B heavy work and tell the player if the save had to be restored.
   void _onIntroDone() {
     _runStageB();
+    _introDone = true;
     _introPlayed = true;
+    _remindersVisible();
     if (!widget.store.restoredFromBackup) return;
     final c = _router.routerDelegate.navigatorKey.currentContext;
     if (c == null) return;
@@ -367,7 +403,6 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     _audio.soundEnabled = s.sound;
     _audio.musicEnabled = s.music;
     _audio.haptics.enabled = s.haptics;
-    _analytics.setUserProperty('language', s.language);
     if (_diagnostics != s.shareDiagnostics || !_consentApplied) {
       _diagnostics = s.shareDiagnostics;
       _consentApplied = true;
@@ -475,6 +510,25 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
               c.read<StreakCubit>(),
             ),
           ),
+          BlocProvider(
+            lazy: false,
+            create: (c) {
+              final l = lookupAppLocalizations(const Locale('en'));
+              return _reminders =
+                  ReminderCubit(
+                      widget.store,
+                      _reminderService,
+                      c.read<TimeGuard>(),
+                      c.read<DailyCubit>(),
+                      c.read<StreakCubit>(),
+                      c.read<ComplianceCubit>(),
+                      texts: (r) => reminderTexts(l, r),
+                      channelName: () => l.dailyReminders,
+                    )
+                    ..onTrack = _analytics.log
+                    ..onOpen = _onReminderOpened;
+            },
+          ),
         ],
         child: MultiBlocListener(
           listeners: [
@@ -484,6 +538,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
                 _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
                 startAds(underAge: c.underAge);
                 setState(() => _introAllowed = true);
+                _remindersVisible();
               },
             ),
             BlocListener<IapCubit, IapState>(
@@ -537,40 +592,40 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
                   c.read<ShopCubit>().refreshDay,
                 ]);
               _lastDayKey = TimeGuard.keyOf((widget.clock ?? SystemClock()).now());
+              // After a cloud restore the new save gets its own plan.
+              _remindersVisible();
             },
             child: UiFeedbackScope(
               feedback: _audio,
               child: TapLoggerScope(
-                child: BlocBuilder<SettingsCubit, SettingsData>(
-                  buildWhen: (a, b) => a.language != b.language,
-                  builder: (context, settings) => MaterialApp.router(
-                    title: 'Snakes Slither',
-                    debugShowCheckedModeBanner: false,
-                    theme: buildAppTheme(),
-                    routerConfig: _router,
-                    locale: Locale(settings.language),
-                    supportedLocales: AppLocalizations.supportedLocales,
-                    localizationsDelegates: AppLocalizations.localizationsDelegates,
-                    builder: (context, child) => !_introAllowed
-                        ? child ?? const SizedBox.shrink()
-                        : JungleDawnIntro(
-                            mode: _intro,
-                            shown: widget.startServices ? _onScreen.future : null,
-                            alreadyPlayed: _introPlayed,
-                            screenHeightPx: widget.screenHeightPx,
-                            playKey: AppKeys.homePlay,
-                            particles: QualityProfile.of(_perf.tier).introParticles,
-                            lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
-                            onJank: (ms) => AppLogger.instance.warn(
-                              'perf',
-                              LogCodes.perfIntroJankGuard,
-                              'intro jank guard',
-                              {'ms': ms, 'tier': _perf.tier.name},
-                            ),
-                            onDone: _onIntroDone,
-                            child: child ?? const SizedBox.shrink(),
+                child: MaterialApp.router(
+                  title: 'Snakes Slither',
+                  debugShowCheckedModeBanner: false,
+                  theme: buildAppTheme(),
+                  routerConfig: _router,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  localizationsDelegates: AppLocalizations.localizationsDelegates,
+                  builder: (context, child) => !_introAllowed
+                      ? child ?? const SizedBox.shrink()
+                      : JungleDawnIntro(
+                          mode: _intro,
+                          shown: widget.startServices ? _onScreen.future : null,
+                          alreadyPlayed: _introPlayed,
+                          screenHeightPx: widget.screenHeightPx,
+                          playKey: AppKeys.homePlay,
+                          particles: QualityProfile.of(_perf.tier).introParticles,
+                          lowTier:
+                              _perf.profile(batterySaver: context.read<SettingsCubit>().state.batterySaver).tier ==
+                              DeviceTier.low,
+                          onJank: (ms) => AppLogger.instance.warn(
+                            'perf',
+                            LogCodes.perfIntroJankGuard,
+                            'intro jank guard',
+                            {'ms': ms, 'tier': _perf.tier.name},
                           ),
-                  ),
+                          onDone: _onIntroDone,
+                          child: child ?? const SizedBox.shrink(),
+                        ),
                 ),
               ),
             ),

@@ -49,7 +49,7 @@ repo/
 │       │   ├── services/            ads_service.dart, iap_service.dart, audio_service.dart, haptics.dart,
 │       │   │                        analytics.dart, remote_config.dart, time_service.dart, games_services.dart
 │       │   ├── data/                save/ (save_data.dart, adapters.g.dart, migrations.dart), repositories/
-│       │   └── l10n/                app_en.arb, app_gu.arb, app_hi.arb
+│       │   └── l10n/                app_en.arb
 │       ├── assets/                  levels/phase_1.json.gz, levels/daily_seed_overrides.json, audio/, images/, fonts/
 │       ├── test/                    widget + bloc tests
 │       ├── integration_test/        flows (FTUE, revive, purchase sandbox)
@@ -902,7 +902,7 @@ Priority: P0 = launch blocker, P1 = must fix before 1.0.1. **Status: બધા "
 | QA-A11Y-02 | Accessibility | Text scale 200% | Menus readable, no clipped buttons | P0 | Not run |
 | QA-A11Y-03 | Accessibility | Reduced motion | No wiggle/confetti/shake; flows intact | P1 | Not run |
 | QA-A11Y-04 | Accessibility | TalkBack / VoiceOver on Home/Shop | All buttons labelled | P1 | Not run |
-| QA-L10N-01 | Localization | Switch en / gu / hi | All strings translated, Gujarati/Hindi fonts render | P0 | Not run |
+| QA-L10N-01 | Localization | Phone set to Hindi or Gujarati | Game shows English everywhere | P0 | Not run |
 | QA-LB-01 | Leaderboards | New highest level, stars, streak | Submitted to Play Games / Game Center | P1 | Not run |
 | QA-CI-01 | Level validator CI | Run validator on L1–500 | 100% pass; report D per level | P0 | Not run |
 | QA-CI-02 | Level validator CI | Inject unsolvable level in PR | CI fails, PR blocked | P0 | Not run |

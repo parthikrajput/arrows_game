@@ -16,19 +16,17 @@ class SettingsScreen extends StatefulWidget {
     required this.settings,
     required this.onToggle,
     required this.onBack,
-    this.onLanguage,
     this.onPrivacyChoices,
     this.onReportProblem,
     this.onRestorePurchases,
     this.cloudSave,
     this.onCloudSave,
+    this.reminders,
+    this.onReminders,
   });
   final SettingsData settings;
   final void Function(SettingKey) onToggle;
   final VoidCallback onBack;
-
-  /// 'en', 'gu' or 'hi'.
-  final void Function(String code)? onLanguage;
   final VoidCallback? onPrivacyChoices;
   final VoidCallback? onReportProblem;
   final VoidCallback? onRestorePurchases;
@@ -39,13 +37,15 @@ class SettingsScreen extends StatefulWidget {
   /// Links Play Games, or backs up now when already linked.
   final VoidCallback? onCloudSave;
 
+  /// Null hides the "Daily reminders" row.
+  final bool? reminders;
+  final VoidCallback? onReminders;
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const languages = {'en': 'English', 'gu': 'ગુજરાતી', 'hi': 'हिन्दी'};
-
   Widget _link(String label, _Glyph icon, VoidCallback? onTap, {Key? key, String? trailing}) => Pressable(
     key: key,
     onTap: onTap,
@@ -74,30 +74,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) => _page(context, widget);
 
-  Future<void> _pickLanguage(BuildContext context) async {
-    final code = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.card,
-      builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final e in _SettingsScreenState.languages.entries)
-              ListTile(
-                key: AppKeys.settingsLanguageOption(e.key),
-                title: Text(e.value, style: AppText.nunito(17)),
-                trailing: e.key == widget.settings.language
-                    ? const _SettingGlyph(_Glyph.check, color: AppColors.emerald)
-                    : null,
-                onTap: () => Navigator.pop(c, e.key),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (code != null) widget.onLanguage?.call(code);
-  }
-
   Widget _page(BuildContext context, SettingsScreen w) => Scaffold(
     body: CreamBackground(
       leaves: false,
@@ -110,20 +86,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   children: [
-                    SettingsList(settings: w.settings, onToggle: w.onToggle, cloudSave: w.cloudSave),
+                    SettingsList(
+                      settings: w.settings,
+                      onToggle: w.onToggle,
+                      reminders: w.reminders,
+                      onReminders: w.onReminders,
+                      cloudSave: w.cloudSave,
+                    ),
                     const SizedBox(height: 14),
                     SectionLabel(context.l10n.sectionMore),
                     StoneCard(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                       child: Column(
                         children: [
-                          _link(
-                            context.l10n.language,
-                            _Glyph.language,
-                            w.onLanguage == null ? null : () => _pickLanguage(context),
-                            key: AppKeys.settingsLanguage,
-                            trailing: languages[w.settings.language],
-                          ),
                           _link(
                             context.l10n.privacyChoices,
                             _Glyph.privacy,
@@ -310,7 +285,7 @@ class IconWell extends StatelessWidget {
   );
 }
 
-enum _Glyph { language, privacy, restore, flag, moon, battery, report, chevron, check, cloud }
+enum _Glyph { privacy, restore, flag, moon, battery, report, chevron, cloud, bell }
 
 /// Line icons used only in Settings, same stroke as [LineIconView].
 class _SettingGlyph extends StatelessWidget {
@@ -341,10 +316,6 @@ class _GlyphPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round;
     void line(List<Offset> pts, {bool close = false}) => canvas.drawPath(Path()..addPolygon(pts, close), p);
     switch (glyph) {
-      case _Glyph.language:
-        canvas.drawCircle(const Offset(12, 12), 9, p);
-        canvas.drawOval(Rect.fromCenter(center: const Offset(12, 12), width: 8, height: 18), p);
-        line(const [Offset(3.4, 12), Offset(20.6, 12)]);
       case _Glyph.privacy:
         canvas.drawPath(
           Path()
@@ -393,8 +364,17 @@ class _GlyphPainter extends CustomPainter {
         line(const [Offset(19.5, 20), Offset(19.5, 9)]);
       case _Glyph.chevron:
         line(const [Offset(8.5, 5), Offset(15.5, 12), Offset(8.5, 19)]);
-      case _Glyph.check:
-        line(const [Offset(4.5, 12.5), Offset(9.8, 17.8), Offset(19.5, 7)]);
+      case _Glyph.bell:
+        canvas.drawPath(
+          Path()
+            ..moveTo(4.5, 17)
+            ..quadraticBezierTo(6.5, 15, 6.5, 10)
+            ..arcToPoint(const Offset(17.5, 10), radius: const Radius.circular(5.5))
+            ..quadraticBezierTo(17.5, 15, 19.5, 17)
+            ..close(),
+          p,
+        );
+        line(const [Offset(10.4, 20.6), Offset(13.6, 20.6)]);
       case _Glyph.cloud:
         canvas.drawPath(
           Path()
@@ -411,6 +391,8 @@ class _GlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GlyphPainter o) => o.glyph != glyph || o.color != color;
 }
+
+const Widget remindersIcon = _SettingGlyph(_Glyph.bell);
 
 Widget settingsIcon(SettingKey k) => switch (k) {
   SettingKey.sound => const LineIconView(LineIcon.sound, size: 20, color: AppColors.bronze),

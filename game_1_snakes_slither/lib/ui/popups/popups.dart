@@ -233,13 +233,24 @@ class PausePopup extends StatelessWidget {
 
 /// Shared by Pause and the Home settings screen.
 class SettingsList extends StatelessWidget {
-  const SettingsList({super.key, required this.settings, required this.onToggle, this.cloudSave});
+  const SettingsList({
+    super.key,
+    required this.settings,
+    required this.onToggle,
+    this.reminders,
+    this.onReminders,
+    this.cloudSave,
+  });
   final SettingsData settings;
   final void Function(SettingKey) onToggle;
 
   /// Picks the save note: null means this player can't use Play Games,
   /// so progress really is on this device only.
   final CloudSaveData? cloudSave;
+
+  /// Null hides the "Daily reminders" row.
+  final bool? reminders;
+  final VoidCallback? onReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -257,6 +268,14 @@ class SettingsList extends StatelessWidget {
               row(context.l10n.sound, SettingKey.sound, settings.sound, first: true),
               row(context.l10n.music, SettingKey.music, settings.music),
               row(context.l10n.haptics, SettingKey.haptics, settings.haptics),
+              if (reminders case final on?)
+                SettingRow(
+                  key: AppKeys.settingsReminders,
+                  icon: remindersIcon,
+                  label: context.l10n.dailyReminders,
+                  value: on,
+                  onChanged: () => onReminders?.call(),
+                ),
             ],
           ),
         ),

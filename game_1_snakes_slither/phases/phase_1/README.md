@@ -19,7 +19,7 @@ Phase 1 = store launch. 500 hand-tuned + generator-built levels, 49 jungle mecha
 | Hand-tuned levels | L1–30, દરેક x1 intro, દરેક x9 Hard, L500 Finale |
 | Bonus rounds | Golden Slither Rush × 20 (after L25, 50 … 500) |
 | Gift Baskets | 49 (L10 … L490) + Jungle Treasure Chest at L500 |
-| Languages | English, ગુજરાતી, हिन्दी (ARB) |
+| Languages | English only (ARB) |
 
 ## 3. In Scope (Phase 1 માં છે)
 - Core rules engine (standard §2) + 49 mechanics + L500 Finale.

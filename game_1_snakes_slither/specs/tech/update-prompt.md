@@ -25,7 +25,7 @@ Tell players when a newer build is on Google Play, send them to it, and stay qui
 - lib/contracts/app_info.dart (`appBuild`), test/app_info_test.dart
 - lib/services/remote_config.dart (2 keys), lib/services/store_link.dart (new, url_launcher), lib/services/analytics.dart
 - lib/state/update_cubit.dart (new), lib/app/app.dart, lib/app/router.dart (Home)
-- lib/ui/popups/update_popup.dart (new), lib/contracts/app_keys.dart, lib/l10n/app_en.arb, app_gu.arb, app_hi.arb
+- lib/ui/popups/update_popup.dart (new), lib/contracts/app_keys.dart, lib/l10n/app_en.arb
 - packages/puzzle_core/lib/src/logging/codes.dart, LOGGING_AND_ERROR_TRACKING.md
 - pubspec.yaml (url_launcher), test/update_test.dart (new)
 

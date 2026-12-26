@@ -72,7 +72,7 @@ Answer a fixed list of design, retention and revenue questions from Firebase Ana
 - **Coins:** `WalletCubit.earn(source)` / `spend(sink, item)` are the only places coins are logged.
 - **Ads:** `AdsCubit` logs `ad_offer` / `ad_show` / `ad_fail`, plus `ad_revenue` per paid impression (AdMob paid event).
 - **Purchases:** `iap_start` → `iap_fail` or Firebase's standard `purchase` (value, currency, transaction_id, source), after server verification only.
-- **User properties:** `level_band`, `payer`, `vip`, `language`, `device_tier`, `audience`.
+- **User properties:** `level_band`, `payer`, `vip`, `device_tier`, `audience`.
 
 ## Event Inventory
 Common context on gameplay events: `level_id`, `tier`, `slot` (text; numbered levels) or `day_key`, `modifier` (Daily); `mode` (`level` / `daily`); `attempt` (number). T = text, N = number.
@@ -109,9 +109,11 @@ Common context on gameplay events: `level_id`, `tier`, `slot` (text; numbered le
 | time_lock | delta_h N | `TimeGuard.observe` (once per launch) |
 | ftue_step | step T | `TutorialCubit` |
 | consent_result | age_group T | app (age gate done) |
+| reminder_set | on N, via T (prompt, settings, system) | `ReminderCubit` |
+| reminder_open | kind T (streakEnding, streakSaver, dailyReady) | app (reminder tapped) |
 | app_error | code T, category T, fatal T | `AnalyticsErrorSink` (once per code per session) |
 
-User properties: `level_band` (0, 1-10, 11-25, 26-50, 51-100, 101-200 … 500), `payer` (yes/no), `vip` (yes/no), `language` (en/gu/hi), `device_tier` (low/mid/high), `audience` (child/general).
+User properties: `level_band` (0, 1-10, 11-25, 26-50, 51-100, 101-200 … 500), `payer` (yes/no), `vip` (yes/no), `device_tier` (low/mid/high), `audience` (child/general).
 
 ## Question-to-Signal Table
 All rows are **Needs GA4 definitions** until the checklist below is done in the console; after that they are answerable from data collected from then on.
@@ -157,7 +159,7 @@ Create under GA4 → Admin → Custom definitions. Nothing is back-filled, so do
 
 **Event-scoped metrics (26 of 50):** attempt, moves, duration_s (unit: seconds), hearts_lost, hearts_left, hints, shields, hammers, revives, par_moves, moves_over_par, snakes, amount, balance, need, have, coins, cleared, total, day, total_days, frames, jank_pct, p95_raster_ms (unit: milliseconds), ad_value (unit: currency), delta_h. All are units "standard" except where a unit is given.
 
-**User-scoped dimensions (6 of 25):** level_band, payer, vip, language, device_tier, audience.
+**User-scoped dimensions (5 of 25):** level_band, payer, vip, device_tier, audience.
 
 Reminders: definitions apply only to data collected after they are created; a `(not set)` row usually means older events or older builds. New definitions take 24–48 h to show in Explorations. Explorations show **sums** of a metric, so for an average divide by the event count.
 
@@ -198,3 +200,4 @@ Automated: test/analytics_test.dart (context conversion, slot/tier vs level file
 - 2026-11-05 | Created from the analytics starter prompt, adapted to Snakes Slither | Product analytics setup | user
 - 2026-12-22 | Early events no longer lost for returning players (audit B2) | Firebase audit | user
 - 2026-12-25 | `ad_show` counted interstitials that never showed; Rush skipped on the intro sent no `rush_end` (audit L1, L4) | Code audit | user
+- 2026-12-26 | User property `language` removed; the game is English only | Product decision | user

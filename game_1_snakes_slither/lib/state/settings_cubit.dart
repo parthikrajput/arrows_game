@@ -23,7 +23,6 @@ class SettingsCubit extends Cubit<SettingsData> {
       batterySaver: b('batterySaver', false),
       // On by default (06 §5.6); the player can turn it off in Settings.
       shareDiagnostics: b('shareDiagnostics', true),
-      language: j.stringAt('language') ?? 'en',
     );
   }
 
@@ -40,13 +39,8 @@ class SettingsCubit extends Cubit<SettingsData> {
       'brightNights': s.brightNights,
       'batterySaver': s.batterySaver,
       'shareDiagnostics': s.shareDiagnostics,
-      'language': s.language,
     });
   }
 
   void toggle(SettingKey k) => emit(state.toggled(k));
-
-  void setLanguage(String code) {
-    if (const {'en', 'gu', 'hi'}.contains(code)) emit(state.withLanguage(code));
-  }
 }

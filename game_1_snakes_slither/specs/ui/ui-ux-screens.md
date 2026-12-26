@@ -14,7 +14,7 @@ Rebuild every Phase 1 screen and popup in the "Light Moss and Natural Stone" loo
 ## Current State
 - Screens and popups exist in `lib/ui/screens/` and `lib/ui/popups/` in the older cream and flat-green look. One is missing: the Age Gate is only in the old read-only app (`apps/snakes_slither/lib/features/onboarding/age_gate_page.dart`); `lib/` has its texts but no screen.
 - They read their data from `lib/contracts/view_models.dart` and use test keys from `lib/contracts/app_keys.dart`.
-- All player text is in `lib/l10n/` in English, Gujarati and Hindi.
+- All player text is in `lib/l10n/`, in English only.
 - 22 screens in the new look are ready, plus 18 sample levels with obstacles: `design/moss_stone/screens/`. The other screens have no approved picture yet. They are marked **No picture** below and are built from the shared widgets.
 - Tokens, type and shared widgets have moved to `specs/ui/design-system-moss-stone.md`. Art files are in `specs/ui/art-assets-moss-stone.md`.
 
@@ -72,6 +72,7 @@ Rebuild every Phase 1 screen and popup in the "Light Moss and Natural Stone" loo
 | 24 | VIP No-Ads Pass | `VipScreen` | `vip.webp` |
 | 25 | Leaderboards | `LeaderboardsScreen` | `leaderboards.webp` |
 | 26 | Settings and its sheets | `SettingsScreen` | `settings.webp`; sheets: no picture |
+| 27 | Daily reminder question | `ReminderPopup` | No picture |
 
 ### 4. Screens
 
@@ -213,6 +214,7 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It sta
 - Streak card: 7 days on a line. Done: green tick. Today: gold ring. Later: pale coin. Day 7: chest. Coins under each day, plus a small booster icon on days 3, 5, 6 and 7.
 - Today card: "Today's Special Puzzle", small board with Pip, reward, ribbon with today's modifier (for example "Fog Day"), one line with its rule.
 - Main button "Play Puzzle" on the lower edge.
+- The Daily has no level number: its HUD says "Daily" (`HudData.level` 0).
 - Under it, on scroll: total streak days, trophy level, Streak Saver status, month calendar.
 - **[differs from picture]** Reward is 100 coins (the picture shows 150). Day 4 is 150 coins (the picture shows 125). The ribbon shows the modifier, not "Medium Difficulty". Our shared standard sets these.
 - States: locked before L15 · ready · done today ("Come back tomorrow" and the time) · saver offer · wrong phone clock · offline (small "will be checked later" note).
@@ -263,14 +265,18 @@ Look, timing and launch rules: `specs/tech/splash-and-instant-launch.md`. It sta
 
 | Card | Rows |
 |---|---|
-| GAME | Sound, Music, Haptics |
+| GAME | Sound, Music, Haptics, Daily reminders (hidden for under-13s) |
 | COMFORT | Colour-blind mode, Reduce motion, Brighter nights, Battery Saver |
-| MORE | Language, Jungle Guide, Spin odds, Privacy choices, Share diagnostics, Restore purchases, Report a problem, Privacy Policy, Terms |
+| MORE | Jungle Guide, Spin odds, Privacy choices, Share diagnostics, Restore purchases, Report a problem, Privacy Policy, Terms |
 
 - **[differs from picture]** The MORE card has six more rows than the picture. They already exist in the app and the store or the law needs several of them. The screen scrolls.
 - Version number at the bottom. The save note sits above the MORE card and depends on Play Games sign-in: see [auth-and-account-linking.md](../tech/auth-and-account-linking.md), Settings row.
-- Sheets (**No picture**), all in `PopupCard` style from the bottom: language list, Jungle Guide grid (unseen cards as a grey shape), spin odds, privacy choices, report a problem (type, text for 13 and over, report number).
+- Sheets (**No picture**), all in `PopupCard` style from the bottom: Jungle Guide grid (unseen cards as a grey shape), spin odds, privacy choices, report a problem (type, text for 13 and over, report number).
 - Keys: `homeSettings` and all `settings…` keys stay.
+
+#### 4.27 Daily reminder question (No picture)
+- `PopupCard` with Pip (`happy`): badge "DAILY REMINDER", "Want a reminder?", one short text, "Remind me" (green), "Not now". Shown once, on the Daily screen after a Daily win. Rules: [daily-reminders.md](../meta/daily-reminders.md).
+- Keys: `reminderPopup`, `reminderYes`, `reminderNo`.
 
 ### 5. Small shared states
 | State | Look |
@@ -294,7 +300,7 @@ Follows the design system, section 10. Also:
 ### 8. Checks
 All start as **Not run**.
 - UI-01: Each screen with a picture matches it side by side at 390 × 844, except the lines marked [differs from picture].
-- UI-02: No overflow at 360 × 640, 390 × 844 and 430 × 932 in English, Gujarati and Hindi.
+- UI-02: No overflow at 360 × 640, 390 × 844 and 430 × 932.
 - UI-03: Text size 2.0 in menus and 1.5 in the HUD: nothing is cut.
 - UI-04: 11 × 11 board on a 360 dp phone: cells are at least 29 dp with the frame visible.
 - UI-05: Text contrast passes on every screen.
@@ -328,7 +334,7 @@ All start as **Not run**.
 - `lib/ui/popups/popups.dart`, `daily_result_popup.dart`, `streak_saver_dialog.dart`, `tutorial_popups.dart`
 - `lib/ui/board/board_canvas.dart`, `lib/ui/board/mechanic_art.dart`
 - `lib/ui/screens/age_gate_screen.dart` (to be created, ported from the old app)
-- `lib/l10n/app_en.arb`, `app_gu.arb`, `app_hi.arb` (a few new texts)
+- `lib/l10n/app_en.arb` (a few new texts)
 - `test/ui_screenshots_test.dart` (new pictures)
 - `phases/phase_1/06_UI_UX_SCREENS.md` (point to this spec)
 
@@ -348,7 +354,7 @@ All start as **Not run**.
 - 2026-10-31: lib/ui compiles again: flutter_svg restored and 7 orphan widget files from an old branch removed (bevel_button, coin_pill, heart_berries, popup_card, round_icon_button, star_row, widgets).
 - 2026-11-01: Added screens: Age Gate, Golden Slither Rush (intro, play, results), VIP paywall, Starter Pack popup, Leaderboards (+ Home Ranks tab), Phase Complete, tutorial tips and mechanic intro cards; gameplay HUD gems / Mongoose HP and reserved banner slot; Settings language, Jungle Guide, wheel odds, privacy choices, Restore, Report a problem, Brighter nights, Battery Saver, Share diagnostics; Level Failed rotating tips; level and moves on Pause/Failed.
 - 2026-11-05: Gujarati and Hindi done. All player-facing text is in lib/l10n/app_{en,gu,hi}.arb (gen-l10n, l10n.yaml); screens read context.l10n (lib/ui/l10n.dart, English fallback when no delegates). Mechanic cards, Jungle Guide and FTUE tips are translated by mechanic type / tip id; daily modifiers, weekdays, wheel prizes, store messages and report snackbars are translated in the routes (lib/features/l10n_logic.dart), so state and logs stay English. test/l10n_test.dart checks every key and placeholder exists in all three languages. All screens render at 360 dp in gu and hi without overflow (UI_SHOTS_LOCALE in test/ui_screenshots_test.dart).
-- Follow-up: native-speaker review of the Gujarati and Hindi text; canvas-painted labels (mechanic counters such as HP, Zz) stay as symbols; QA-L10N-01 on a device.
+- Canvas-painted labels (mechanic counters such as HP, Zz) stay as symbols; QA-L10N-01 on a device.
 - 2026-12-20: All existing screens and popups are in the new look; checked by test/ui_screenshots_test.dart in English at 390 dp and Gujarati at 360 dp.
 - 2026-12-20: Fixed: seven texts had their values in the wrong order (daily subtitle, streak saver, tomorrow reward, Rush rules, booster price and use).
 - 2026-12-20: Not done: the Age Gate screen (4.2) does not exist in lib yet. The status stays Approved until it does.
@@ -357,3 +363,6 @@ All start as **Not run**.
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-20 | All screens rewritten for the "Light Moss and Natural Stone" look; tokens moved to design-system-moss-stone.md and art to art-assets-moss-stone.md; file paths corrected to lib/ui; status back to Draft | New approved design | user
+- 2026-12-25 | Daily reminder question and Settings switch added | New feature | user
+- 2026-12-26 | Daily texts: HUD says "Daily" instead of "Level 0", the line under the title no longer repeats the modifier, "1 day" is singular | Found on the phone | user
+- 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user

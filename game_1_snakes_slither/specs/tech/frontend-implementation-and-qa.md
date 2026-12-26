@@ -43,7 +43,8 @@ Implement the core project architecture and testing harness:
 - `SpinCubit`: Lucky Lily Wheel PRNG execution and prize dispatch.
 - `ShopBloc`: IAP catalog loading, purchase flows, receipt verification, and purchase restoration.
 - `AdsCubit`: Interstitial cadence counter, cooldown timers, rewarded ad displays, and banner lifecycle.
-- `SettingsCubit`: Audio, haptic, language, and accessibility toggles.
+- `SettingsCubit`: Audio, haptic, and accessibility toggles.
+- `ReminderCubit`: Daily reminders on or off, and the 7-day plan (see ../meta/daily-reminders.md).
 
 ### 3. Rendering Pipeline (`CustomPainter` + `Ticker`)
 - **On-Demand Ticker:** Ticker runs only when animations are active (`isAnimating == true`). When board is static, Ticker stops completely (0 fps rendered, ~0% CPU).
@@ -115,3 +116,4 @@ Initial status for all items is **"Not run"**:
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
+- 2026-12-26 | `ReminderCubit` added; language setting removed | Daily reminders, English only | user

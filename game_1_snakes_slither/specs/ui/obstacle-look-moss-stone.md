@@ -186,7 +186,7 @@ All start as **Not run**.
 - `lib/ui/screens/gameplay_screen.dart` (HUD pills, text line)
 - `lib/ui/popups/tutorial_popups.dart` (intro card samples)
 - `assets/images/obstacles.webp` (to be created)
-- `lib/l10n/app_en.arb`, `app_gu.arb`, `app_hi.arb` (texts in section 5)
+- `lib/l10n/app_en.arb` (texts in section 5)
 
 ## Design
 - Screens affected: Gameplay, mechanic intro card, Jungle Guide.
@@ -196,7 +196,7 @@ All start as **Not run**.
 ## Risks
 - Level 500 has 30 snakes and ten obstacle types in cells of about 30 dp. Badges may feel crowded there. Check it on a small phone first.
 - The app draws with code and pictures, not in 3D. Build the L41 sample first and compare it with its picture.
-- Gujarati and Hindi texts in section 5 may be longer than one line. Two lines are allowed.
+- Texts in section 5 may be longer than one line. Two lines are allowed.
 
 ## Open Questions
 1. 22 obstacles have no picture. Should they be drawn before the code is written? Recommended: yes.

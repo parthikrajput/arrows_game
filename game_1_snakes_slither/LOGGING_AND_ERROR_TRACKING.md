@@ -62,6 +62,7 @@
 | `account` | `W-ACCT-`, `I-ACCT-` | `W-ACCT-001` Play Games link fail, `W-ACCT-002` cloud save upload fail, `I-ACCT-003` cloud save restored |
 | `review` | `W-REV-` | `W-REV-001` game review upload fail (kept on device, sent on a later launch) |
 | `update` | `W-UPD-` | `W-UPD-001` Play Store page could not be opened from the update popup |
+| `reminder` | `W-REM-` | `W-REM-001` a daily reminder could not be set up, scheduled or asked about |
 | `config` | `W-RC-` | `W-RC-001` invalid Remote Config value, `W-RC-002` Remote Config fetch fail |
 | `startup` | `E-START-` | `E-START-001` fatal startup failure |
 | `net` | `W-NET-` | `W-NET-001` server time fetch fail, `W-NET-002` Remote Config fetch timeout |

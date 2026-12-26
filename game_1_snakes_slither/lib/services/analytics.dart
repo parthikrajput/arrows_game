@@ -87,11 +87,13 @@ class Analytics {
     'review_submit',
     'update_prompt',
     'update_click',
+    'reminder_set',
+    'reminder_open',
     // Firebase standard event (GA4 revenue reports read it).
     'purchase',
   };
 
-  static const userProperties = {'level_band', 'payer', 'vip', 'language', 'device_tier', 'audience'};
+  static const userProperties = {'level_band', 'payer', 'vip', 'device_tier', 'audience'};
 
   /// Firebase limits.
   static const maxNameLength = 40;

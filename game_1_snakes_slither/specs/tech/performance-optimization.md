@@ -78,7 +78,6 @@ Implement the rendering optimization, isolate threading, memory management, and 
 - Large images decoded at target dimensions via `ResizeImage` / `cacheWidth`.
 - Level-specific `ui.Image` and `ui.Picture` instances are explicitly disposed upon level exit.
 - `onTrimMemory` / memory pressure events trigger `imageCache.clear()` and log `W-PERF-003`.
-- Gujarati and Devanagari fonts subset with complete OpenType layout features preserved (`--layout-features='*'`).
 
 ### 7. In-App Frame Monitor (`FrameMonitor`)
 - Listens to `SchedulerBinding.instance.addTimingsCallback` during active gameplay.
@@ -112,7 +111,7 @@ All items initialized with status **"Not run"**:
 - PERF-22: First frame following full-screen ad dismissal renders in <= 100 ms.
 - PERF-23: Battery Saver toggle immediately enforces Low profile without altering rules.
 - PERF-24: Forced jank triggers automatic runtime tier demotion after 3 levels.
-- PERF-25: Gujarati and Hindi text at 2.0x scale renders without layout jank or broken conjuncts.
+- PERF-25: Text at 2.0x scale renders without layout jank.
 - PERF-26: Automated CI performance benchmark blocks PR if raster p90 regresses by > 10%.
 
 ## Affected Files
@@ -136,3 +135,4 @@ All items initialized with status **"Not run"**:
 ## Change Request History
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
+- 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user

@@ -13,6 +13,7 @@ import '../data/level_repository.dart';
 import '../features/gameplay/gameplay_route.dart';
 import '../features/l10n_logic.dart';
 import '../features/meta/daily_route.dart';
+import '../features/meta/reminders.dart';
 import '../features/meta/shop_route.dart';
 import '../features/meta/wheel_route.dart';
 import '../features/rush/rush_route.dart';
@@ -31,6 +32,7 @@ import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/leaderboard_cubit.dart';
 import '../state/progress_cubit.dart';
+import '../state/reminder_cubit.dart';
 import '../state/settings_cubit.dart';
 import '../state/streak_cubit.dart';
 import '../state/tutorial_cubit.dart';
@@ -257,16 +259,19 @@ class _SettingsRoute extends StatelessWidget {
     final settings = context.watch<SettingsCubit>();
     final account = context.watch<AccountCubit>();
     final a = account.state;
+    final reminders = context.watch<ReminderCubit>();
+    final r = reminders.state;
     return SettingsScreen(
       settings: settings.state,
       onToggle: settings.toggle,
       onBack: () => context.go('/'),
-      onLanguage: settings.setLanguage,
       onPrivacyChoices: () => context.read<AdsCubit>().service.showPrivacyOptions(),
       onRestorePurchases: () => context.read<IapCubit>().restore(),
       onReportProblem: () => reportProblem(context),
       cloudSave: a.available ? CloudSaveData(linked: a.linked, busy: a.busy, failed: a.linkFailed) : null,
       onCloudSave: () => a.linked ? account.backup(force: true) : account.link(),
+      reminders: r.available ? r.enabled : null,
+      onReminders: () => r.enabled ? reminders.turnOff(via: 'settings') : turnOnReminders(context, via: 'settings'),
     );
   }
 }
@@ -290,8 +295,7 @@ Future<void> reportProblem(BuildContext context) async {
     ..writeln(l.problemReportId(reportId))
     ..writeln(l.problemReportVersion(appVersion))
     ..writeln(l.problemReportPlatform(defaultTargetPlatform.name))
-    ..writeln(l.problemReportHighestLevel(progress.highestCleared))
-    ..writeln(l.problemReportLanguage(settings.language));
+    ..writeln(l.problemReportHighestLevel(progress.highestCleared));
   if (settings.shareDiagnostics) {
     b.writeln('--- recent log ---');
     for (final e in AppLogger.instance.getRecentLogs(80)) {

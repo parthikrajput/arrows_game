@@ -103,7 +103,7 @@ Board/snake shadows `BoxShadow` નહીં: cached board `Picture` માં p
 | Audio | Sound / Music separate toggles; key info ક્યારેય audio-only નહીં |
 | Night levels (M040) | "Brighter nights" ⇒ min visibility 40% |
 | Screen reader | Menus, Shop, popups: `Semantics` labels (દા.ત. "Hint booster, 2 left"). Board: snakes `Semantics(label: "Green snake facing right, path clear")` — basic support |
-| Language | English, ગુજરાતી, हिन्दी; numbers locale-formatted |
+| Language | English only; numbers locale-formatted |
 
 ## 4. Responsive Rules
 | Rule | Value |
@@ -246,7 +246,7 @@ Navigation summary: Splash → Age gate/Consent (first run) → Home ↔ Level M
 │  ℹ Terms · v1.0.0         │
 └───────────────────────────┘
 ```
-- **Components:** Resume, Restart (confirm if moves > 0; attempt resets, `adReviveUsed` unchanged), Map, Home, toggles, language, Jungle Guide (unlocked mechanic cards), Spin odds, Privacy (UMP choices + **"Share diagnostics"** toggle: off ⇒ Crashlytics/analytics collection + replay upload off, local log ring buffer device પર જ રહે), Restore, Help → **"Report a problem"** (category picker; free text + screenshot માત્ર 13+; Report ID `BR-xxxxxx` બતાવે), "Progress is saved on this device only" note. Sound / Music / Haptics toggles તરત લાગુ અને `settings.sound/music/haptics` માં persist ([Sound standard §7](../../SOUND_EFFECTS_IMPLEMENTATION.md#7-settings--persistence), [Logging standard §10–§11](../../LOGGING_AND_ERROR_TRACKING.md#10-privacy-children--compliance)).
+- **Components:** Resume, Restart (confirm if moves > 0; attempt resets, `adReviveUsed` unchanged), Map, Home, toggles, Jungle Guide (unlocked mechanic cards), Spin odds, Privacy (UMP choices + **"Share diagnostics"** toggle: off ⇒ Crashlytics/analytics collection + replay upload off, local log ring buffer device પર જ રહે), Restore, Help → **"Report a problem"** (category picker; free text + screenshot માત્ર 13+; Report ID `BR-xxxxxx` બતાવે), "Progress is saved on this device only" note. Sound / Music / Haptics toggles તરત લાગુ અને `settings.sound/music/haptics` માં persist ([Sound standard §7](../../SOUND_EFFECTS_IMPLEMENTATION.md#7-settings--persistence), [Logging standard §10–§11](../../LOGGING_AND_ERROR_TRACKING.md#10-privacy-children--compliance)).
 - **States:** in-game pause vs Home settings (no Resume/Restart).
 - **Ads:** none.
 

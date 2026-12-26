@@ -123,6 +123,8 @@ class HudData extends Equatable {
     this.highlightHearts = false,
     this.highlightMoves = false,
   });
+
+  /// 0 on the Daily, which has no level number.
   final int level;
   final bool isHard;
   final int hearts;
@@ -438,7 +440,6 @@ class SettingsData extends Equatable {
     this.brightNights = false,
     this.batterySaver = false,
     this.shareDiagnostics = false,
-    this.language = 'en',
   });
   final bool sound;
   final bool music;
@@ -454,9 +455,6 @@ class SettingsData extends Equatable {
 
   /// Lets "Report a problem" attach the log; off by default.
   final bool shareDiagnostics;
-
-  /// 'en', 'gu' or 'hi'.
-  final String language;
 
   bool valueOf(SettingKey k) => switch (k) {
     SettingKey.sound => sound,
@@ -478,19 +476,6 @@ class SettingsData extends Equatable {
     brightNights: k == SettingKey.brightNights ? !brightNights : brightNights,
     batterySaver: k == SettingKey.batterySaver ? !batterySaver : batterySaver,
     shareDiagnostics: k == SettingKey.shareDiagnostics ? !shareDiagnostics : shareDiagnostics,
-    language: language,
-  );
-
-  SettingsData withLanguage(String code) => SettingsData(
-    sound: sound,
-    music: music,
-    haptics: haptics,
-    colourBlind: colourBlind,
-    reducedMotion: reducedMotion,
-    brightNights: brightNights,
-    batterySaver: batterySaver,
-    shareDiagnostics: shareDiagnostics,
-    language: code,
   );
 
   @override
@@ -503,7 +488,6 @@ class SettingsData extends Equatable {
     brightNights,
     batterySaver,
     shareDiagnostics,
-    language,
   ];
 }
 

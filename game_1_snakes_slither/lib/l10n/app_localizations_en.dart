@@ -410,13 +410,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get today => 'Today';
 
   @override
-  String dailySubtitle(Object coins, Object day, Object modifier) {
-    return '$day · $modifier · Reward +$coins coins';
+  String dailySubtitle(Object coins, Object day) {
+    return '$day · Reward +$coins coins';
   }
 
   @override
-  String streakDays(Object days) {
-    return '$days days';
+  String streakDays(num days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -777,9 +783,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wheelOddsBadge => 'LUCKY LILY WHEEL ODDS';
-
-  @override
-  String get language => 'Language';
 
   @override
   String get wheelOdds => 'Lucky Lily Wheel odds';
@@ -1682,11 +1685,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String problemReportLanguage(String language) {
-    return 'Language: $language';
-  }
-
-  @override
   String get cloudSave => 'Google Play Games';
 
   @override
@@ -1799,4 +1797,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateLater => 'Later';
+
+  @override
+  String get dailyReminders => 'Daily reminders';
+
+  @override
+  String get remindStreakTitle => 'Keep your Jungle Streak!';
+
+  @override
+  String remindStreakBody(int coins, int day) {
+    return 'Play today\'s Daily Puzzle before midnight. Day $day reward: $coins coins.';
+  }
+
+  @override
+  String get remindSaverTitle => 'You can still save your streak';
+
+  @override
+  String remindSaverBody(int day) {
+    return 'You missed a day. Open the game today to carry on from Day $day.';
+  }
+
+  @override
+  String remindDailyTitle(String modifier) {
+    return 'Daily Puzzle: $modifier';
+  }
+
+  @override
+  String get reminderBadge => 'DAILY REMINDER';
+
+  @override
+  String get reminderAskTitle => 'Want a reminder?';
+
+  @override
+  String get reminderAskBody =>
+      'We\'ll help you keep your Jungle Streak, with at most one reminder a day. You can turn it off in Settings.';
+
+  @override
+  String get reminderAskYes => 'Remind me';
+
+  @override
+  String get reminderAskNo => 'Not now';
+
+  @override
+  String get remindersBlocked =>
+      'Notifications are off for this game. Allow them in your phone\'s settings.';
+
+  @override
+  String get openPhoneSettings => 'Open settings';
 }

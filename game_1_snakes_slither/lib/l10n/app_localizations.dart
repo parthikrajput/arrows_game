@@ -6,8 +6,6 @@ import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
-import 'app_localizations_gu.dart';
-import 'app_localizations_hi.dart';
 
 // ignore_for_file: type=lint
 
@@ -91,11 +89,7 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('gu'),
-    Locale('hi'),
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
 
   /// No description provided for @back.
   ///
@@ -784,14 +778,14 @@ abstract class AppLocalizations {
   /// No description provided for @dailySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'{day} · {modifier} · Reward +{coins} coins'**
-  String dailySubtitle(Object coins, Object day, Object modifier);
+  /// **'{day} · Reward +{coins} coins'**
+  String dailySubtitle(Object coins, Object day);
 
   /// No description provided for @streakDays.
   ///
   /// In en, this message translates to:
-  /// **'{days} days'**
-  String streakDays(Object days);
+  /// **'{days, plural, =1{1 day} other{{days} days}}'**
+  String streakDays(num days);
 
   /// No description provided for @saverSemantic.
   ///
@@ -1392,12 +1386,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'LUCKY LILY WHEEL ODDS'**
   String get wheelOddsBadge;
-
-  /// No description provided for @language.
-  ///
-  /// In en, this message translates to:
-  /// **'Language'**
-  String get language;
 
   /// No description provided for @wheelOdds.
   ///
@@ -3001,12 +2989,6 @@ abstract class AppLocalizations {
   /// **'Highest level: {level}'**
   String problemReportHighestLevel(int level);
 
-  /// No description provided for @problemReportLanguage.
-  ///
-  /// In en, this message translates to:
-  /// **'Language: {language}'**
-  String problemReportLanguage(String language);
-
   /// No description provided for @cloudSave.
   ///
   /// In en, this message translates to:
@@ -3216,6 +3198,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Later'**
   String get updateLater;
+
+  /// No description provided for @dailyReminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminders'**
+  String get dailyReminders;
+
+  /// No description provided for @remindStreakTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your Jungle Streak!'**
+  String get remindStreakTitle;
+
+  /// No description provided for @remindStreakBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Play today\'s Daily Puzzle before midnight. Day {day} reward: {coins} coins.'**
+  String remindStreakBody(int coins, int day);
+
+  /// No description provided for @remindSaverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can still save your streak'**
+  String get remindSaverTitle;
+
+  /// No description provided for @remindSaverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You missed a day. Open the game today to carry on from Day {day}.'**
+  String remindSaverBody(int day);
+
+  /// No description provided for @remindDailyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Puzzle: {modifier}'**
+  String remindDailyTitle(String modifier);
+
+  /// No description provided for @reminderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'DAILY REMINDER'**
+  String get reminderBadge;
+
+  /// No description provided for @reminderAskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Want a reminder?'**
+  String get reminderAskTitle;
+
+  /// No description provided for @reminderAskBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll help you keep your Jungle Streak, with at most one reminder a day. You can turn it off in Settings.'**
+  String get reminderAskBody;
+
+  /// No description provided for @reminderAskYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me'**
+  String get reminderAskYes;
+
+  /// No description provided for @reminderAskNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get reminderAskNo;
+
+  /// No description provided for @remindersBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for this game. Allow them in your phone\'s settings.'**
+  String get remindersBlocked;
+
+  /// No description provided for @openPhoneSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openPhoneSettings;
 }
 
 class _AppLocalizationsDelegate
@@ -3229,7 +3289,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'gu', 'hi'].contains(locale.languageCode);
+      <String>['en'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -3240,10 +3300,6 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
-    case 'gu':
-      return AppLocalizationsGu();
-    case 'hi':
-      return AppLocalizationsHi();
   }
 
   throw FlutterError(

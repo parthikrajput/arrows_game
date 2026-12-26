@@ -70,10 +70,13 @@ tasks.matching { it.name == "preReleaseBuild" || it.name == "compileFlutterBuild
 
 android {
     namespace = "com.snakesslither.snakes_slither"
-    compileSdk = flutter.compileSdkVersion
+    // The reminders plugin needs 37; Flutter's own default is lower.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // java.time on older Androids, used by the reminders plugin.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -140,4 +143,5 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
