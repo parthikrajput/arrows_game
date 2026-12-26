@@ -23,6 +23,7 @@ import '../state/account_cubit.dart';
 import '../state/compliance_cubit.dart';
 import '../ui/screens/age_gate_screen.dart';
 import '../services/firebase_services.dart';
+import '../services/ads_service.dart';
 import '../services/time_guard.dart';
 import '../state/economy.dart';
 import '../state/ads_cubit.dart';
@@ -66,18 +67,18 @@ GoRouter buildRouter() => GoRouter(
       ),
     ),
     GoRoute(path: '/', builder: (c, _) => const _HomeRoute()),
-    GoRoute(path: '/map', builder: (c, _) => const _MapRoute()),
-    GoRoute(path: '/settings', builder: (c, _) => const _SettingsRoute()),
-    GoRoute(path: '/shop', builder: (c, _) => const ShopRoute()),
-    GoRoute(path: '/vip', builder: (c, _) => const VipRoute()),
-    GoRoute(path: '/ranks', builder: (c, _) => const _RanksRoute()),
-    GoRoute(path: '/wheel', builder: (c, _) => const WheelRoute()),
-    GoRoute(path: '/daily', builder: (c, _) => const DailyRoute()),
+    GoRoute(path: '/map', builder: (c, _) => const _BackTo('/', child: _MapRoute())),
+    GoRoute(path: '/settings', builder: (c, _) => const _BackTo('/', child: _SettingsRoute())),
+    GoRoute(path: '/shop', builder: (c, _) => const _BackTo('/', child: ShopRoute())),
+    GoRoute(path: '/vip', builder: (c, _) => const _BackTo('/shop', child: VipRoute())),
+    GoRoute(path: '/ranks', builder: (c, _) => const _BackTo('/', child: _RanksRoute())),
+    GoRoute(path: '/wheel', builder: (c, _) => const _BackTo('/', child: WheelRoute())),
+    GoRoute(path: '/daily', builder: (c, _) => const _BackTo('/', child: DailyRoute())),
     GoRoute(
       path: '/rush/:n',
       builder: (c, st) => RushRoute(afterLevel: int.tryParse(st.pathParameters['n']!) ?? 25),
     ),
-    GoRoute(path: '/phase-complete', builder: (c, _) => const _PhaseCompleteRoute()),
+    GoRoute(path: '/phase-complete', builder: (c, _) => const _BackTo('/', child: _PhaseCompleteRoute())),
     GoRoute(
       path: '/daily/play',
       // Only today's open Daily: not before L15, not twice, not on a
@@ -106,6 +107,23 @@ GoRouter buildRouter() => GoRouter(
     ),
   ],
 );
+
+/// These screens take Home's place instead of opening on top of it, so without
+/// this the phone's Back button would close the game.
+class _BackTo extends StatelessWidget {
+  const _BackTo(this.to, {required this.child});
+  final String to;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => PopScope(
+    // Opened on top of another screen: Back returns there as usual.
+    canPop: context.canPop(),
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.go(to);
+    },
+    child: child,
+  );
+}
 
 class _HomeRoute extends StatelessWidget {
   const _HomeRoute();
@@ -148,7 +166,7 @@ class _HomeRoute extends StatelessWidget {
       onOpenDaily: () => context.go('/daily'),
       onOpenLeaderboards: () => context.go('/ranks'),
       banner: ads.bannerFor(next) ? ads.service.banner() : null,
-      bannerHeight: ads.bannerFor(next) ? AdsCubit.bannerReserve : 0,
+      bannerHeight: ads.bannerFor(next) ? bannerReserveFor(MediaQuery.sizeOf(context).width) : 0,
     );
     final update = context.watch<UpdateCubit>();
     if (update.state.show) {
@@ -196,6 +214,7 @@ class _MapRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ProgressCubit>().state;
+    final ads = context.watch<AdsCubit>();
     final repo = context.read<LevelRepository>();
     var next = 1;
     while (next < repo.count && p.isCleared(next)) {
@@ -224,6 +243,8 @@ class _MapRoute extends StatelessWidget {
         if (p.isUnlocked(n)) context.go('/play/$n');
       },
       onBack: () => context.go('/'),
+      banner: ads.bannerFor(next) ? ads.service.banner() : null,
+      bannerHeight: ads.bannerFor(next) ? bannerReserveFor(MediaQuery.sizeOf(context).width) : 0,
     );
   }
 }

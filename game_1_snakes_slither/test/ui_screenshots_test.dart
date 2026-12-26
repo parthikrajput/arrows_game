@@ -12,6 +12,7 @@ import 'package:snakes_slither/contracts/view_models.dart';
 import 'package:snakes_slither/data/level_repository.dart';
 import 'package:snakes_slither/features/gameplay/board_geometry.dart';
 import 'package:snakes_slither/models/leaderboard_entry.dart';
+import 'package:snakes_slither/services/ads_service.dart';
 import 'package:snakes_slither/ui/board/board_art.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
@@ -177,6 +178,56 @@ void main() {
       onLevelTap: (_) {},
       onBack: nop,
       currentReward: 20,
+    ),
+    // The ad strip from Level 11 on; grey stands in for the ad.
+    'ads_home': HomeScreen(
+      data: const HomeData(coins: 1250, nextLevel: 37, allCleared: false, wheelUnlocked: true, freeSpinReady: true),
+      onPlay: nop,
+      onOpenMap: nop,
+      onOpenSettings: nop,
+      onOpenShop: nop,
+      onOpenWheel: nop,
+      banner: const SizedBox.expand(child: ColoredBox(color: Colors.grey)),
+      bannerHeight: bannerReserveFor(_w),
+    ),
+    'ads_map': LevelMapScreen(
+      nodes: [
+        for (var n = 1; n <= 44; n++)
+          LevelNodeData(
+            number: n,
+            state: n < 12
+                ? NodeState.cleared
+                : n == 12
+                ? NodeState.current
+                : NodeState.locked,
+            stars: n < 12 ? 3 : 0,
+            isHard: false,
+          ),
+      ],
+      onLevelTap: (_) {},
+      onBack: nop,
+      currentReward: 20,
+      banner: const SizedBox.expand(child: ColoredBox(color: Colors.grey)),
+      bannerHeight: bannerReserveFor(_w),
+    ),
+    'ads_none_loaded': game(
+      12,
+      overlay: LevelCompletePopup(
+        data: const LevelCompleteData(
+          level: 12,
+          stars: 3,
+          clearCoins: 20,
+          starBonus: 20,
+          canDouble: true,
+          doubled: false,
+          hasNext: true,
+        ),
+        adBusy: false,
+        adAvailable: false,
+        onDouble: nop,
+        onNext: nop,
+        onMap: nop,
+      ),
     ),
     'play_l12': game(12),
     'play_l19_hard': game(19, hard: true, shield: 2),

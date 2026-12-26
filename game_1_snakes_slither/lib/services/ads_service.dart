@@ -1,4 +1,54 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
+
+/// Widest banner asked for; wider screens centre it.
+const bannerMaxWidth = 600.0;
+
+/// Height kept free for a banner on a screen this wide: the shape of a 320x50
+/// ad, at most 90 dp. Known before the ad loads, so the layout never jumps.
+double bannerReserveFor(double screenWidth) =>
+    (math.min(screenWidth, bannerMaxWidth) * 50 / 320).ceilToDouble().clamp(50.0, 90.0);
+
+/// Waits between failed ad loads: 30, 60, then 120 seconds, then it stops until
+/// [resume]. A successful load starts the count again.
+class AdRetry {
+  static const maxRetries = 3;
+  static const firstWait = Duration(seconds: 30);
+  int _failures = 0;
+  Timer? _timer;
+
+  /// The load that failed and has not been tried again yet.
+  void Function()? _waiting;
+
+  void schedule(void Function() load) {
+    _timer?.cancel();
+    _waiting = load;
+    if (_failures >= maxRetries) return;
+    _timer = Timer(firstWait * (1 << _failures++), _run);
+  }
+
+  /// The player came back to the game, maybe with internet again: tries a
+  /// failed load now, with a fresh count. Does nothing when none is waiting.
+  void resume() {
+    if (_waiting == null) return;
+    _failures = 0;
+    _run();
+  }
+
+  void _run() {
+    final load = _waiting;
+    cancel();
+    load?.call();
+  }
+
+  void reset() => _failures = 0;
+  void cancel() {
+    _timer?.cancel();
+    _waiting = null;
+  }
+}
 
 /// Ad network. AdMobService on phones; the fake (always succeeds) in tests and
 /// on platforms without ads. Callers go through AdsCubit, which applies the rules.

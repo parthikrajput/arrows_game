@@ -103,9 +103,6 @@ class WinContext {
 /// Interstitial cadence, cooldown, daily cap and VIP. Rewarded ads also go
 /// through here so the cooldown sees every full-screen ad.
 class AdsCubit extends Cubit<AdsState> {
-  /// Height reserved for the anchored adaptive banner (dp).
-  static const bannerReserve = 60.0;
-
   /// Banners show from Level 11 on (none during the first ten levels).
   static int get bannerFromLevel => RemoteValues.i('interstitial_min_level');
 

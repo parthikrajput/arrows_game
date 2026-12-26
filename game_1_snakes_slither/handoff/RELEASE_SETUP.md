@@ -60,6 +60,8 @@ A release build **stops** when the upload key, the AdMob app id, an ad unit id o
 flutter build appbundle --release -P admobAppId=<app id> --dart-define=ADMOB_BANNER_ANDROID=<id> --dart-define=ADMOB_INTERSTITIAL_ANDROID=<id> --dart-define=ADMOB_REWARDED_ANDROID=<id> --dart-define=VERIFY_PURCHASE_URL=<https url>
 ```
 
+Before the first release, open AdMob → **Privacy & messaging** and publish the European regulations message for this app. The app asks for ads only after Google's consent tool (UMP) says it may. If that tool can't read the app's setup, **no ads show at all**.
+
 To try a release build on your own phone without these values, add `-P allowTestConfig=true`. Never upload that build: its ads earn nothing and purchases are not delivered.
 
 ## 3. Purchase verification

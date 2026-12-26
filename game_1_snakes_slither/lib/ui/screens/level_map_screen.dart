@@ -35,6 +35,8 @@ class LevelMapScreen extends StatefulWidget {
     required this.onLevelTap,
     required this.onBack,
     this.currentReward,
+    this.banner,
+    this.bannerHeight = 0,
   });
 
   /// Coins for the first clear of the current level (bottom card).
@@ -46,6 +48,10 @@ class LevelMapScreen extends StatefulWidget {
   /// Play on an unlocked node.
   final void Function(int level) onLevelTap;
   final VoidCallback onBack;
+
+  /// Ad strip under the map; [bannerHeight] 0 means no strip at all.
+  final Widget? banner;
+  final double bannerHeight;
 
   @override
   State<LevelMapScreen> createState() => _LevelMapScreenState();
@@ -167,147 +173,168 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
     final stars = nodes.fold<int>(0, (a, n) => a + n.stars);
     final focus = nodes.isEmpty ? null : nodes[(_selected ?? _currentIndex).clamp(0, nodes.length - 1)];
     final current = nodes.isEmpty ? null : nodes[_currentIndex];
+    final hasBanner = widget.bannerHeight > 0;
     return Scaffold(
       key: AppKeys.mapScreen,
       backgroundColor: AppColors.paper,
-      body: PaperBackground(
-        style: PaperStyle.fern,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CenteredColumn(
-                child: ListView.builder(
-                  controller: _scroll,
-                  reverse: true,
-                  padding: EdgeInsets.only(
-                    top: 130 + MediaQuery.paddingOf(context).top,
-                    bottom: 110 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  itemCount: (nodes.length / 4).ceil(),
-                  itemExtent: _groupH,
-                  itemBuilder: (_, g) => _TrailGroup(
-                    group: g,
-                    nodes: nodes.sublist(g * 4, math.min(nodes.length, g * 4 + 4)),
-                    last: (g + 1) * 4 >= nodes.length,
-                    selected: focus?.number,
-                    onLevelTap: widget.onLevelTap,
-                  ),
-                ),
-              ),
+      body: Column(
+        children: [
+          Expanded(
+            // The banner strip already keeps clear of the navigation bar.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: hasBanner,
+              child: Builder(builder: (context) => _map(context, nodes, stars, focus, current)),
             ),
-            // Soft paper behind the header, so the title stays readable.
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 96 + MediaQuery.paddingOf(context).top,
-              child: const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xF2F3F1E9), Color(0xD9F3F1E9), Color(0x00F3F1E9)],
-                      stops: [0, .6, 1],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          ),
+          if (hasBanner)
             SafeArea(
-              child: CenteredColumn(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
-                  child: SizedBox(
-                    height: 50,
-                    child: Row(
-                      children: [
-                        RoundButton(
-                          label: context.l10n.back,
-                          onTap: widget.onBack,
-                          child: const LineIconView(LineIcon.back, size: 20),
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                focus == null ? context.l10n.levelMap : context.l10n.biome(biomeFor(focus.number)),
-                                maxLines: 1,
-                                style: AppText.serif(20),
-                              ),
-                            ),
-                          ),
-                        ),
-                        RoundButton(
-                          label: context.l10n.searchLevel,
-                          onTap: _showJumpDialog,
-                          child: const _SearchIcon(),
-                        ),
-                        const SizedBox(width: 4),
-                        SizedBox(
-                          height: 42,
-                          child: GoldEdge(
-                            fill: kSageText,
-                            radius: 21,
-                            highlight: true,
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 8, right: 12),
-                              child: Row(
-                                children: [
-                                  const ArtIcon(Art.star, size: 24),
-                                  const SizedBox(width: 5),
-                                  Text('$stars', style: AppText.ui(17, weight: 700, color: AppColors.creamText)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              top: false,
+              child: SizedBox(height: widget.bannerHeight, child: widget.banner ?? const SizedBox.shrink()),
             ),
-            if (_arrowDir != 0)
-              Positioned(
-                right: 16,
-                bottom: 118,
-                child: SafeArea(
-                  child: RoundButton(
-                    key: AppKeys.mapJumpToCurrent,
-                    size: 48,
-                    label: context.l10n.jumpToCurrent,
-                    onTap: _scrollToCurrentSmooth,
-                    child: _DirArrowIcon(down: _arrowDir > 0),
-                  ),
-                ),
-              ),
-            if (current != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SafeArea(
-                  minimum: const EdgeInsets.only(bottom: 16),
-                  child: CenteredColumn(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _CurrentCard(
-                        node: current,
-                        reward: widget.currentReward,
-                        onPlay: () => widget.onLevelTap(current.number),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }
+
+  Widget _map(
+    BuildContext context,
+    List<LevelNodeData> nodes,
+    int stars,
+    LevelNodeData? focus,
+    LevelNodeData? current,
+  ) => PaperBackground(
+    style: PaperStyle.fern,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: CenteredColumn(
+            child: ListView.builder(
+              controller: _scroll,
+              reverse: true,
+              padding: EdgeInsets.only(
+                top: 130 + MediaQuery.paddingOf(context).top,
+                bottom: 110 + MediaQuery.paddingOf(context).bottom,
+              ),
+              itemCount: (nodes.length / 4).ceil(),
+              itemExtent: _groupH,
+              itemBuilder: (_, g) => _TrailGroup(
+                group: g,
+                nodes: nodes.sublist(g * 4, math.min(nodes.length, g * 4 + 4)),
+                last: (g + 1) * 4 >= nodes.length,
+                selected: focus?.number,
+                onLevelTap: widget.onLevelTap,
+              ),
+            ),
+          ),
+        ),
+        // Soft paper behind the header, so the title stays readable.
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 96 + MediaQuery.paddingOf(context).top,
+          child: const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xF2F3F1E9), Color(0xD9F3F1E9), Color(0x00F3F1E9)],
+                  stops: [0, .6, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          child: CenteredColumn(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 0),
+              child: SizedBox(
+                height: 50,
+                child: Row(
+                  children: [
+                    RoundButton(
+                      label: context.l10n.back,
+                      onTap: widget.onBack,
+                      child: const LineIconView(LineIcon.back, size: 20),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            focus == null ? context.l10n.levelMap : context.l10n.biome(biomeFor(focus.number)),
+                            maxLines: 1,
+                            style: AppText.serif(20),
+                          ),
+                        ),
+                      ),
+                    ),
+                    RoundButton(label: context.l10n.searchLevel, onTap: _showJumpDialog, child: const _SearchIcon()),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      height: 42,
+                      child: GoldEdge(
+                        fill: kSageText,
+                        radius: 21,
+                        highlight: true,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8, right: 12),
+                          child: Row(
+                            children: [
+                              const ArtIcon(Art.star, size: 24),
+                              const SizedBox(width: 5),
+                              Text('$stars', style: AppText.ui(17, weight: 700, color: AppColors.creamText)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_arrowDir != 0)
+          Positioned(
+            right: 16,
+            bottom: 118,
+            child: SafeArea(
+              child: RoundButton(
+                key: AppKeys.mapJumpToCurrent,
+                size: 48,
+                label: context.l10n.jumpToCurrent,
+                onTap: _scrollToCurrentSmooth,
+                child: _DirArrowIcon(down: _arrowDir > 0),
+              ),
+            ),
+          ),
+        if (current != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              minimum: const EdgeInsets.only(bottom: 16),
+              child: CenteredColumn(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _CurrentCard(
+                    node: current,
+                    reward: widget.currentReward,
+                    onPlay: () => widget.onLevelTap(current.number),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Level, reward and Play for the current level.

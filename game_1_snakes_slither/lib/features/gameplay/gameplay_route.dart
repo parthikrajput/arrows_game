@@ -10,6 +10,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../contracts/view_models.dart';
 import '../../data/level_repository.dart';
 import '../../data/save_store.dart';
+import '../../services/ads_service.dart';
 import '../../services/analytics.dart';
 import '../../services/audio_service.dart';
 import '../../services/perf/perf.dart';
@@ -397,7 +398,9 @@ class _GameplayViewState extends State<_GameplayView> {
                 onBooster: (b) => bloc.add(BoosterPressed(b)),
                 onCancelHammer: () => bloc.add(const HammerCancelled()),
                 banner: !widget.isDaily && ads.bannerFor(lv) ? ads.service.banner() : null,
-                bannerHeight: !widget.isDaily && ads.bannerFor(lv) ? AdsCubit.bannerReserve : 0,
+                bannerHeight: !widget.isDaily && ads.bannerFor(lv)
+                    ? bannerReserveFor(MediaQuery.sizeOf(context).width)
+                    : 0,
               ),
               if (tip != null)
                 TutorialTip(data: tip.data, onGotIt: () => context.read<TutorialCubit>().markSeen(tip.data.id)),
@@ -545,6 +548,7 @@ class _GameplayViewState extends State<_GameplayView> {
         return LevelCompletePopup(
           data: r,
           adBusy: s.adBusy,
+          adAvailable: ads.rewardedReady,
           onDouble: () => bloc.add(const DoubleCoinsRequested()),
           // Win sequence: Gift Basket (if any) ⇒ interstitial check ⇒ next level.
           onNext: () => r.gift != null ? setState(() => _showGift = true) : _afterRewards(context, r),

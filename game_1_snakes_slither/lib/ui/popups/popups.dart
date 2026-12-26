@@ -560,12 +560,16 @@ class LevelCompletePopup extends StatelessWidget {
     super.key,
     required this.data,
     required this.adBusy,
+    this.adAvailable = true,
     required this.onDouble,
     required this.onNext,
     required this.onMap,
   });
   final LevelCompleteData data;
   final bool adBusy;
+
+  /// A rewarded ad is loaded; without one "Claim 2X" says so and is off.
+  final bool adAvailable;
   final VoidCallback onDouble;
 
   /// Only shown when data.hasNext.
@@ -646,8 +650,10 @@ class LevelCompletePopup extends StatelessWidget {
                   height: 50,
                   fontSize: 18,
                   leading: const LineIconView(LineIcon.video, size: 22, color: AppColors.goldText),
-                  label: context.l10n.claim2x(data.clearCoins * 2),
-                  onTap: adBusy ? null : onDouble,
+                  label: adAvailable || adBusy
+                      ? context.l10n.claim2x(data.clearCoins * 2)
+                      : context.l10n.adUnavailable,
+                  onTap: adBusy || !adAvailable ? null : onDouble,
                 ),
               ],
               const SizedBox(height: 18),
