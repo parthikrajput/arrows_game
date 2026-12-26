@@ -136,3 +136,4 @@ All items initialized with status **"Not run"**:
 
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user
+- 2026-12-26 | Sound players no longer report their position, which had asked for a new frame all the time (a still screen redrew at about 55 fps even without a music track); snake shadows are drawn as fading triangles instead of a blur in every frame. Measured on a V2117 (Helio G96), profile build: still level 0 frames, slide raster 19.7 → 11.8 ms on average | Battery use and slow frames found in a profile build check | user

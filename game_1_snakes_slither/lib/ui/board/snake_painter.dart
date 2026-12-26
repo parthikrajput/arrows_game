@@ -268,18 +268,132 @@ const _headColumn = {
 };
 
 /// Soft contact shadow. [lift] 0 = lying on the stone, 1 = well above it.
+/// Drawn as see-through triangles that fade out to the sides. A real blur
+/// costs the graphics chip several extra passes for each snake in every
+/// frame, which made full boards too slow while a snake slides.
 void paintSnakeShadow(Canvas canvas, SnakeShape s, {double lift = 0}) {
-  final p = Paint()
-    ..color = Color.lerp(const Color(0x9E2A1D0A), const Color(0x802A1D0A), lift)!
-    ..maskFilter = MaskFilter.blur(BlurStyle.normal, .35 + .35 * lift);
-  final o = Offset(.55 + 1.15 * lift, .7 + 1.4 * lift);
-  canvas.drawPath(s.outline().shift(o), p);
-  if (!s.head || s.headClip != null) return;
+  final color = Color.lerp(const Color(0x9E2A1D0A), const Color(0x802A1D0A), lift)!;
+  final soft = .35 + .35 * lift;
   canvas.save();
-  canvas.translate(s.headAt.dx * _cell + o.dx, s.headAt.dy * _cell + o.dy);
-  canvas.rotate(math.atan2(s.dir.dy, s.dir.dx));
-  canvas.drawOval(const Rect.fromLTRB(-2.6, -1.75, 3, 1.75), p);
+  canvas.translate(.55 + 1.15 * lift, .7 + 1.4 * lift);
+  _bodyShadow(canvas, s, color, soft);
+  if (s.head && s.headClip == null) _headShadow(canvas, s, color, soft);
   canvas.restore();
+}
+
+/// How far the soft edge reaches, in units of its softness.
+const _fade = 2.4;
+
+/// Share of the shadow [d] away from the edge of a wide shape (inside < 0).
+double _edge(double d, double soft) {
+  // Logistic curve: within 1% of a Gaussian blur's edge.
+  return 1 / (1 + math.exp(1.702 * d / soft));
+}
+
+int _alpha(Color c, double share) => (c.a * 255 * share.clamp(0.0, 1.0)).round() << 24 | (c.toARGB32() & 0xFFFFFF);
+
+void _shadowMesh(Canvas canvas, Float32List pos, Int32List tone, int rows, int columns) {
+  final idx = Uint16List((rows - 1) * (columns - 1) * 6);
+  var j = 0;
+  for (var k = 0; k < rows - 1; k++) {
+    for (var q = 0; q < columns - 1; q++) {
+      final a = k * columns + q, b = a + columns;
+      idx
+        ..[j++] = a
+        ..[j++] = a + 1
+        ..[j++] = b
+        ..[j++] = a + 1
+        ..[j++] = b + 1
+        ..[j++] = b;
+    }
+  }
+  final mesh = ui.Vertices.raw(ui.VertexMode.triangles, pos, colors: tone, indices: idx);
+  canvas.drawVertices(mesh, BlendMode.dst, Paint());
+  mesh.dispose();
+}
+
+const _shadowAcross = [-1.0, -.86, -.72, -.58, -.44, -.28, 0.0, .28, .44, .58, .72, .86, 1.0];
+
+/// How far the way turns within [reach] samples of [k], signed, in radians.
+double _turn(List<Offset> tangents, int k, int reach) {
+  final a = tangents[math.max(0, k - reach)], b = tangents[math.min(tangents.length - 1, k + reach)];
+  return math.atan2(a.dx * b.dy - a.dy * b.dx, a.dx * b.dx + a.dy * b.dy);
+}
+
+void _bodyShadow(Canvas canvas, SnakeShape s, Color color, double soft) {
+  final from = s._first, n = s.points.length - from, m = _shadowAcross.length;
+  if (n < 2) return;
+  // A little rounder than the body: in a sharp bend the inner side would lie
+  // over itself and look darker.
+  final mid = [
+    for (var k = 0; k < n; k++)
+      () {
+        final w = math.min(4, math.min(k, n - 1 - k));
+        var sum = Offset.zero;
+        for (var j = k - w; j <= k + w; j++) {
+          sum += s.points[from + j];
+        }
+        return sum * (_cell / (2 * w + 1));
+      }(),
+  ];
+  final along = SnakeShape._tangentsOf(mid, -s.dir);
+  // The shadow goes softly past both ends. In between every second sample is
+  // enough for something this soft.
+  final over = [
+    for (final f in const [_fade, 1.4, .7]) f * soft,
+  ];
+  final at = <(int, double)>[
+    for (final o in over) (0, -o),
+    for (var k = 0; k < n - 1; k += k < 6 || n - k < 8 ? 1 : 2) (k, 0),
+    (n - 1, 0),
+    for (final o in over.reversed) (n - 1, o),
+  ];
+  final pos = Float32List(at.length * m * 2);
+  final tone = Int32List(at.length * m);
+  var i = 0;
+  for (final (k, past) in at) {
+    final t = along[k], p = mid[k] + t * past, r = s.radius(s._arc(from + k)) * _cell;
+    double inside(int samples, double out) => out >= _fade * soft ? 0 : _edge(out - samples * _step * _cell, soft);
+    final end = math.min(inside(k, -past), inside(n - 1 - k, past));
+    final reach = r + _fade * soft;
+    // The inner side of a bend stops at the bend's middle.
+    final bend = _turn(along, k, 3) / (6 * _step * _cell);
+    final most = bend.abs() < 1e-3 ? double.infinity : .95 / bend.abs();
+    for (final v in _shadowAcross) {
+      final d = v * bend > 0 ? math.min(v.abs() * reach, most) * v.sign : v * reach;
+      pos[i * 2] = p.dx - t.dy * d;
+      pos[i * 2 + 1] = p.dy + t.dx * d;
+      tone[i++] = d.abs() == reach ? 0 : _alpha(color, (_edge(d - r, soft) - _edge(d + r, soft)) * end);
+    }
+  }
+  _shadowMesh(canvas, pos, tone, at.length, m);
+}
+
+const _headRings = [-_fade, -1.5, -.8, -.3, .3, .8, 1.5, _fade];
+
+void _headShadow(Canvas canvas, SnakeShape s, Color color, double soft) {
+  const around = 28, long = 2.8, wide = 1.75;
+  final m = _headRings.length + 1;
+  final pos = Float32List((around + 1) * m * 2);
+  final tone = Int32List((around + 1) * m);
+  // The oval's middle lies a little in front of the head's.
+  final c = s.headAt * _cell + s.dir * .2, d = s.dir;
+  var i = 0;
+  for (var k = 0; k <= around; k++) {
+    final a = k * 2 * math.pi / around, x = math.cos(a), y = math.sin(a);
+    void add(double grow, double share) {
+      final f = x * math.max(0, long + grow), w = y * math.max(0, wide + grow);
+      pos[i * 2] = c.dx + d.dx * f - d.dy * w;
+      pos[i * 2 + 1] = c.dy + d.dy * f + d.dx * w;
+      tone[i++] = _alpha(color, share);
+    }
+
+    add(-long, 1);
+    for (final ring in _headRings) {
+      add(ring * soft, ring == _fade ? 0 : _edge(ring * soft, soft));
+    }
+  }
+  _shadowMesh(canvas, pos, tone, around + 1, m);
 }
 
 /// Body, tongue and head. A thin edge in a darker

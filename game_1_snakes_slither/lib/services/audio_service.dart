@@ -116,14 +116,19 @@ class AudioService implements UiFeedback {
   bool get hapticsOn => _haptics.enabled;
   set hapticsOn(bool value) => _haptics.enabled = value;
 
+  /// A player that doesn't report its position. By default it asks for a new
+  /// frame all the time to report it, so while music played the whole screen
+  /// was redrawn 60 times a second, even with nothing moving.
+  static AudioPlayer _newPlayer() => AudioPlayer()..positionUpdater = null;
+
   void _initPlayers() {
     try {
-      _musicPlayer = AudioPlayer();
+      _musicPlayer = _newPlayer();
       _musicPlayer?.setReleaseMode(ReleaseMode.loop);
       _musicPlayer?.setVolume(_musicBaseVol * _masterVol);
 
       for (int i = 0; i < _maxConcurrentVoices; i++) {
-        final p = AudioPlayer();
+        final p = _newPlayer();
         p.setVolume(_sfxBaseVol * _masterVol);
         _sfxPool.add(p);
       }
@@ -151,10 +156,15 @@ class AudioService implements UiFeedback {
     for (final s in Sfx.values) {
       try {
         final path = _resolveSfxPath(s.id);
-        _pools[s] = await AudioPool.createFromAsset(
+        final pool = _pools[s] = await AudioPool.createFromAsset(
           path: path,
           maxPlayers: 2,
         );
+        // The pool makes its own players and has no setting for this.
+        // ignore: invalid_use_of_visible_for_testing_member
+        for (final p in pool.availablePlayers) {
+          p.positionUpdater = null;
+        }
       } catch (e) {
         debugPrint('E-AUD-002 pool create failed for ${s.id}: $e');
       }
