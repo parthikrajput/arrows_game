@@ -2,7 +2,10 @@ package com.snakesslither.snakes_slither
 
 import android.app.ActivityManager
 import android.app.Application
+import android.hardware.display.DisplayManager
 import android.os.SystemClock
+import android.util.DisplayMetrics
+import android.view.Display
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -28,8 +31,15 @@ class GameApp : Application() {
             mem.totalMem <= 6L * 1024 * 1024 * 1024 -> "mid"
             else -> "high"
         }
+        // Whole screen, nav bar included: the system splash centres its medal on
+        // it, and Flutter has no display details this early.
+        val screen = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY)?.getRealMetrics(screen)
         val args = listOf(
             "tier=$tier",
+            "screenHeightPx=${screen.heightPixels}",
             "processStartUptimeMs=$processStart",
             "processStartEpochMs=$processStartEpoch",
             "engineStartUptimeMs=${SystemClock.uptimeMillis()}",

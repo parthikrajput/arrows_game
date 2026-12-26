@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
@@ -70,6 +70,7 @@ class SnakesSlitherApp extends StatefulWidget {
     this.perf,
     this.cloud,
     this.startServices = false,
+    this.screenHeightPx,
   });
   final SaveStore store;
   final LevelRepository levels;
@@ -93,6 +94,9 @@ class SnakesSlitherApp extends StatefulWidget {
 
   /// Log file and Firebase (the real app only; tests leave them off).
   final bool startServices;
+
+  /// Whole screen height from Android, so the intro starts on the splash medal.
+  final int? screenHeightPx;
 
   @override
   State<SnakesSlitherApp> createState() => _SnakesSlitherAppState();
@@ -123,18 +127,24 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   late final PerfSettings _perf = widget.perf ?? PerfSettings(widget.store);
   late final IntroMode _intro = _introMode();
 
-  /// Full intro on a fresh install and on the first cold start of each local
-  /// day, short on later starts, a plain fade when motion is reduced.
+  /// The intro lands on Home, so on first run it waits until the age
+  /// question is answered instead of playing behind it.
+  late bool _introAllowed = ComplianceCubit.readFrom(widget.store).ageGateDone;
+
+  /// Completes when Android first shows the game; the intro waits for it so it
+  /// does not play unseen behind the system splash.
+  final _onScreen = Completer<void>();
+
+  /// Set once the intro has run, so a cloud restore (which builds the app tree
+  /// again) does not play it a second time.
+  bool _introPlayed = false;
+
+  /// Full intro on every cold start, a plain fade when motion is reduced.
   IntroMode _introMode() {
     final reduced =
         SettingsCubit(widget.store).state.reducedMotion ||
         WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
-    final now = (widget.clock ?? SystemClock()).now();
-    final today = '${now.year}-${now.month}-${now.day}';
-    final last = widget.store.read('intro')?['lastDay'] as String?;
-    widget.store.write('intro', {'lastDay': today});
-    if (reduced) return IntroMode.fade;
-    return last == today ? IntroMode.short : IntroMode.full;
+    return reduced ? IntroMode.fade : IntroMode.full;
   }
 
   late final AdsService _adsService = widget.ads ?? (hasMobileAds ? AdMobService() : FakeAdsService());
@@ -235,6 +245,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     WidgetsBinding.instance.addObserver(_memory);
     LaunchInfo.channel.setMethodCallHandler((call) async {
       if (call.method == 'memoryPressure') _onMemoryPressure();
+      if (call.method == 'uiShown' && !_onScreen.isCompleted) _onScreen.complete();
     });
     // Stage A (light): logging & Remote Config after Frame 1.
     // Stage B (heavy): ads, board art & Games sign-in wait until the
@@ -242,7 +253,14 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.startServices) _startServices();
     });
-    _stageBTimer = Timer(const Duration(milliseconds: 2800), _runStageB);
+    if (widget.startServices) {
+      // Counted from when Android shows the game, so it still lands after the intro.
+      _onScreen.future.timeout(const Duration(seconds: 3), onTimeout: () {}).then((_) {
+        if (mounted && !_stageBStarted) _stageBTimer = Timer(const Duration(milliseconds: 2800), _runStageB);
+      });
+    } else {
+      _stageBTimer = Timer(const Duration(milliseconds: 2800), _runStageB);
+    }
     _dayTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkDay());
   }
 
@@ -324,6 +342,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
   /// After the intro: start Stage B heavy work and tell the player if the save had to be restored.
   void _onIntroDone() {
     _runStageB();
+    _introPlayed = true;
     if (!widget.store.restoredFromBackup) return;
     final c = _router.routerDelegate.navigatorKey.currentContext;
     if (c == null) return;
@@ -464,6 +483,7 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
               listener: (_, c) {
                 _analytics.log('consent_result', {'age_group': c.underAge ? 'under_13' : '13_plus'});
                 startAds(underAge: c.underAge);
+                setState(() => _introAllowed = true);
               },
             ),
             BlocListener<IapCubit, IapState>(
@@ -531,18 +551,25 @@ class _SnakesSlitherAppState extends State<SnakesSlitherApp> {
                     locale: Locale(settings.language),
                     supportedLocales: AppLocalizations.supportedLocales,
                     localizationsDelegates: AppLocalizations.localizationsDelegates,
-                    builder: (context, child) => JungleDawnIntro(
-                      mode: _intro,
-                      playKey: AppKeys.homePlay,
-                      particles: QualityProfile.of(_perf.tier).introParticles,
-                      lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
-                      onJank: (ms) => AppLogger.instance.warn('perf', LogCodes.perfIntroJankGuard, 'intro jank guard', {
-                        'ms': ms,
-                        'tier': _perf.tier.name,
-                      }),
-                      onDone: _onIntroDone,
-                      child: child ?? const SizedBox.shrink(),
-                    ),
+                    builder: (context, child) => !_introAllowed
+                        ? child ?? const SizedBox.shrink()
+                        : JungleDawnIntro(
+                            mode: _intro,
+                            shown: widget.startServices ? _onScreen.future : null,
+                            alreadyPlayed: _introPlayed,
+                            screenHeightPx: widget.screenHeightPx,
+                            playKey: AppKeys.homePlay,
+                            particles: QualityProfile.of(_perf.tier).introParticles,
+                            lowTier: _perf.profile(batterySaver: settings.batterySaver).tier == DeviceTier.low,
+                            onJank: (ms) => AppLogger.instance.warn(
+                              'perf',
+                              LogCodes.perfIntroJankGuard,
+                              'intro jank guard',
+                              {'ms': ms, 'tier': _perf.tier.name},
+                            ),
+                            onDone: _onIntroDone,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                   ),
                 ),
               ),

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- System splash (Android 12 SplashScreen API, backported by core-splashscreen):
-         plain paper colour, no logo, held until Flutter draws its first frame. -->
+         paper colour with the intro's medal in the middle, held until Flutter
+         draws its first frame; the intro starts with the medal in the same place. -->
     <style name="LaunchTheme" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_medal</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="postSplashScreenTheme">@style/NormalTheme</item>
     </style>

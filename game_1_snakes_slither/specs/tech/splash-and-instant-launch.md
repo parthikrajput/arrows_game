@@ -37,21 +37,21 @@ Implement the native startup components, early engine initialization, and the "P
 - **Dependencies:** `androidx.core:core-splashscreen:1.0.1`.
 - **System Theme:**
   - `windowSplashScreenBackground`: `@color/splash_bg` (`#FFF3F1E9`, `paper`).
-  - `windowSplashScreenAnimatedIcon`: `@drawable/splash_empty`, a fully transparent vector. Android 12 and later shows the app icon when nothing is set, so an empty picture is needed.
+  - `windowSplashScreenAnimatedIcon`: `@drawable/splash_medal`, the intro's gold ring with Pip's first `rise` frame, 210 dp wide in the middle of the 288 dp icon area (the ring fits Android's 192 dp crop circle).
   - `postSplashScreenTheme`: `@style/Theme.Game.Normal` with identical window background color.
 - **Early Engine Boot (`GameApp.kt`):**
   - Flutter engine is spawned in `Application.onCreate` before `MainActivity` creation.
-  - Dart entrypoint executed immediately, passing startup flags in `args`: `tier`, `animatorScale`, `processStartUptimeMs`, `engineStartUptimeMs`.
+  - Dart entrypoint executed immediately, passing startup flags in `args`: `tier`, `screenHeightPx`, `processStartUptimeMs`, `processStartEpochMs`, `engineStartUptimeMs`.
   - Cached in `FlutterEngineCache` with key `"main"`.
 - **Splash Coordination (`MainActivity.kt`):**
   - Calls `installSplashScreen()`. Holds system splash via `setKeepOnScreenCondition` until Flutter reports `flutterUiShown == true` (or safety cap of 4,000 ms triggers `W-PERF-004`).
   - Calls `reportFullyDrawn()` when the first Flutter frame renders.
 - **Invisible Handoff (`SplashExit.kt`):**
-  - On API 31+, fades out system splash over 120 ms. Both sides are the same plain paper colour, so nothing is seen. No blur is needed.
+  - On API 31+, fades out system splash over 120 ms. The medal is in the same place on both sides, so only the paper picture and leaves fade in. No blur is needed. When the fade starts, `MainActivity` sends `uiShown` to Dart; the intro waits for it plus 120 ms (3 s at most).
 
 ### 3. System splash picture
 - The system splash shows only the paper colour `#F3F1E9`. No logo, no icon, no moving mark.
-- `drawable/splash_empty.xml`: 288 × 288 dp vector with one transparent path.
+- `drawable-nodpi/splash_medal.webp`: 1,152 × 1,152 px, made from `ring.webp` and frame 0 of `rise_sheet.webp`. Make it again if either picture changes.
 - `drawable/splash_mark.xml` and `drawable-v31/splash_mark.xml` are deleted.
 
 ### 4. Flutter Startup Pipeline (`main()`)
@@ -83,15 +83,15 @@ No tagline, no flat logo, no leaves in front, no sun rays.
 **Modes**
 | Mode | When | Length |
 |---|---|---|
-| Full | First start ever, and first cold start of each day | 2,620 ms |
-| Short | Other cold starts on the same day | 450 ms |
+| Full | Every cold start (on first run, after the Age Gate is answered) | 2,620 ms |
+| Short | Only when the full intro's pictures are not ready within 300 ms | 450 ms |
 | Fade | Reduce Motion | 150 ms |
 
 **Full mode timeline** (times in ms; "pop" = goes a little past the end and comes back)
 | Track | Time | What happens |
 |---|---|---|
-| `paper` | 0–260 | Starts as plain paper. A paper layer over the medal fades out |
-| `medal` | 40–560 | Medal and Pip together: size 80% to 100%, up 34 dp, pop |
+| `paper` | 0 | Paper picture is there from the first frame; no fade over the medal |
+| `medal` | 40–560 | Medal and Pip together: from the system splash position (210 dp wide, middle of the whole screen) to their place, pop |
 | `laurel` | 380–860 | Laurel leaves grow from bottom to top |
 | `rise` | 250–1,250 | Pip lifts his head, 20 frames |
 | `ringLight` | 520–1,240 | A light runs once round the gold ring |
@@ -117,14 +117,14 @@ No tagline, no flat logo, no leaves in front, no sun rays.
 
 **Pip is one picture all the way.** The intro draws Pip on top, and Home's own Pip and stone stay hidden until the intro ends. At the end both are in the same place, so the change cannot be seen. After that Home's `idle` clip starts from its first frame.
 
-**Pictures for frame 0:** frame 0 is the plain paper colour, so it never waits for a picture. Decoding of the paper, ring, laurel, rise frames and letters starts right after `runApp`. If the ring is not ready at 40 ms, the medal starts when it is ready, but never later than 300 ms; after that the intro runs in Short mode.
+**Pictures for frame 0:** frame 0 shows the medal exactly where the system splash drew it. Decoding of all intro pictures starts in `main()`, before `runApp`. Once the app is on screen the medal waits at most 300 ms for its pictures; after that the intro runs in Short mode.
 
 **The loading bar**
 - It follows the animation clock only. It does not measure real loading.
 - Home is already built and can be tapped under it. The bar never makes the intro longer. If loading is slow, the system splash stays, not the bar.
 - If the intro is skipped, everything goes to its end place on Home within 120 ms.
 
-**First run:** the same full intro, then the Age Gate card comes up from the bottom in place of Home's buttons.
+**First run:** the Age Gate comes first, on its own, with no intro behind it. The full intro plays once the Age Gate is answered and Home appears.
 
 ### 6. Interactive Tap Catcher & Skip Mechanics
 - `IntroTapCatcher` covers the viewport while the intro runs:
@@ -134,20 +134,20 @@ No tagline, no flat logo, no leaves in front, no sun rays.
 
 ### 7. Jank Guard
 - `SchedulerBinding.instance.addTimingsCallback` inspects the first 5 frames of the intro.
-- If any frame takes > 50 ms total span, the intro immediately aborts into skip mode (settles within 120 ms) and logs warning `W-PERF-005` with device tier and frame timings.
+- If any frame takes > 100 ms total span, the intro immediately aborts into skip mode (settles within 120 ms) and logs warning `W-PERF-005` with device tier and frame timings.
 
 ### 8. Splash QA Checklist
 All items initialized with status **"Not run"**:
 - SPL-01: Cold start from launcher displays system splash immediately with zero white/black flashes.
 - SPL-02: Cold start TTID measured within budgets across low, mid, and high reference devices.
 - SPL-03: Warm and hot starts restore Home in <= 300 ms without replaying intro.
-- SPL-04: From the first pixel to 40 ms only plain paper is seen: no app icon, no flat logo, on Android 8, 11, 12 and 14, with the same paper colour on both sides.
+- SPL-04: From the first pixel the gold medal is seen in the middle on the paper colour, and it does not jump, double or disappear when the intro takes over.
 - SPL-05: Native splash handoff fades in 120 ms with no visible change on API 31+.
 - SPL-06: The full intro follows the timeline and ends exactly on the Home layout.
-- SPL-07: Second cold start of the day plays the 450 ms short intro with Pip's still picture.
+- SPL-07: Every cold start plays the full intro, also several on the same day; the 450 ms short intro only appears when the pictures miss the 300 ms limit.
 - SPL-08: Tapping Play button at 100 ms, 600 ms, 1,500 ms, or 2,200 ms launches the level without lost taps.
 - SPL-09: Tapping elsewhere or pressing Back skips intro in <= 120 ms without exiting app.
-- SPL-10: First run ends intro on Age Gate; UMP consent form displays only after Age Gate submission.
+- SPL-10: First run shows the Age Gate with no intro behind it; after it is answered the full intro plays onto Home; UMP consent form displays only after Age Gate submission.
 - SPL-11: OS "Remove animations" or in-game Reduce Motion triggers 150 ms fade mode.
 - SPL-12: Airplane mode cold start matches online launch timings.
 - SPL-13: Logcat verifies Remote Config fetch, ads, audio, and leaderboards defer past frame 1.
@@ -198,15 +198,19 @@ All items initialized with status **"Not run"**:
 - Platform: Android only for now (iOS is not being worked on).
 
 ## Risks
-- 2,620 ms is longer than the 1,200 ms of the shared launch standard. Home can still be tapped from the first frame, and the full animation plays once a day, but a player who does not tap sees Home 1.4 seconds later than today.
+- 2,620 ms is longer than the 1,200 ms of the shared launch standard. Home can still be tapped from the first frame, but the full animation now plays on every cold start, so a player who does not tap waits 2.6 seconds for PLAY NOW each time.
 - Many pictures at the start can be slow on a 2 GB phone. The new files are about 0.5 MB. Measure decoding on the Low tier device.
-- Plain paper with no logo can look empty if the start is slow. The start budgets in section 1 matter more now.
+- Reopening after Back also shows the system splash, so the medal is seen for about 0.4 s before Home.
 
 ## Open Questions
-1. **2,620 ms, once a day.** Recommended. Is it fine, or should it be shorter?
+1. **2,620 ms, every cold start.** Decided 2026-12-25 (was once a day). Watch whether players find it long; a tap skips it.
 2. `SPLASH_AND_INSTANT_LAUNCH.md` §7 is shared by all four games. It has a note that points here; its text for the other games is not changed.
 
 ## Implementation Notes
+- 2026-12-26: Medal in the system splash (`splash_medal.webp`, `splash_empty.xml` removed). The intro starts from `uiShown`, and Stage B counts its 2,800 ms from there too. The screen height comes from Android because Flutter has no display details this early. After a cloud restore the app tree is built again; `alreadyPlayed` stops a second intro. Checked on a V2117 profile build by screen recording: restart, first run with a cloud restore (one intro), and reopening after Back (splash about 0.4 s).
+- 2026-12-26: The intro's pictures now start decoding in `main()` (`warmUpIntroArt()` in lib/ui/intro/jungle_dawn.dart), while the system splash is up. Before this they started when the intro was built and missed the 300 ms limit on a fresh start, so Short ran instead of Full. Checked on a V2117 profile build: two screen-recorded cold starts both played the full intro (medal, letters, Pip to his stone, bar into PLAY NOW) with no jank-guard skip.
+- 2026-12-26: Jank guard limit raised from 50 to 100 ms in `_jankGuard` (lib/ui/intro/jungle_dawn.dart). On a V2117 (high tier) profile build the first intro frames took 52–53 ms, so the guard skipped the intro on every start.
+- 2026-12-25: Full intro on every cold start: `_introMode()` in lib/app/app.dart returns Full (Fade with Reduce Motion) and the `intro.lastDay` save key is no longer read or written. On first run `JungleDawnIntro` is left out until the Age Gate is answered, then it plays onto Home. `flutter test test/intro_test.dart test/audit_medium_test.dart` passes. Not checked yet on a phone.
 - 2026-12-21: New full intro built in lib/ui/intro/jungle_dawn.dart (`_FullScene`), Home parts come in through lib/ui/intro/intro_stage.dart (`IntroEntrance`). Pip and the bar end on Home's real Pip and PLAY NOW, measured on screen, so they land in place at any screen size. Pictures in assets/images/hero/splash/ (0.5 MB). System splash is plain paper on Android (`splash_empty`) and iOS (no LaunchImage); `SplashExit.kt` has no blur. Sign-in, services and ads start when the intro ends, at most 2,800 ms.
 - Deviation: `ring_mask.webp` is not shipped; the ring light is a sweep-gradient stroke drawn on the ring band in code. Short and Fade use `medallion.webp` and `title.webp` as before.
 - Not checked: the Android build on a real phone, and SPL-14 (60 fps on a Low tier phone).
@@ -224,3 +228,7 @@ All items initialized with status **"Not run"**:
 - 2026-12-20 | Launch look changed from dark "Jungle Dawn" to the light paper Splash with medallion, Pip and loading bar; speed limits unchanged; status back to Draft | New approved design | user
 - 2026-12-20 | New full animation (2,620 ms): medal, laurel, letters one by one, Pip and the loading bar move into Home. The flat logo at the start is removed, also from the system splash. Heavy start work moves from 1,500 to 2,800 ms. Status back to Draft | New splash design on the canvas; user did not like the flat logo | user
 - 2026-12-21 | Status Implemented after the code was built | User asked to apply the spec | user
+- 2026-12-25 | Full intro on every cold start instead of once a day; on first run the Age Gate comes first and the intro plays after it | Player should see the intro on each start | user
+- 2026-12-26 | Jank guard limit 50 ms to 100 ms | The guard skipped the intro on every start on a high-tier phone (start-up frames 52–53 ms) | user
+- 2026-12-26 | Intro pictures decode from `main()`, before the first frame | The full intro fell back to Short on every fresh start because its pictures were not ready in 300 ms | user
+- 2026-12-26 | System splash shows the medal instead of plain paper, and the intro continues from it; the intro never plays twice in one session | The plain paper looked like an empty white screen; a cloud restore replayed the intro on first run | user
