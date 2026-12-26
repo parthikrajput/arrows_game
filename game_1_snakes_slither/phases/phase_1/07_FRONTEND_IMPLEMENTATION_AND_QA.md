@@ -85,7 +85,7 @@ repo/
 | Event | Effect |
 |---|---|
 | `LevelStarted(level, mode)` | Load JSON ⇒ `BoardState`, hearts 3 (Wed daily 1), boosters caps reset |
-| `SnakeTapped(cellIndex)` | Busy ⇒ store as queued (queue 1, overwrite). Idle ⇒ `Engine.apply` |
+| `SnakeTapped(cellIndex)` | Slide running ⇒ commit it, keep it in `trailing`, then apply. Bump running ⇒ store as queued (queue 1, overwrite). Idle ⇒ apply |
 | `ObstacleTapped(id)` | Interactive mechanic Move |
 | `AnimationCompleted` | Commit pending state, run win/hearts checks, process queued tap |
 | `PreviewStarted(cell)` / `PreviewEnded` | Lane trace (no Move) |
@@ -671,7 +671,7 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
   }
 }
 ```
-Hit-test (GameBloc side, [01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)): `layout.cellAt` ⇒ interactive obstacle cell (lever, lilypad, fern fork, whirl stump, root gear — standard §16.19: interactive cell > snake cell) ⇒ upper layer snake ⇒ empty cell ⇒ nearest snake segment within 0.5 cell ⇒ ignore. Long-press release ⇒ no tap (gesture arena: long-press wins after 350 ms). Input queue 1 (last tap wins). Multi-touch: first pointer only.
+Hit-test (GameBloc side, [01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)): `layout.cellAt` ⇒ interactive obstacle cell (lever, lilypad, fern fork, whirl stump, root gear — standard §16.19: interactive cell > snake cell) ⇒ upper layer snake ⇒ empty cell or frame ⇒ nearest snake or interactive obstacle within `BoardGeometry.tapReach` ⇒ ignore. Long-press release ⇒ no tap (gesture arena: long-press wins after 350 ms). Input queue 1 (last tap wins). Multi-touch: first pointer only.
 
 ## 6. Audio & Haptics
 Audio નો પૂરો spec shared standard માં છે: **[SOUND_EFFECTS_IMPLEMENTATION.md](../../SOUND_EFFECTS_IMPLEMENTATION.md)** (architecture, mixer/ducking, settings, Dart `AudioService`, CI `tools/audio_check`, QA AUD-01…AUD-24). આ game માત્ર `assets/audio/theme.json` (eventId ⇒ themed files) આપે છે.
@@ -814,7 +814,7 @@ Priority: P0 = launch blocker, P1 = must fix before 1.0.1. **Status: બધા "
 | QA-RULE-02 | Rules engine | Tap blocked snake | Bonk, back to place, hearts −1, Moves +1, board unchanged | P0 | Not run |
 | QA-RULE-03 | Rules engine | Tap body middle / tail | Same as head tap | P0 | Not run |
 | QA-RULE-04 | Rules engine | Locked tap (Frost Coil) | Wobble, no heart, no Move | P0 | Not run |
-| QA-RULE-05 | Rules engine | Tap 3 times quickly during animation | Only last queued tap resolves after animation | P0 | Not run |
+| QA-RULE-05 | Rules engine | Tap 3 free snakes quickly | All 3 leave, slides overlap. During a bump only the last tap resolves, after it | P0 | Not run |
 | QA-RULE-06 | Rules engine | Long-press 350 ms, release | Preview green/red; no Move; release not a tap | P0 | Not run |
 | QA-RULE-07 | Rules engine | Canopy overlap cell tap | Upper snake receives tap | P1 | Not run |
 | QA-RULE-08 | Rules engine | Last snake exits | Win; gems goal respected | P0 | Not run |

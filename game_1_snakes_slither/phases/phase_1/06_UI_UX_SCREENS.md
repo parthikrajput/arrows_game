@@ -95,7 +95,7 @@ Board/snake shadows `BoxShadow` નહીં: cached board `Picture` માં p
 | Area | Rule |
 |---|---|
 | Colour-blind | **દરેક snake colour સાથે pattern હંમેશા** (§2.2). Settings "Colour-blind mode" ⇒ patterns bolder + head tag icon. Colour-dependent mechanics (M005, M030, M033, M041, M048) icon પણ બતાવે |
-| Tap targets | UI buttons min **48 × 48 dp**. Board cell min 29 dp + 0.5 cell hit-slop ([01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)) |
+| Tap targets | UI buttons min **48 × 48 dp**. Board cell min 29 dp; tap reach 1.5 cells from a snake's cell centre ([01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)) |
 | Text scale | UI `MediaQuery.textScaler` respect, max 2.0 (menus); HUD numbers clamp 1.5; board labels (badges) scale with cell, not text scale |
 | Contrast | Text ≥ 4.5:1 (body), ≥ 3:1 (large ≥ 24 dp) |
 | Reduced motion | System "reduce motion" અથવા Settings ⇒ wiggle amplitude 0, confetti off, screen shake off; functional motion (slither) ચાલુ પણ ટૂંકું |
@@ -218,7 +218,7 @@ Navigation summary: Splash → Age gate/Consent (first run) → Home ↔ Level M
 └───────────────────────────┘
 ```
 - **Components:** pause, level label (+ 🐾 Hard / NEW chip), hearts (heart berries; Shield shell overlay with "2"), coins, Moves counter (Tuesday: `7 / par 9`), gem counter (M026 levels), Mongoose HP pips (M049), board `CustomPaint`, booster bar (count badges, locks, caps), Hammer target-mode banner ("Tap a snake or rock · Cancel").
-- **States:** intro card (x1) · playing · animating (inputs queued, boosters dim) · hint glow · hammer mode · preview (long-press) · paused · second chance · won · failed.
+- **States:** intro card (x1) · playing · animating (taps still count, boosters dim) · hint glow · hammer mode · preview (long-press) · paused · second chance · won · failed.
 - **Nav:** pause ⇒ Pause; win ⇒ Level Complete; hearts 0 ⇒ Second Chance; booster 0 ⇒ mini shop sheet.
 - **Ads:** banner L11+ (≥ 8 dp gap + divider under booster bar); none during L1–10.
 

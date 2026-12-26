@@ -30,7 +30,7 @@
 5. **Deterministic:** એક જ state + એક જ Move = હંમેશા એક જ પરિણામ. Randomness માત્ર level generation વખતે seed થી.
 6. **No forced damage:** કોઈ obstacle ને પાર કરવા heart ગુમાવવું કે booster વાપરવું **ફરજિયાત નથી**. દરેક level **0 hearts lost, 0 boosters** થી solvable હોવું જોઈએ (CI validator ચકાસે).
 7. **Locked taps:** જે path હાલ tap થઈ શકે તેમ નથી (frozen, fogged, out-of-order) તેના પર tap = soft wobble + "locked" sound. **Heart કપાતું નથી, Move ગણાતો નથી.**
-8. **Simultaneous movement નથી:** એક Move પૂરો થાય (animation ≤ 450 ms) પછી જ બીજો input લેવાય. Input queue = 1 (animation દરમિયાન આવેલો છેલ્લો tap queue થાય).
+8. **ઝડપી taps રોકાતા નથી:** rules માં Moves એક પછી એક જ ગણાય, પણ animation ની રાહ જોવાતી નથી. Slide ચાલુ હોય ત્યારે નવો tap આવે ⇒ ચાલુ Move તરત commit થાય, નવો Move શરૂ થાય, અને પહેલાંના snakes સાથે-સાથે બહાર સરકતા રહે. ફક્ત ખોટો Move (bump / heart loss) પૂરો દેખાય ત્યાં સુધી input રોકાય: ત્યારે input queue = 1 (છેલ્લો tap).
 9. **Tap priority:** એક cell માં બે layers ના paths overlap થાય તો **ઉપરના layer** ના path ને tap મળે.
 10. **Free Path Preview:** Path પર long-press (≥ 350 ms) કરવાથી તેનો exit lane dotted line થી દેખાય (લાલ = blocked, લીલો = clear). મફત છે, Move નથી.
 

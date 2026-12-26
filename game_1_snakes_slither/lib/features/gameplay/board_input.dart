@@ -78,9 +78,12 @@ class _BoardInputState extends State<BoardInput> {
               final board = s.attempt.board;
               final geo = BoardGeometry.fit(columns: board.width, rows: board.height, avail: box.biggest);
               _geo = geo;
+              // Taps count beside the board too, up to the edge of its area.
+              final origin = Alignment.center.alongOffset(box.biggest - geo.size as Offset);
               final data = BoardViewData(
                 board: board,
                 motion: s.motion,
+                trailing: s.trailing,
                 hintSnakeId: s.hintSnakeId,
                 preview: s.preview,
                 hammerMode: s.status == GameStatus.hammerTarget,
@@ -92,32 +95,33 @@ class _BoardInputState extends State<BoardInput> {
                 lowQuality: profile.tier == DeviceTier.low,
                 guideSnakeId: Tutorials.showsHand(s.level.number, tutorial) ? s.solutionNextSnake : null,
               );
-              return Center(
-                // The board repaints on its own layer, so HUD changes never
-                // repaint it.
-                child: RepaintBoundary(
-                  child: RawGestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    gestures: {
-                      TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                        TapGestureRecognizer.new,
-                        (r) => r.onTapUp = (d) => _tap(bloc, s, geo, d.localPosition),
-                      ),
-                      LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                        () => LongPressGestureRecognizer(duration: BoardInput.previewHold),
-                        (r) {
-                          r.onLongPressStart = (d) {
-                            final id = geo.snakeAt(s.attempt.board, d.localPosition);
-                            if (id != null) {
-                              bloc.add(PreviewStarted(id, at: geo.cellAt(d.localPosition)));
-                            }
-                          };
-                          // Releasing after a preview is never a tap.
-                          r.onLongPressEnd = (_) => bloc.add(const PreviewEnded());
-                          r.onLongPressCancel = () => bloc.add(const PreviewEnded());
-                        },
-                      ),
+              return RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                gestures: {
+                  // Every finger taps on its own, so two thumbs can play fast.
+                  MultiTapGestureRecognizer: GestureRecognizerFactoryWithHandlers<MultiTapGestureRecognizer>(
+                    MultiTapGestureRecognizer.new,
+                    (r) => r.onTapUp = (_, d) => _tap(bloc, geo, d.localPosition - origin),
+                  ),
+                  LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                    () => LongPressGestureRecognizer(duration: BoardInput.previewHold),
+                    (r) {
+                      r.onLongPressStart = (d) {
+                        final p = d.localPosition - origin, now = bloc.state;
+                        final id = geo.snakeAt(now.tapBoard, p, moving: now.movingSnakes);
+                        final snake = now.tapBoard.snakes[id];
+                        if (snake != null) bloc.add(PreviewStarted(snake.id, at: geo.nearestCellOf(snake, p)));
+                      };
+                      // Releasing after a preview is never a tap.
+                      r.onLongPressEnd = (_) => bloc.add(const PreviewEnded());
+                      r.onLongPressCancel = () => bloc.add(const PreviewEnded());
                     },
+                  ),
+                },
+                child: Center(
+                  // The board repaints on its own layer, so HUD changes never
+                  // repaint it.
+                  child: RepaintBoundary(
                     child: VfxLayer(
                       controller: _vfx,
                       child: SizedBox.fromSize(
@@ -139,8 +143,10 @@ class _BoardInputState extends State<BoardInput> {
     );
   }
 
-  void _tap(GameBloc bloc, GameState s, BoardGeometry geo, Offset p) {
-    final board = s.attempt.board;
+  void _tap(GameBloc bloc, BoardGeometry geo, Offset p) {
+    // The state now, not at the last frame: two taps can fall in one frame.
+    final s = bloc.state;
+    final board = s.tapBoard;
     _lastTap = p;
     final at = geo.cellAt(p);
     if (s.status == GameStatus.hammerTarget) {
@@ -154,14 +160,14 @@ class _BoardInputState extends State<BoardInput> {
         bloc.add(ObstacleTapped(o, at: at));
         return;
       }
-    } else {
-      final o = geo.interactiveAt(board, p);
-      if (o != null) {
-        bloc.add(ObstacleTapped(o, at: at));
-        return;
-      }
+      // A booster is spent here, so only a close tap counts.
+      final id = geo.snakeAt(board, p, reach: geo.cell);
+      if (id != null) bloc.add(SnakeTapped(id, at: at));
+      return;
     }
-    final id = geo.snakeAt(board, p);
-    if (id != null) bloc.add(SnakeTapped(id, at: at));
+    final hit = geo.targetAt(board, p, moving: s.movingSnakes);
+    if (hit.obstacleId != null) bloc.add(ObstacleTapped(hit.obstacleId!, at: at));
+    final snake = board.snakes[hit.snakeId];
+    if (snake != null) bloc.add(SnakeTapped(snake.id, at: geo.nearestCellOf(snake, p)));
   }
 }

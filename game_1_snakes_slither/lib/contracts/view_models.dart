@@ -214,6 +214,7 @@ class Motion extends Equatable {
     this.others = const [],
     this.obstacle,
     this.lockReason,
+    this.board,
   });
 
   /// Unique per motion; pass back in onMotionDone.
@@ -237,6 +238,10 @@ class Motion extends Equatable {
 
   /// Mechanic type behind a locked tap, for the 600 ms lock icon.
   final String? lockReason;
+
+  /// The board as it was before the move. The next tap may change the shown
+  /// board while this motion still runs. Null: use the shown board.
+  final BoardState? board;
 
   /// Every snake this motion animates.
   Iterable<int> get snakeIds => [if (snake.id >= 0) snake.id, for (final o in others) o.snake.id];
@@ -263,6 +268,7 @@ class BoardViewData extends Equatable {
     required this.hammerMode,
     required this.colourBlind,
     required this.reducedMotion,
+    this.trailing = const [],
     this.hintObstacleId,
     this.litSnakeId,
     this.brightNights = false,
@@ -271,6 +277,10 @@ class BoardViewData extends Equatable {
   });
   final BoardState board;
   final Motion? motion;
+
+  /// Earlier moves that still finish on screen; [board] already has their
+  /// result. Each one is reported with onMotionDone too.
+  final List<Motion> trailing;
 
   /// Glow this snake (Glow Firefly Hint) until it changes to null.
   final int? hintSnakeId;
@@ -297,6 +307,7 @@ class BoardViewData extends Equatable {
   List<Object?> get props => [
     board,
     motion,
+    trailing,
     hintSnakeId,
     hintObstacleId,
     preview,

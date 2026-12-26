@@ -57,14 +57,14 @@ Implement the core project architecture and testing harness:
   - Transparency uses `Paint()..color = c.withValues(alpha: a)` (avoiding deprecated `withOpacity`).
 
 ### 4. Input & Hit-Testing (`BoardView`)
-- Combines `TapGestureRecognizer` and `LongPressGestureRecognizer` (configured with 350 ms duration).
+- Combines `MultiTapGestureRecognizer` (every finger taps on its own) and `LongPressGestureRecognizer` (configured with 350 ms duration).
 - Long-press triggers `onLongPressStart` and claims the gesture arena; releasing a long press does NOT trigger a tap.
 - Hit-testing precedence:
   1. Interactive mechanic cells (levers, turntables, rotors).
   2. Upper canopy snakes (in layered M032 levels).
   3. Snake body segments (head, body, or tail).
-  4. Nearest snake within 0.5-cell hit-slop.
-- Input queue capacity is 1: taps during active animations queue the latest tap only.
+  4. Nearest snake or interactive obstacle within `BoardGeometry.tapReach`, also from the frame beside the board.
+- Taps during a slide play at once; `BoardCanvas` runs every motion on its own clock. Only a bump queues the latest tap. Tests: `test/quick_taps_test.dart`, `test/tap_reach_test.dart`.
 
 ### 5. Persistence (`hive_ce`, Schema v1)
 - Box `save`: Contains `SaveData` with keys `progress`, `wallet`, `streak`, `time`, `ads`, `iap`, `settings`, and game extensions `ext`.
@@ -115,5 +115,6 @@ Initial status for all items is **"Not run"**:
 
 ## Change Request History
 
+- 2026-12-26 | Overlapping motions, multi-finger taps, larger tap reach | Quick taps felt blocked | user
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user
 - 2026-12-26 | `ReminderCubit` added; language setting removed | Daily reminders, English only | user

@@ -118,7 +118,7 @@ class _WayFound extends GameEvent {
   final St from;
 }
 
-/// A tap waiting for the running animation (input queue of 1).
+/// A tap waiting until a wrong move has been shown (input queue of 1).
 class QueuedTap extends Equatable {
   const QueuedTap({this.snakeId, this.obstacleId, this.at});
   final int? snakeId;
@@ -135,6 +135,7 @@ class GameState extends Equatable {
     required this.attempt,
     required this.status,
     this.motion,
+    this.trailing = const [],
     this.pending,
     this.queued,
     this.hintSnakeId,
@@ -157,10 +158,14 @@ class GameState extends Equatable {
   final GameStatus status;
   final Motion? motion;
 
-  /// Result of the animating move, applied when the animation completes.
+  /// Earlier moves that still slide on screen. They are already committed.
+  final List<Motion> trailing;
+
+  /// Result of the animating move, applied when the animation completes or
+  /// the next tap comes.
   final TapOutcome? pending;
 
-  /// Input queue of 1: the latest tap during an animation wins.
+  /// Input queue of 1: the latest tap while a wrong move is shown wins.
   final QueuedTap? queued;
   final int? hintSnakeId;
   final int? hintObstacleId;
@@ -184,6 +189,18 @@ class GameState extends Equatable {
   /// A rewarded ad is showing; the Second Chance countdown pauses.
   final bool adBusy;
 
+  /// The board a tap acts on: the running move counts as done.
+  BoardState get tapBoard => pending?.attempt.board ?? attempt.board;
+
+  /// Snakes sliding away right now, as they were before their move.
+  List<Snake> get movingSnakes => [
+    for (final m in [...trailing, ?motion])
+      if (m.kind == MotionKind.exit || m.kind == MotionKind.slide) ...[
+        if (m.snake.id >= 0) m.snake,
+        for (final o in m.others) o.snake,
+      ],
+  ];
+
   bool get acceptsBoosters => status == GameStatus.playing || status == GameStatus.hammerTarget;
 
   /// Next snake of the stored solution while the player has followed it.
@@ -201,6 +218,7 @@ class GameState extends Equatable {
     Attempt? attempt,
     GameStatus? status,
     Motion? Function()? motion,
+    List<Motion>? trailing,
     TapOutcome? Function()? pending,
     QueuedTap? Function()? queued,
     int? Function()? hintSnakeId,
@@ -218,6 +236,7 @@ class GameState extends Equatable {
     attempt: attempt ?? this.attempt,
     status: status ?? this.status,
     motion: motion != null ? motion() : this.motion,
+    trailing: trailing ?? this.trailing,
     pending: pending != null ? pending() : this.pending,
     queued: queued != null ? queued() : this.queued,
     hintSnakeId: hintSnakeId != null ? hintSnakeId() : this.hintSnakeId,
@@ -244,6 +263,7 @@ class GameState extends Equatable {
     attempt.adRevives,
     status,
     motion,
+    trailing,
     queued,
     hintSnakeId,
     hintObstacleId,
@@ -374,6 +394,9 @@ class GameBloc extends Bloc<GameEvent, GameState> {
 
   int _motionSeq = 0;
 
+  /// The winning move has ended, but earlier snakes still slide out.
+  int? _endedMotion;
+
   /// Moves that clear the board from here, or null when not known.
   List<String>? _plan;
 
@@ -400,11 +423,10 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   void _onSnakeTapped(SnakeTapped e, Emitter<GameState> emit) {
     switch (state.status) {
       case GameStatus.animating:
-        emit(state.copyWith(queued: () => QueuedTap(snakeId: e.snakeId, at: e.at)));
+        _tapWhileMoving(QueuedTap(snakeId: e.snakeId, at: e.at), emit);
       case GameStatus.hammerTarget:
         _hammerSnake(e.snakeId, emit);
       case GameStatus.playing:
-        if (guidedTaps && state.solutionNextSnake != null && e.snakeId != state.solutionNextSnake) return;
         _play(QueuedTap(snakeId: e.snakeId, at: e.at), emit);
       default:
         break;
@@ -415,7 +437,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     switch (state.status) {
       case GameStatus.animating:
         if (e is! RockTapped) {
-          emit(state.copyWith(queued: () => QueuedTap(obstacleId: e.obstacleId, at: e.at)));
+          _tapWhileMoving(QueuedTap(obstacleId: e.obstacleId, at: e.at), emit);
         }
       case GameStatus.hammerTarget:
         _hammerObstacle(e.obstacleId, e.at, emit);
@@ -426,7 +448,44 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     }
   }
 
+  /// Quick taps never wait for a slide: the running move is committed now and
+  /// goes on sliding while the new one starts. Only a wrong move holds the
+  /// next tap back until it has been shown.
+  void _tapWhileMoving(QueuedTap tap, Emitter<GameState> emit) {
+    final out = state.pending!, next = out.attempt.board;
+    final id = tap.snakeId;
+    // Already on its way out: a second tap on it means nothing.
+    if (id != null && !next.snakes.containsKey(id)) return;
+    final stillSliding = id != null && state.movingSnakes.any((s) => s.id == id);
+    if (out.move.kind == MoveKind.bump || out.heartLost || stillSliding || out.attempt.status != AttemptStatus.playing) {
+      emit(state.copyWith(queued: () => tap));
+      return;
+    }
+    if (_commitMove(emit, keepSliding: true)) _play(tap, emit);
+  }
+
+  /// Applies the running move. False when it ended the play.
+  bool _commitMove(Emitter<GameState> emit, {bool keepSliding = false}) {
+    final before = state.attempt;
+    emit(
+      state.copyWith(
+        attempt: state.pending!.attempt,
+        status: GameStatus.playing,
+        trailing: keepSliding ? [...state.trailing, state.motion!] : null,
+        motion: () => null,
+        pending: () => null,
+        queued: () => null,
+      ),
+    );
+    _boardChanged(before);
+    return !(_settle(emit) || _showStuck(emit));
+  }
+
   void _play(QueuedTap tap, Emitter<GameState> emit) {
+    if (guidedTaps && tap.snakeId != null) {
+      final next = state.solutionNextSnake;
+      if (next != null && tap.snakeId != next) return;
+    }
     final a = state.attempt;
     final TapOutcome out;
     final Snake snake;
@@ -452,18 +511,26 @@ class GameBloc extends Bloc<GameEvent, GameState> {
       MoveKind.locked => MotionKind.locked,
       MoveKind.action => moved ? MotionKind.slide : MotionKind.action,
     };
+    final motion = Motion(
+      id: ++_motionSeq,
+      kind: kind,
+      snake: snake,
+      lane: m.lane,
+      others: [for (final p in m.parts) if (p.snake.id != snake.id) p],
+      obstacle: obstacle,
+      lockReason: m.lockReason,
+      board: a.board,
+    );
+    final ids = motion.snakeIds.toSet();
     emit(
       state.copyWith(
         status: GameStatus.animating,
-        motion: () => Motion(
-          id: ++_motionSeq,
-          kind: kind,
-          snake: snake,
-          lane: m.lane,
-          others: [for (final p in m.parts) if (p.snake.id != snake.id) p],
-          obstacle: obstacle,
-          lockReason: m.lockReason,
-        ),
+        motion: () => motion,
+        // One snake is never drawn by two motions.
+        trailing: [
+          for (final t in state.trailing)
+            if (!t.snakeIds.any(ids.contains)) t,
+        ],
         pending: () => out,
         preview: () => null,
         // A hint stays until the player acts on the board.
@@ -485,22 +552,20 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   }
 
   void _onAnimationCompleted(AnimationCompleted e, Emitter<GameState> emit) {
+    if (state.trailing.any((m) => m.id == e.motionId)) {
+      emit(state.copyWith(trailing: [for (final m in state.trailing) if (m.id != e.motionId) m]));
+      final waiting = state.status == GameStatus.animating && state.motion?.id == _endedMotion;
+      if (waiting && state.trailing.isEmpty) _commitMove(emit);
+      return;
+    }
     if (state.status != GameStatus.animating || state.motion?.id != e.motionId) return;
-    final before = state.attempt;
-    final next = state.pending!.attempt;
+    // The win shows when the last snake is really gone.
+    if (state.trailing.isNotEmpty && state.pending!.attempt.status == AttemptStatus.won) {
+      _endedMotion = e.motionId;
+      return;
+    }
     final queued = state.queued;
-    emit(
-      state.copyWith(
-        attempt: next,
-        status: GameStatus.playing,
-        motion: () => null,
-        pending: () => null,
-        queued: () => null,
-      ),
-    );
-    _boardChanged(before);
-    if (_settle(emit) || _showStuck(emit)) return;
-    if (queued != null) _play(queued, emit);
+    if (_commitMove(emit) && queued != null) _play(queued, emit);
   }
 
   /// Win check first, then hearts. Returns true when play stopped.

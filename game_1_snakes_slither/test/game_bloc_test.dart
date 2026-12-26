@@ -98,16 +98,85 @@ void main() {
     expect((b.state.attempt.hearts, b.state.attempt.moves), (2, 1));
   });
 
-  test('input queue keeps only the latest tap during an animation', () async {
+  test('quick taps never wait: every snake leaves while the earlier ones still slide', () async {
     final b = start(2);
-    b.add(const SnakeTapped(1));
-    b.add(const SnakeTapped(0)); // overwritten
-    b.add(const SnakeTapped(2));
-    await pumpEventQueue();
-    expect(b.state.queued?.snakeId, 2);
-    b.add(AnimationCompleted(b.state.motion!.id));
+    b
+      ..add(const SnakeTapped(1))
+      ..add(const SnakeTapped(0)) // free only because snake 1 is leaving
+      ..add(const SnakeTapped(2));
     await pumpEventQueue();
     expect(b.state.motion!.snake.id, 2);
+    expect(b.state.trailing.map((m) => m.snake.id), [1, 0]);
+    expect((b.state.attempt.moves, b.state.attempt.hearts), (2, 3));
+
+    // The win waits for the last snake on screen, in whatever order they end.
+    final ids = [b.state.trailing[1].id, b.state.motion!.id, b.state.trailing[0].id];
+    for (final id in ids) {
+      expect(b.state.status, GameStatus.animating);
+      b.add(AnimationCompleted(id));
+      await pumpEventQueue();
+    }
+    expect(b.state.status, GameStatus.won);
+    expect(b.state.result!.stars, 3);
+  });
+
+  test('a wrong move holds the next tap back until it was shown, latest tap wins', () async {
+    final b = start(2);
+    b
+      ..add(const SnakeTapped(0)) // blocked
+      ..add(const SnakeTapped(2))
+      ..add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect(b.state.motion!.kind, MotionKind.bump);
+    expect(b.state.queued?.snakeId, 1);
+    b.add(AnimationCompleted(b.state.motion!.id));
+    await pumpEventQueue();
+    expect(b.state.attempt.hearts, 2);
+    expect(b.state.motion!.snake.id, 1);
+  });
+
+  test('a double tap on a leaving snake does nothing', () async {
+    final b = start(2);
+    b
+      ..add(const SnakeTapped(1))
+      ..add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect((b.state.motion!.snake.id, b.state.queued, b.state.trailing.length), (1, null, 0));
+    b.add(const SnakeTapped(2));
+    b.add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect((b.state.motion!.snake.id, b.state.queued), (2, null));
+    expect(b.state.attempt.hearts, 3);
+  });
+
+  test('tapping as fast as possible clears every level like tapping slowly', () async {
+    final all = testLevels().count;
+    for (var n = 1; n <= all; n += 7) {
+      final b = start(n);
+      final level = b.state.level;
+      final sim = b.state.attempt.play.sim;
+      for (final id in level.solution) {
+        final s = sim.snakeIndex(id);
+        b.add(s >= 0 ? SnakeTapped(s) : ObstacleTapped(sim.mechIndex(id)));
+        await pumpEventQueue(times: 3);
+        // A snake that only changed its place must stop before its next tap.
+        while (b.state.queued != null) {
+          b.add(AnimationCompleted(b.state.motion!.id));
+          await pumpEventQueue(times: 3);
+        }
+      }
+      while (b.state.status == GameStatus.animating) {
+        b.add(AnimationCompleted(b.state.trailing.firstOrNull?.id ?? b.state.motion!.id));
+        await pumpEventQueue(times: 3);
+        if (b.state.trailing.isEmpty && b.state.motion != null) {
+          b.add(AnimationCompleted(b.state.motion!.id));
+          await pumpEventQueue(times: 3);
+        }
+      }
+      expect(b.state.status, GameStatus.won, reason: 'L$n');
+      expect(b.state.result!.stars, 3, reason: 'L$n');
+      await b.close();
+    }
   });
 
   test('win pays first-clear coins + ★★★ bonus once, saves progress', () async {

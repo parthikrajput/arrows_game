@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -117,11 +118,18 @@ class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixi
         final board = LayoutBuilder(
           builder: (_, box) {
             final geo = BoardGeometry.fit(columns: s.board.width, rows: s.board.height, avail: box.biggest);
-            return GestureDetector(
+            return RawGestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapUp: (d) {
-                final id = geo.snakeAt(s.board, d.localPosition);
-                if (id != null) cubit.tap(id);
+              gestures: {
+                // Every finger taps on its own, so two thumbs can play fast.
+                MultiTapGestureRecognizer: GestureRecognizerFactoryWithHandlers<MultiTapGestureRecognizer>(
+                  MultiTapGestureRecognizer.new,
+                  (r) => r.onTapUp = (_, d) {
+                    final now = cubit.state;
+                    final id = geo.snakeAt(now.board, d.localPosition, moving: now.movingSnakes);
+                    if (id != null) cubit.tap(id);
+                  },
+                ),
               },
               child: SizedBox.fromSize(
                 size: geo.size,
@@ -129,6 +137,7 @@ class _RushViewState extends State<_RushView> with SingleTickerProviderStateMixi
                   data: BoardViewData(
                     board: s.board,
                     motion: s.motion,
+                    trailing: s.trailing,
                     hintSnakeId: null,
                     preview: null,
                     hammerMode: false,

@@ -91,6 +91,23 @@ void main() {
     expect(wallet.state.coins, before + 200 + 100);
   });
 
+  test('golden snakes can be tapped while others still slide out', () {
+    final c = rush(25);
+    play(c);
+    final ids = <int>[];
+    while (!c.state.board.isEmpty) {
+      c.tap(Engine.exitable(c.state.board).first);
+      ids.add(c.state.motion!.id);
+    }
+    expect((c.state.cleared, c.state.trailing.length), (20, 19));
+    for (final id in ids) {
+      expect(c.state.phase, RushPhase.playing);
+      c.motionDone(id);
+    }
+    expect(c.state.phase, RushPhase.done);
+    expect(c.state.fullClear, isTrue);
+  });
+
   test('a blocked golden snake wobbles and costs nothing', () {
     final c = rush(25);
     play(c);

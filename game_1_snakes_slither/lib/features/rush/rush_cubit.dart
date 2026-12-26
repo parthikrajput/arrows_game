@@ -80,6 +80,7 @@ class RushState extends Equatable {
     int? msLeft,
     this.countdown = RushRules.countdownSeconds,
     this.motion,
+    this.trailing = const [],
     this.paid = 0,
     this.skipped = false,
   }) : msLeft = msLeft ?? RushRules.seconds * 1000;
@@ -91,6 +92,15 @@ class RushState extends Equatable {
   final int msLeft;
   final int countdown;
   final Motion? motion;
+
+  /// Earlier snakes that still slide out; they are off [board] already.
+  final List<Motion> trailing;
+
+  /// Snakes sliding away now, as they were before their move.
+  List<Snake> get movingSnakes => [
+    for (final m in [...trailing, ?motion])
+      if (m.kind == MotionKind.exit) m.snake,
+  ];
 
   /// Coins put in the wallet when the round ended.
   final int paid;
@@ -107,6 +117,7 @@ class RushState extends Equatable {
     int? msLeft,
     int? countdown,
     Motion? Function()? motion,
+    List<Motion>? trailing,
     int? paid,
     bool? skipped,
   }) => RushState(
@@ -118,12 +129,13 @@ class RushState extends Equatable {
     msLeft: msLeft ?? this.msLeft,
     countdown: countdown ?? this.countdown,
     motion: motion != null ? motion() : this.motion,
+    trailing: trailing ?? this.trailing,
     paid: paid ?? this.paid,
     skipped: skipped ?? this.skipped,
   );
 
   @override
-  List<Object?> get props => [level, phase, board, cleared, msLeft, countdown, motion, paid, skipped];
+  List<Object?> get props => [level, phase, board, cleared, msLeft, countdown, motion, trailing, paid, skipped];
 }
 
 /// The only wall-clock round in the game: 30 s, golden snakes, no hearts.
@@ -199,8 +211,10 @@ class RushCubit extends Cubit<RushState> {
     }
   }
 
+  /// Taps never wait: a snake leaves the board at once and slides out while
+  /// the next one is tapped.
   void tap(int snakeId) {
-    if (state.phase != RushPhase.playing || state.motion != null) return;
+    if (state.phase != RushPhase.playing) return;
     final s = state.board.snakes[snakeId];
     if (s == null) return;
     final m = Engine.tapSnake(state.board, snakeId);
@@ -212,19 +226,33 @@ class RushCubit extends Cubit<RushState> {
           kind: exit ? MotionKind.exit : MotionKind.locked,
           snake: s,
           lane: m.lane,
+          board: state.board,
         ),
-        board: state.board,
+        // A snake that wobbles is tapped again: the new wobble replaces the old.
+        trailing: [
+          for (final t in [...state.trailing, ?state.motion])
+            if (t.snake.id != snakeId) t,
+        ],
+        board: exit ? state.board.withoutSnake(snakeId) : state.board,
         cleared: exit ? state.cleared + 1 : state.cleared,
       ),
     );
   }
 
   void motionDone(int id) {
-    final m = state.motion;
-    if (m == null || m.id != id) return;
-    final board = m.kind == MotionKind.exit ? state.board.withoutSnake(m.snake.id) : state.board;
-    emit(state.copyWith(board: board, motion: () => null));
-    if (board.isEmpty && state.phase == RushPhase.playing) _finish(msLeft: state.msLeft);
+    final current = state.motion?.id == id;
+    if (!current && !state.trailing.any((m) => m.id == id)) return;
+    emit(
+      state.copyWith(
+        motion: current ? () => null : null,
+        trailing: [
+          for (final m in state.trailing)
+            if (m.id != id) m,
+        ],
+      ),
+    );
+    final still = state.motion == null && state.trailing.isEmpty;
+    if (still && state.board.isEmpty && state.phase == RushPhase.playing) _finish(msLeft: state.msLeft);
   }
 
   /// "Skip" keeps the coins earned so far; on the intro it skips the round.
@@ -244,7 +272,7 @@ class RushCubit extends Cubit<RushState> {
       'full_clear': state.fullClear,
       'skipped': skipped,
     });
-    emit(state.copyWith(phase: RushPhase.done, msLeft: msLeft, paid: pay, skipped: skipped, motion: () => null));
+    emit(state.copyWith(phase: RushPhase.done, msLeft: msLeft, paid: pay, skipped: skipped, motion: () => null, trailing: const []));
     onFinish?.call();
   }
 }
