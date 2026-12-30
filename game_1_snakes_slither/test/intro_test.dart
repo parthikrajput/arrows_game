@@ -53,6 +53,29 @@ void main() {
     expect(other, 1);
   });
 
+  testWidgets('after a rebuild the intro does not play again', (t) async {
+    var done = false, other = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (c, child) => JungleDawnIntro(
+          mode: IntroMode.full,
+          playKey: _play,
+          alreadyPlayed: true,
+          onDone: () => done = true,
+          child: child!,
+        ),
+        home: Scaffold(
+          body: TextButton(key: _other, onPressed: () => other++, child: const Text('other')),
+        ),
+      ),
+    );
+    await t.pump();
+    // No overlay: the first tap reaches Home, and onDone is not called again.
+    await t.tap(find.byKey(_other));
+    expect(other, 1);
+    expect(done, isFalse);
+  });
+
   // Full mode (2,620 ms) needs its pictures ready: see mainFull.
   testWidgets('short and fade modes last 450 and 150 ms', (t) async {
     for (final (mode, ms) in [(IntroMode.short, 450), (IntroMode.fade, 150)]) {

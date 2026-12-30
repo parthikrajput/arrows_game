@@ -56,6 +56,10 @@ class PlayLevel {
   /// Checker rules, for the Hint solver: never plans a bump or a heart loss.
   final fr.Sim strict;
 
+  /// With only snakes and rocks an exit never blocks another snake, so every
+  /// board can still be cleared.
+  late final bool canGetStuck = lv.mechs.any((m) => m.type != 'M001');
+
   fr.St initial() => sim.initial();
 
   Cell cellOf(int c) => Cell(lv.cx(c), lv.cy(c));

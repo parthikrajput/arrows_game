@@ -13,15 +13,18 @@ import '../data/level_repository.dart';
 import '../features/gameplay/gameplay_route.dart';
 import '../features/l10n_logic.dart';
 import '../features/meta/daily_route.dart';
+import '../features/meta/reminders.dart';
 import '../features/meta/shop_route.dart';
 import '../features/meta/wheel_route.dart';
 import '../features/rush/rush_route.dart';
 import '../logging/app_logger.dart';
 import '../services/games_service.dart';
 import '../services/leaderboard_service.dart';
+import '../state/account_cubit.dart';
 import '../state/compliance_cubit.dart';
 import '../ui/screens/age_gate_screen.dart';
 import '../services/firebase_services.dart';
+import '../services/ads_service.dart';
 import '../services/time_guard.dart';
 import '../state/economy.dart';
 import '../state/ads_cubit.dart';
@@ -29,6 +32,7 @@ import '../state/daily_cubit.dart';
 import '../state/iap_cubit.dart';
 import '../state/leaderboard_cubit.dart';
 import '../state/progress_cubit.dart';
+import '../state/reminder_cubit.dart';
 import '../state/settings_cubit.dart';
 import '../state/streak_cubit.dart';
 import '../state/tutorial_cubit.dart';
@@ -65,18 +69,18 @@ GoRouter buildRouter() => GoRouter(
       ),
     ),
     GoRoute(path: '/', builder: (c, _) => const _HomeRoute()),
-    GoRoute(path: '/map', builder: (c, _) => const _MapRoute()),
-    GoRoute(path: '/settings', builder: (c, _) => const _SettingsRoute()),
-    GoRoute(path: '/shop', builder: (c, _) => const ShopRoute()),
-    GoRoute(path: '/vip', builder: (c, _) => const VipRoute()),
-    GoRoute(path: '/ranks', builder: (c, _) => const _RanksRoute()),
-    GoRoute(path: '/wheel', builder: (c, _) => const WheelRoute()),
-    GoRoute(path: '/daily', builder: (c, _) => const DailyRoute()),
+    GoRoute(path: '/map', builder: (c, _) => const _BackTo('/', child: _MapRoute())),
+    GoRoute(path: '/settings', builder: (c, _) => const _BackTo('/', child: _SettingsRoute())),
+    GoRoute(path: '/shop', builder: (c, _) => const _BackTo('/', child: ShopRoute())),
+    GoRoute(path: '/vip', builder: (c, _) => const _BackTo('/shop', child: VipRoute())),
+    GoRoute(path: '/ranks', builder: (c, _) => const _BackTo('/', child: _RanksRoute())),
+    GoRoute(path: '/wheel', builder: (c, _) => const _BackTo('/', child: WheelRoute())),
+    GoRoute(path: '/daily', builder: (c, _) => const _BackTo('/', child: DailyRoute())),
     GoRoute(
       path: '/rush/:n',
       builder: (c, st) => RushRoute(afterLevel: int.tryParse(st.pathParameters['n']!) ?? 25),
     ),
-    GoRoute(path: '/phase-complete', builder: (c, _) => const _PhaseCompleteRoute()),
+    GoRoute(path: '/phase-complete', builder: (c, _) => const _BackTo('/', child: _PhaseCompleteRoute())),
     GoRoute(
       path: '/daily/play',
       // Only today's open Daily: not before L15, not twice, not on a
@@ -88,13 +92,12 @@ GoRouter buildRouter() => GoRouter(
       builder: (c, _) {
         final daily = c.read<DailyCubit>();
         final time = c.read<TimeGuard>();
-        final progress = c.read<ProgressCubit>();
-        final date = time.clock.now();
+        final date = time.now();
         final level = DailyLevelFactory.buildDailyLevel(
           dayKey: daily.state.dayKey,
           date: date,
           modifier: daily.state.modifier,
-          highestCleared: progress.state.highestCleared,
+          highestCleared: daily.state.ruleLevel,
           levels: c.read<LevelRepository>(),
         );
         return GameplayRoute(levelNumber: 0, customLevel: level, isDaily: true);
@@ -106,6 +109,23 @@ GoRouter buildRouter() => GoRouter(
     ),
   ],
 );
+
+/// These screens take Home's place instead of opening on top of it, so without
+/// this the phone's Back button would close the game.
+class _BackTo extends StatelessWidget {
+  const _BackTo(this.to, {required this.child});
+  final String to;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => PopScope(
+    // Opened on top of another screen: Back returns there as usual.
+    canPop: context.canPop(),
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) context.go(to);
+    },
+    child: child,
+  );
+}
 
 class _HomeRoute extends StatelessWidget {
   const _HomeRoute();
@@ -127,8 +147,10 @@ class _HomeRoute extends StatelessWidget {
     final home = HomeScreen(
       data: HomeData(
         coins: coins,
-        nextLevel: next,
-        allCleared: !repo.exists(next),
+        // The Rush after the last level and the Phase Complete screen are
+        // still opened from here.
+        nextLevel: progress.pendingRush ?? (progress.phaseCompletePending ? progress.highestCleared : next),
+        allCleared: progress.pendingRush == null && !progress.phaseCompletePending && !repo.exists(next),
         wheelUnlocked: wheel.unlocked,
         freeSpinReady: wheel.freeAvailable,
         vipActive: ads.vipActive,
@@ -139,7 +161,13 @@ class _HomeRoute extends StatelessWidget {
         dailyCompleted: daily.completed,
       ),
       // An earned Golden Slither Rush that was interrupted comes first.
-      onPlay: () => context.go(progress.pendingRush != null ? '/rush/${progress.pendingRush}' : '/play/$next'),
+      onPlay: () => context.go(
+        progress.pendingRush != null
+            ? '/rush/${progress.pendingRush}'
+            : progress.phaseCompletePending
+            ? '/phase-complete'
+            : '/play/$next',
+      ),
       onOpenMap: () => context.go('/map'),
       onOpenSettings: () => context.go('/settings'),
       onOpenShop: () => context.go('/shop'),
@@ -147,7 +175,7 @@ class _HomeRoute extends StatelessWidget {
       onOpenDaily: () => context.go('/daily'),
       onOpenLeaderboards: () => context.go('/ranks'),
       banner: ads.bannerFor(next) ? ads.service.banner() : null,
-      bannerHeight: ads.bannerFor(next) ? AdsCubit.bannerReserve : 0,
+      bannerHeight: ads.bannerFor(next) ? bannerReserveFor(MediaQuery.sizeOf(context).width) : 0,
     );
     final update = context.watch<UpdateCubit>();
     if (update.state.show) {
@@ -195,6 +223,7 @@ class _MapRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ProgressCubit>().state;
+    final ads = context.watch<AdsCubit>();
     final repo = context.read<LevelRepository>();
     var next = 1;
     while (next < repo.count && p.isCleared(next)) {
@@ -223,6 +252,8 @@ class _MapRoute extends StatelessWidget {
         if (p.isUnlocked(n)) context.go('/play/$n');
       },
       onBack: () => context.go('/'),
+      banner: ads.bannerFor(next) ? ads.service.banner() : null,
+      bannerHeight: ads.bannerFor(next) ? bannerReserveFor(MediaQuery.sizeOf(context).width) : 0,
     );
   }
 }
@@ -233,14 +264,21 @@ class _SettingsRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsCubit>();
+    final account = context.watch<AccountCubit>();
+    final a = account.state;
+    final reminders = context.watch<ReminderCubit>();
+    final r = reminders.state;
     return SettingsScreen(
       settings: settings.state,
       onToggle: settings.toggle,
       onBack: () => context.go('/'),
-      onLanguage: settings.setLanguage,
       onPrivacyChoices: () => context.read<AdsCubit>().service.showPrivacyOptions(),
       onRestorePurchases: () => context.read<IapCubit>().restore(),
       onReportProblem: () => reportProblem(context),
+      cloudSave: a.available ? CloudSaveData(linked: a.linked, busy: a.busy, failed: a.linkFailed) : null,
+      onCloudSave: () => a.linked ? account.backup(force: true) : account.link(),
+      reminders: r.available ? r.enabled : null,
+      onReminders: () => r.enabled ? reminders.turnOff(via: 'settings') : turnOnReminders(context, via: 'settings'),
     );
   }
 }
@@ -264,8 +302,7 @@ Future<void> reportProblem(BuildContext context) async {
     ..writeln(l.problemReportId(reportId))
     ..writeln(l.problemReportVersion(appVersion))
     ..writeln(l.problemReportPlatform(defaultTargetPlatform.name))
-    ..writeln(l.problemReportHighestLevel(progress.highestCleared))
-    ..writeln(l.problemReportLanguage(settings.language));
+    ..writeln(l.problemReportHighestLevel(progress.highestCleared));
   if (settings.shareDiagnostics) {
     b.writeln('--- recent log ---');
     for (final e in AppLogger.instance.getRecentLogs(80)) {
@@ -293,7 +330,11 @@ class _PhaseCompleteRoute extends StatelessWidget {
   const _PhaseCompleteRoute();
   @override
   Widget build(BuildContext context) {
-    final p = context.watch<ProgressCubit>().state;
+    final progress = context.watch<ProgressCubit>();
+    final p = progress.state;
+    if (p.phaseCompletePending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => progress.phaseCompleteShown());
+    }
     final repo = context.read<LevelRepository>();
     var stars = 0;
     for (var n = 1; n <= repo.count; n++) {
@@ -319,7 +360,13 @@ class _RanksRoute extends StatelessWidget {
     final stars = p.totalStars();
     final streakDays = streak.totalStreakDays;
     return BlocProvider(
-      create: (_) => LeaderboardCubit(highestLevel: highest, totalStars: stars, streakDays: streakDays)..load(),
+      create: (_) => LeaderboardCubit(
+        highestLevel: highest,
+        totalStars: stars,
+        streakDays: streakDays,
+        // Without online Ranks only the player's own numbers show.
+        allowed: context.read<ComplianceCubit>().state.onlineRanksAllowed,
+      )..load(),
       child: BlocBuilder<LeaderboardCubit, LeaderboardState>(
         builder: (context, s) {
           final cubit = context.read<LeaderboardCubit>();

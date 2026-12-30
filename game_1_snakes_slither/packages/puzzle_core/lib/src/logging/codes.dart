@@ -36,14 +36,22 @@ abstract final class LogCodes {
   static const iapPendingTimeout = 'E-IAP-003';
   static const iapRestoreFailure = 'E-IAP-004';
   static const iapVerifierMissing = 'E-IAP-005';
+  static const iapFinishFailure = 'W-IAP-006';
+  static const appCheckFailure = 'W-APPCHECK-001';
 
   // Leaderboard & remote config
   static const leaderboardAuthFailure = 'W-LB-AUTH';
   static const leaderboardSyncFailure = 'W-LB-001';
   static const reviewUploadFailure = 'W-REV-001';
   static const storeLinkFailure = 'W-UPD-001';
+  static const reminderFailure = 'W-REM-001';
   static const remoteConfigBadValue = 'W-RC-001';
   static const remoteConfigFetchFailure = 'W-RC-002';
+
+  // Account link (Play Games) & cloud save
+  static const cloudLinkFailure = 'W-ACCT-001';
+  static const cloudSaveFailure = 'W-ACCT-002';
+  static const cloudRestored = 'I-ACCT-003';
 
   // Startup
   static const startupFailure = 'E-START-001';

@@ -12,11 +12,13 @@ import 'package:snakes_slither/contracts/view_models.dart';
 import 'package:snakes_slither/data/level_repository.dart';
 import 'package:snakes_slither/features/gameplay/board_geometry.dart';
 import 'package:snakes_slither/models/leaderboard_entry.dart';
+import 'package:snakes_slither/services/ads_service.dart';
 import 'package:snakes_slither/ui/board/board_art.dart';
 import 'package:snakes_slither/ui/board/board_canvas.dart';
 import 'package:snakes_slither/ui/intro/jungle_dawn.dart';
 import 'package:snakes_slither/ui/l10n.dart';
 import 'package:snakes_slither/ui/popups/popups.dart';
+import 'package:snakes_slither/ui/popups/reminder_popup.dart';
 import 'package:snakes_slither/ui/popups/review_popup.dart';
 import 'package:snakes_slither/ui/popups/update_popup.dart';
 import 'package:snakes_slither/ui/popups/tutorial_popups.dart';
@@ -38,8 +40,10 @@ import 'package:snakes_slither/ui/theme/tokens.dart';
 final _out = Platform.environment['UI_SHOTS'];
 final _w = double.tryParse(Platform.environment['UI_SHOTS_WIDTH'] ?? '') ?? 390;
 
-/// UI_SHOTS_LOCALE=gu (or hi) renders the screens in that language.
-final _locale = Locale(Platform.environment['UI_SHOTS_LOCALE'] ?? 'en');
+/// UI_SHOTS_HEIGHT and UI_SHOTS_DPR set the screen height and sharpness, e.g. for
+/// tablet-sized or full-resolution store screenshots.
+final _h = double.tryParse(Platform.environment['UI_SHOTS_HEIGHT'] ?? '') ?? 844;
+final _dpr = double.tryParse(Platform.environment['UI_SHOTS_DPR'] ?? '') ?? 2;
 
 void main() {
   setUpAll(() async {
@@ -47,10 +51,6 @@ void main() {
     for (final (family, files) in [
       ('SourceSerif4', ['SourceSerif4-Bold']),
       ('Roboto', ['Roboto-Medium', 'Roboto-Bold']),
-      ('NotoSansGujarati', ['NotoSansGujarati-Medium', 'NotoSansGujarati-Bold']),
-      ('NotoSansDevanagari', ['NotoSansDevanagari-Medium', 'NotoSansDevanagari-Bold']),
-      ('NotoSerifGujarati', ['NotoSerifGujarati-Bold']),
-      ('NotoSerifDevanagari', ['NotoSerifDevanagari-Bold']),
     ]) {
       final loader = FontLoader(family);
       for (final f in files) {
@@ -173,6 +173,56 @@ void main() {
       onBack: nop,
       currentReward: 20,
     ),
+    // The ad strip from Level 11 on; grey stands in for the ad.
+    'ads_home': HomeScreen(
+      data: const HomeData(coins: 1250, nextLevel: 37, allCleared: false, wheelUnlocked: true, freeSpinReady: true),
+      onPlay: nop,
+      onOpenMap: nop,
+      onOpenSettings: nop,
+      onOpenShop: nop,
+      onOpenWheel: nop,
+      banner: const SizedBox.expand(child: ColoredBox(color: Colors.grey)),
+      bannerHeight: bannerReserveFor(_w),
+    ),
+    'ads_map': LevelMapScreen(
+      nodes: [
+        for (var n = 1; n <= 44; n++)
+          LevelNodeData(
+            number: n,
+            state: n < 12
+                ? NodeState.cleared
+                : n == 12
+                ? NodeState.current
+                : NodeState.locked,
+            stars: n < 12 ? 3 : 0,
+            isHard: false,
+          ),
+      ],
+      onLevelTap: (_) {},
+      onBack: nop,
+      currentReward: 20,
+      banner: const SizedBox.expand(child: ColoredBox(color: Colors.grey)),
+      bannerHeight: bannerReserveFor(_w),
+    ),
+    'ads_none_loaded': game(
+      12,
+      overlay: LevelCompletePopup(
+        data: const LevelCompleteData(
+          level: 12,
+          stars: 3,
+          clearCoins: 20,
+          starBonus: 20,
+          canDouble: true,
+          doubled: false,
+          hasNext: true,
+        ),
+        adBusy: false,
+        adAvailable: false,
+        onDouble: nop,
+        onNext: nop,
+        onMap: nop,
+      ),
+    ),
     'play_l12': game(12),
     'play_l19_hard': game(19, hard: true, shield: 2),
     // One board per mechanic group, to check the obstacle art.
@@ -214,6 +264,7 @@ void main() {
       hearts: 0,
       overlay: LevelFailedPopup(onRetry: nop, onHome: nop),
     ),
+    'stuck': game(197, overlay: StuckSheet(onRestart: nop, onHome: nop)),
     'complete': game(
       12,
       overlay: LevelCompletePopup(
@@ -298,7 +349,11 @@ void main() {
       onSpinAd: nop,
       onBack: nop,
     ),
-    'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop),
+    'settings': SettingsScreen(settings: settings, onToggle: (_) {}, onBack: nop, reminders: true, onReminders: nop),
+    'reminder': game(
+      12,
+      overlay: ReminderPopup(onYes: nop, onNotNow: nop),
+    ),
     'review': game(
       12,
       overlay: ReviewPopup(onSubmit: (_, _) {}, onNotNow: nop, onDone: nop),
@@ -484,9 +539,9 @@ void main() {
 
   for (final e in shots.entries) {
     testWidgets('screenshot ${e.key}', skip: _out == null, (t) async {
-      t.view.physicalSize = Size(_w * 2, 844 * 2);
-      t.view.devicePixelRatio = 2;
-      t.view.padding = const FakeViewPadding(top: 47 * 2, bottom: 34 * 2);
+      t.view.physicalSize = Size(_w * _dpr, _h * _dpr);
+      t.view.devicePixelRatio = _dpr;
+      t.view.padding = FakeViewPadding(top: 47 * _dpr, bottom: 34 * _dpr);
       addTearDown(t.view.reset);
       t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -497,7 +552,6 @@ void main() {
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
-            locale: _locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: e.value,
@@ -519,7 +573,7 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await t.runAsync(() async {
         final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final img = await boundary.toImage(pixelRatio: 2);
+        final img = await boundary.toImage(pixelRatio: _dpr);
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
         Directory(_out!).createSync(recursive: true);
         File('$_out/${e.key}.png').writeAsBytesSync(png!.buffer.asUint8List());

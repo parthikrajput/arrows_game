@@ -11,6 +11,7 @@ import 'logging/app_logger.dart';
 import 'services/firebase_services.dart';
 import 'services/remote_config.dart';
 import 'services/perf/perf.dart';
+import 'ui/intro/jungle_dawn.dart';
 
 /// [args] come from the Android host, which starts Dart before the activity
 /// exists (device tier, process start time).
@@ -54,6 +55,8 @@ Future<void> main(List<String> args) async {
     perf = PerfSettings(store, detected: launch.tier);
     PaintingBinding.instance.imageCache.maximumSizeBytes =
         QualityProfile.of(perf.tier).imageCacheMb * 1024 * 1024;
+    // Decoding runs off the UI thread while the system splash is up.
+    warmUpIntroArt();
     // Economy numbers and level swaps fetched on the previous launch.
     FirebaseServices.applyCachedConfig(store);
     levels = await LevelRepository.loadAsset(overrides: RemoteValues.levelOverrides);
@@ -64,7 +67,15 @@ Future<void> main(List<String> args) async {
     runApp(const StartupErrorApp());
     return;
   }
-  runApp(SnakesSlitherApp(store: store, levels: levels, perf: perf, startServices: true));
+  runApp(
+    SnakesSlitherApp(
+      store: store,
+      levels: levels,
+      perf: perf,
+      startServices: true,
+      screenHeightPx: launch.screenHeightPx,
+    ),
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     LaunchInfo.reportFirstFrame();
     launch.checkColdStart(perf.tier);

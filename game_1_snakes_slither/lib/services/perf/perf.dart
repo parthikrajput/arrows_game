@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:puzzle_core/puzzle_core.dart' show LogCodes;
 
 import '../../data/save_store.dart';
+import '../../data/save_values.dart';
 import '../../logging/app_logger.dart';
 
 /// Device performance tier. Gameplay rules never change by tier; only
@@ -45,9 +46,12 @@ class QualityProfile {
 
 /// Startup values the Android host passes to Dart (`key=value` args).
 class LaunchInfo {
-  const LaunchInfo({this.tier, this.processStartEpochMs});
+  const LaunchInfo({this.tier, this.processStartEpochMs, this.screenHeightPx});
   final DeviceTier? tier;
   final int? processStartEpochMs;
+
+  /// Whole screen in pixels, nav bar included.
+  final int? screenHeightPx;
 
   factory LaunchInfo.parse(List<String> args) {
     final m = {
@@ -57,6 +61,7 @@ class LaunchInfo {
     return LaunchInfo(
       tier: DeviceTier.values.asNameMap()[m['tier']],
       processStartEpochMs: int.tryParse(m['processStartEpochMs'] ?? ''),
+      screenHeightPx: int.tryParse(m['screenHeightPx'] ?? ''),
     );
   }
 
@@ -97,7 +102,7 @@ class PerfSettings {
   PerfSettings(this._store, {DeviceTier? detected}) {
     final j = _store.read(_key) ?? const {};
     _tier = DeviceTier.values.asNameMap()[j['tier']] ?? detected ?? DeviceTier.mid;
-    _jankyLevels = j['jankyLevels'] as int? ?? 0;
+    _jankyLevels = j.intAt('jankyLevels') ?? 0;
     if (j['tier'] == null) _save();
   }
 

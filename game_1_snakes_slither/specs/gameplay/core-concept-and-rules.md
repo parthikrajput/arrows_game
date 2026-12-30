@@ -33,12 +33,13 @@ Build the core pure-Dart engine rules in `packages/puzzle_core` and hook them in
 ### 2. Move Definition & Input Priority
 - A **Move** is any player action that mutates board state: tapping a snake (which results in exit or bump), tapping an interactive obstacle (e.g., lever, lilypad, switch), or triggering state changes (e.g., waking a sleeping snake, relocating in mud).
 - Boosters, long-press previews, pauses, and camera adjustments do not count as Moves.
-- **Single Move at a time:** Move animation runs for <= 450 ms. Simultaneous inputs are blocked. Input queue capacity is 1: only the latest tap arriving during an active animation is queued; any earlier queued tap is discarded.
+- **Quick taps never wait:** Moves are counted one after another, but not held back by animations. A tap during a slide commits the running Move at once and starts the next one; earlier snakes go on sliding out together (`GameState.trailing`). Only a wrong Move (bump or heart loss) holds input until it was shown: then the queue is 1 and the latest tap wins. The win shows when the last snake is off the screen.
 - **Tap Priority:**
   1. Interactive obstacle cells (levers, turntables, rotors) take priority over any snake body cell sharing that coordinate.
   2. In overlapping layered cells (Canopy M032), the upper-layer snake receives the tap.
   3. Snake body: tapping any segment (head, body, or tail) triggers the snake.
-  4. Empty cell: 0.5-cell hit-slop selects the nearest snake segment.
+  4. Empty cell or the frame beside the board: the nearest snake or interactive obstacle within `BoardGeometry.tapReach` of a cell centre (1.5 cells, at most 56 dp, at least 1 cell). A Whirl Stump needs its middle. With the Hammer the reach stays 1 cell.
+  5. A snake sliding away keeps the taps at its old place, so a double tap never moves its neighbour.
 
 ### 3. Slither Out (Exit) & Head Bonk (Bump)
 - **Slither Out:** If all cells along the exit lane are completely free of snakes and blocking obstacles:
@@ -100,7 +101,7 @@ Every Move must execute through this exact 9-step pipeline:
 
 ## Risks
 - Gesture ambiguity between short tap and long-press (>= 350 ms) preview must be cleanly resolved in the gesture arena so releasing a long press never executes a tap.
-- Simultaneous input race conditions when multiple fingers tap rapidly; must strictly enforce input queue limit of 1.
+- Several fingers tap rapidly: every tap reads the bloc state of that moment, never the last built frame.
 
 ## Open Questions
 - Working title "Snakes Slither" is pending trademark search; package id `com.<studio>.snakesslither` will be finalized once studio identifier is confirmed. The old name "Snake Out!" must not be used anywhere.
@@ -108,8 +109,11 @@ Every Move must execute through this exact 9-step pipeline:
 ## Implementation Notes
 - 2026-10-31: The full rules model (full_rules/rules.dart) follows the 9-step move order, locks and counters.
 - 2026-11-01: The game screen plays the full rules (packages/puzzle_core/lib/src/play.dart + attempt.dart on full_rules/rules.dart with play mode): bumps are Moves that tick counters, locked taps carry a reason, Restless timeouts cost a heart, tangles allowed, Hydra end by tapped cell, group moves, mud stops, interactive taps. GameBloc: obstacle taps, queue of 1, Hint off-solution on an isolate. Verified: every level's solution wins with ★★★ through the game rules (test/play_test.dart, test/game_bloc_test.dart).
+- 2026-12-25: Hint and Stuck sheet use one search (full_rules/way_out.dart): it never looks at a board twice and tries the stored solution's order first. The bloc keeps the known way out and searches on an isolate only after the player leaves it. "Stuck" (standard §17.31, E-GAME-004) shows only when every move, bumps included, was followed without a win; when the search budget (`AttemptRules.stuckNodeLimit`) runs out, nothing is shown. On a dead board Second Chance is not offered. A Hammer hit makes the board be checked again.
 - Deviation: the separate Engine/MoveResolver files were not created; the 9-step order lives in Sim._endMove / tapSnake (one engine for checker, solver and game).
 
 ## Change Request History
 
+- 2026-12-26 | Quick taps overlap instead of waiting; larger tap area around snakes; same in Golden Slither Rush | The second snake waited until the first was out | user
+- 2026-12-25 | Hint gave up on 42 hard levels; the Stuck sheet did not exist | Code audit H1, H2 | user
 - 2026-10-31 | Reviewed and approved; file paths moved from apps/snakes_slither/ to the app root; current state recorded | Spec sync before implementation | user

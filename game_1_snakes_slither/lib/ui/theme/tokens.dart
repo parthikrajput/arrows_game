@@ -170,18 +170,14 @@ class AppMotion {
   static bool reduced(BuildContext context) => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 }
 
-/// Source Serif 4 for headings, Roboto for everything else. Gujarati and
-/// Devanagari glyphs come from the matching Noto fonts. All are bundled.
+/// Source Serif 4 for headings, Roboto for everything else. Both are bundled.
 class AppText {
   const AppText._();
   static const serifFont = 'SourceSerif4';
   static const uiFont = 'Roboto';
-  static const _serifIndic = ['NotoSerifGujarati', 'NotoSerifDevanagari'];
-  static const _uiIndic = ['NotoSansGujarati', 'NotoSansDevanagari'];
 
   static TextStyle serif(double size, {Color color = AppColors.ink, double? height}) => TextStyle(
     fontFamily: serifFont,
-    fontFamilyFallback: _serifIndic,
     fontSize: size,
     fontWeight: FontWeight.w700,
     color: color,
@@ -198,7 +194,6 @@ class AppText {
     double? spacing,
   }) => TextStyle(
     fontFamily: uiFont,
-    fontFamilyFallback: _uiIndic,
     fontSize: size,
     fontWeight: weight >= 600 ? FontWeight.w700 : FontWeight.w500,
     color: color,
@@ -276,7 +271,6 @@ ThemeData buildAppTheme() => ThemeData(
   colorScheme: ColorScheme.fromSeed(seedColor: AppColors.emerald, surface: AppColors.paper),
   scaffoldBackgroundColor: AppColors.paper,
   fontFamily: AppText.uiFont,
-  fontFamilyFallback: AppText._uiIndic,
   useMaterial3: true,
   splashFactory: NoSplash.splashFactory,
   highlightColor: Colors.transparent,

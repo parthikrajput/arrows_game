@@ -193,10 +193,7 @@ Languages:
 | Language | Headings | Body |
 |---|---|---|
 | English | Source Serif 4 | Roboto |
-| Gujarati | Noto Serif Gujarati 700 | Noto Sans Gujarati 500, 700 |
-| Hindi | Noto Serif Devanagari 700 | Noto Sans Devanagari 500, 700 |
 
-- Same sizes, line height +10% for Gujarati and Hindi. Do not use capitals styling for these scripts.
 - The Baloo fonts are removed once all screens use the new fonts. They are round and playful and do not match a serif heading.
 - All listed fonts use the SIL Open Font License. Bundle each licence text in `assets/fonts/`.
 
@@ -279,7 +276,7 @@ Reduce Motion: no loops, no sparkles, no shine; Pip shows his still picture; fun
 - Text contrast at least 4.5:1, or 3:1 for text of 24 dp and larger and for bold text of 19 dp and larger.
 - Text size setting up to 2.0 in menus, 1.5 in the HUD. Pills and buttons grow in height, never cut text.
 - Every picture button has a spoken label. Decoration is hidden from screen readers.
-- 360 dp wide phones show every screen without overflow in English, Gujarati and Hindi.
+- 360 dp wide phones show every screen without overflow in English.
 
 ### 11. Moving from the old tokens
 Keep the old field names while screens move over, and give them the new values below. Remove the last column's names when nothing uses them.
@@ -334,17 +331,16 @@ Keep the old field names while screens move over, and give them the new values b
 
 ## Risks
 - Every screen changes at once. Build tokens and shared widgets first, then move screens one by one; the old names in section 11 keep the app compiling.
-- Gujarati and Hindi text is wider in the Noto fonts than in Baloo. Check every screen at 360 dp.
 - Gold headings without the dark edge fail contrast.
 - The four rule files listed above describe the old look until the change is built.
 
 ## Open Questions
 1. **Product name on screen.** The approved art says "SNAKE SLITHER". The product name in our docs is "Snakes Slither". Until decided, the art stays as approved and text uses "Snakes Slither". The name picture must be redrawn if the product name wins.
 2. **Darker sage under text** (2.4). Recommended, because the canvas colour fails our contrast rule. Needs a yes.
-3. **Noto fonts for Gujarati and Hindi.** Recommended. Needs a native reader's look.
 
 ## Implementation Notes
 - 2026-12-20: Done in lib/ui/theme/tokens.dart and lib/ui/widgets/common.dart. Old token names stay as aliases. New shared widgets: ScreenHeader, SegmentTabs.
 - 2026-12-20: Fonts ship as static files: Source Serif 4 Bold, Roboto Medium/Bold, Noto Sans and Noto Serif for Gujarati and Hindi. Follow-up: a native reader checks the Gujarati and Hindi text.
 
 ## Change Request History
+- 2026-12-26 | Hindi and Gujarati removed; the game is English only | Product decision | user

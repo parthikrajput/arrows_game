@@ -56,33 +56,83 @@ class BoardGeometry {
     return null;
   }
 
-  /// Snake under the finger. The Canopy layer wins over the ground. On an
-  /// empty cell, the nearest body segment within half a cell wins, which
-  /// keeps small (29 dp) cells tappable.
-  int? snakeAt(BoardState b, Offset local) {
+  /// How far beside a snake a tap still reaches it: 1.5 cells on small cells,
+  /// about a fingertip on larger ones, never less than one cell.
+  double get tapReach => math.max(cell, math.min(cell * 1.5, 56));
+
+  static List<Cell> _cellsOf(Snake s) {
+    final wide = s.marks.wideSide;
+    return [...s.body, if (wide != null) for (final c in s.body) c.step(wide)];
+  }
+
+  /// A snake that is sliding away is still found where it was tapped, so a
+  /// quick second tap on it never picks a neighbour.
+  static Iterable<Snake> _tappable(BoardState b, List<Snake> moving) => [
+    ...moving,
+    for (final s in b.snakes.values)
+      if (!moving.any((m) => m.id == s.id)) s,
+  ];
+
+  /// Snake on the cell under the finger. The Canopy layer wins over the ground.
+  int? _snakeOn(BoardState b, Offset local, List<Snake> moving) {
     final c = cellAt(local);
-    if (c != null) {
-      Snake? hit;
-      for (final s in b.snakes.values) {
-        final wide = s.marks.wideSide;
-        final cells = [...s.body, if (wide != null) for (final x in s.body) x.step(wide)];
-        if (!cells.contains(c)) continue;
-        if (hit == null || s.marks.layer > hit.marks.layer) hit = s;
-      }
-      if (hit != null) return hit.id;
+    if (c == null) return null;
+    Snake? hit;
+    for (final s in _tappable(b, moving)) {
+      if (!_cellsOf(s).contains(c)) continue;
+      if (hit == null || s.marks.layer > hit.marks.layer) hit = s;
     }
+    return hit?.id;
+  }
+
+  double _distance(Iterable<Cell> cells, Offset local) =>
+      cells.fold(double.infinity, (d, c) => math.min(d, (centerOf(c) - local).distance));
+
+  (int?, double) _nearestSnake(BoardState b, Offset local, List<Snake> moving, [double? reach]) {
     int? best;
-    var bestD = cell; // centre-to-point distance limit = 0.5 cell slop + 0.5 cell half-size
-    for (final s in b.snakes.values) {
-      for (final seg in s.body) {
-        final d = (centerOf(seg) - local).distance;
-        if (d < bestD) {
-          bestD = d;
-          best = s.id;
-        }
+    var bestD = reach ?? tapReach;
+    for (final s in _tappable(b, moving)) {
+      if (s.marks.hidden) continue;
+      final d = _distance(_cellsOf(s), local);
+      if (d < bestD) {
+        bestD = d;
+        best = s.id;
       }
     }
-    return best;
+    return (best, bestD);
+  }
+
+  /// Snake under the finger, or else the nearest one within [reach]
+  /// ([tapReach] when not given).
+  /// [local] may lie outside the board. [moving]: snakes sliding away now, as
+  /// they were before their move.
+  int? snakeAt(BoardState b, Offset local, {List<Snake> moving = const [], double? reach}) =>
+      _snakeOn(b, local, moving) ?? _nearestSnake(b, local, moving, reach).$1;
+
+  /// Cell of [s] nearest to the finger: picks the end of a Two-Headed Hydra
+  /// when the tap lands beside it.
+  Cell nearestCellOf(Snake s, Offset local) =>
+      s.body.reduce((a, b) => (centerOf(b) - local).distance < (centerOf(a) - local).distance ? b : a);
+
+  /// What a tap means: the thing under the finger, or else the nearest snake
+  /// or interactive obstacle within [tapReach].
+  ({int? snakeId, int? obstacleId}) targetAt(BoardState b, Offset local, {List<Snake> moving = const []}) {
+    final o = interactiveAt(b, local);
+    if (o != null) return (snakeId: null, obstacleId: o);
+    final on = _snakeOn(b, local, moving);
+    if (on != null) return (snakeId: on, obstacleId: null);
+    var (snake, bestD) = _nearestSnake(b, local, moving);
+    int? near;
+    for (final x in b.obstacles) {
+      // A Whirl Stump only turns when its middle is tapped.
+      if (!x.interactive || x.type == 'M034') continue;
+      final d = _distance(x.cells, local);
+      if (d < bestD) {
+        bestD = d;
+        near = x.id;
+      }
+    }
+    return near != null ? (snakeId: null, obstacleId: near) : (snakeId: snake, obstacleId: null);
   }
 
   int? rockAt(BoardState b, Offset local) {

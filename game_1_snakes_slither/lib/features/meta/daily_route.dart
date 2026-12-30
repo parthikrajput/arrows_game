@@ -7,11 +7,15 @@ import '../../services/time_guard.dart';
 import '../../state/ads_cubit.dart';
 import '../../state/daily_cubit.dart';
 import '../../state/economy.dart';
+import '../../state/reminder_cubit.dart';
 import '../../state/streak_cubit.dart';
 import '../../state/wallet_cubit.dart';
 import '../../ui/popups/popups.dart';
+import '../../ui/popups/reminder_popup.dart';
 import '../../ui/screens/daily_screen.dart';
+import '../../ui/theme/tokens.dart';
 import '../l10n_logic.dart';
+import 'reminders.dart';
 
 class DailyRoute extends StatelessWidget {
   const DailyRoute({super.key});
@@ -41,37 +45,40 @@ class DailyRoute extends StatelessWidget {
     showDialog<void>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogCtx) => StreakSaverDialog(
-        data: StreakSaverData(
-          currentStreakDays: s.totalStreakDays,
-          nextDayNumber: s.currentDay,
-          nextDayCoins: nextReward.coins,
-          nextDayBoosterText: boosterText,
-          canAffordCoins: wallet.state.coins >= Economy.streakSaverCoins,
-          adAvailable: ads.rewardedReady,
+      builder: (_) => BlocBuilder<AdsCubit, AdsState>(
+        bloc: ads,
+        builder: (dialogCtx, _) => StreakSaverDialog(
+          data: StreakSaverData(
+            currentStreakDays: s.totalStreakDays,
+            nextDayNumber: s.currentDay,
+            nextDayCoins: nextReward.coins,
+            nextDayBoosterText: boosterText,
+            canAffordCoins: wallet.state.coins >= Economy.streakSaverCoins,
+            adAvailable: ads.rewardedReady,
+          ),
+          onWatchAd: () async {
+            final ok = await streak.saveStreakWithAd();
+            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+            if (!ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.l10n.adFailed)),
+              );
+            }
+          },
+          onSaveWithCoins: () {
+            final ok = streak.saveStreakWithCoins();
+            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+            if (!ok && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.l10n.notEnoughCoins)),
+              );
+            }
+          },
+          onDecline: () {
+            streak.declineSaver();
+            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+          },
         ),
-        onWatchAd: () async {
-          final ok = await streak.saveStreakWithAd();
-          if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-          if (!ok && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(context.l10n.adFailed)),
-            );
-          }
-        },
-        onSaveWithCoins: () {
-          final ok = streak.saveStreakWithCoins();
-          if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-          if (!ok && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(context.l10n.notEnoughCoins)),
-            );
-          }
-        },
-        onDecline: () {
-          streak.declineSaver();
-          if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-        },
       ),
     );
   }
@@ -83,7 +90,7 @@ class DailyRoute extends StatelessWidget {
     final wallet = context.watch<WalletCubit>();
     final ads = context.read<AdsCubit>();
     final time = context.read<TimeGuard>();
-    final now = time.clock.now();
+    final now = time.now();
 
     final sState = streak.state;
     final dState = daily.state;
@@ -98,7 +105,7 @@ class DailyRoute extends StatelessWidget {
     final (h, m) = untilMidnight(now);
 
     final data = DailyData(
-      dayTitle: dayTitle(now, dState.modifier, context.l10n),
+      dayTitle: dayTitle(DateTime.tryParse(dState.dayKey) ?? now, dState.modifier, context.l10n),
       modifierLabel: context.l10n.modifierName(dState.modifier),
       modifierDescription: context.l10n.modifierDescription(dState.modifier),
       currentStreakDays: sState.totalStreakDays,
@@ -112,7 +119,7 @@ class DailyRoute extends StatelessWidget {
       ladderCoins: StreakState.ladder.map((r) => r.coins).toList(),
     );
 
-    return DailyScreen(
+    final screen = DailyScreen(
       data: data,
       onPlay: () {
         if (dState.timeLocked) {
@@ -133,6 +140,20 @@ class DailyRoute extends StatelessWidget {
       onOpenSaver: sState.hasSaverOffer
           ? () => _showSaverDialog(context, streak, wallet, ads)
           : null,
+    );
+    final reminders = context.watch<ReminderCubit>();
+    if (!dState.completed || !reminders.state.shouldAsk) return screen;
+    // Right after a win the streak is worth keeping, so the question makes
+    // sense here; it is asked once.
+    return Stack(
+      children: [
+        screen,
+        const ModalBarrier(color: AppColors.scrim, dismissible: false),
+        ReminderPopup(
+          onYes: () => turnOnReminders(context, via: 'prompt'),
+          onNotNow: () => reminders.turnOff(via: 'prompt'),
+        ),
+      ],
     );
   }
 }

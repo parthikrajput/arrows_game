@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:puzzle_core/puzzle_core.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 import '../services/remote_config.dart';
 import '../services/time_guard.dart';
 import 'ads_cubit.dart';
@@ -51,8 +52,8 @@ class ShopCubit extends Cubit<ShopState> {
   static ShopState _load(SaveStore s, TimeGuard t) {
     final j = s.read(_key) ?? const {};
     final st = ShopState(
-      dayKey: j['dayKey'] as String? ?? '',
-      freeCoinsUsed: j['freeCoinsUsed'] as int? ?? 0,
+      dayKey: j.stringAt('dayKey') ?? '',
+      freeCoinsUsed: j.intAt('freeCoinsUsed') ?? 0,
     );
     return st.dayKey == t.dayKey() ? st : ShopState(dayKey: t.dayKey());
   }

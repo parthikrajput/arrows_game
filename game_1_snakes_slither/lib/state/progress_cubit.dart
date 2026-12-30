@@ -10,6 +10,7 @@ class ProgressState extends Equatable {
     this.threeStarBonusClaimed = const {},
     this.adReviveUsed = const {},
     this.pendingRush,
+    this.phaseCompletePending = false,
   });
 
   final int highestCleared;
@@ -22,6 +23,10 @@ class ProgressState extends Equatable {
   /// Golden Slither Rush earned after this level and not played yet. Kept
   /// across launches so closing the app mid-way doesn't lose the round.
   final int? pendingRush;
+
+  /// The Rush after the last level is over, but the Phase Complete screen has
+  /// not been shown yet. Kept across launches like [pendingRush].
+  final bool phaseCompletePending;
 
   int get nextLevel => highestCleared + 1;
   bool isCleared(int level) => bestStars.containsKey(level);
@@ -38,6 +43,7 @@ class ProgressState extends Equatable {
     'threeStarBonusClaimed': threeStarBonusClaimed.toList(),
     'adReviveUsed': adReviveUsed.toList(),
     'pendingRush': pendingRush,
+    'phaseCompletePending': phaseCompletePending,
   };
 
   /// Tolerant of damaged values. Level 0 entries were written by older
@@ -62,6 +68,7 @@ class ProgressState extends Equatable {
       threeStarBonusClaimed: ints(j['threeStarBonusClaimed']),
       adReviveUsed: ints(j['adReviveUsed']),
       pendingRush: rush is int && rush >= 1 ? rush : null,
+      phaseCompletePending: j['phaseCompletePending'] == true,
     );
   }
 
@@ -71,16 +78,25 @@ class ProgressState extends Equatable {
     Set<int>? threeStarBonusClaimed,
     Set<int>? adReviveUsed,
     int? Function()? pendingRush,
+    bool? phaseCompletePending,
   }) => ProgressState(
     highestCleared: highestCleared ?? this.highestCleared,
     bestStars: bestStars ?? this.bestStars,
     threeStarBonusClaimed: threeStarBonusClaimed ?? this.threeStarBonusClaimed,
     adReviveUsed: adReviveUsed ?? this.adReviveUsed,
     pendingRush: pendingRush != null ? pendingRush() : this.pendingRush,
+    phaseCompletePending: phaseCompletePending ?? this.phaseCompletePending,
   );
 
   @override
-  List<Object?> get props => [highestCleared, bestStars, threeStarBonusClaimed, adReviveUsed, pendingRush];
+  List<Object?> get props => [
+    highestCleared,
+    bestStars,
+    threeStarBonusClaimed,
+    adReviveUsed,
+    pendingRush,
+    phaseCompletePending,
+  ];
 }
 
 /// What a win changed, so the reward screen knows what to show.
@@ -128,7 +144,16 @@ class ProgressCubit extends Cubit<ProgressState> {
 
   void setPendingRush(int afterLevel) => emit(state.copyWith(pendingRush: () => afterLevel));
 
+  /// Last level of the phase; Phase Complete follows its Rush.
+  static const lastLevel = 500;
+
   void clearPendingRush() {
-    if (state.pendingRush != null) emit(state.copyWith(pendingRush: () => null));
+    final rush = state.pendingRush;
+    if (rush == null) return;
+    emit(state.copyWith(pendingRush: () => null, phaseCompletePending: rush >= lastLevel ? true : null));
+  }
+
+  void phaseCompleteShown() {
+    if (state.phaseCompletePending) emit(state.copyWith(phaseCompletePending: false));
   }
 }

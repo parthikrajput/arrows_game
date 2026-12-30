@@ -48,10 +48,13 @@ class LeaderboardCubit extends Cubit<LeaderboardState> {
     required this.totalStars,
     required this.streakDays,
     LeaderboardFetcher? fetcher,
-  })  : _fetcher = fetcher ??
-            (LeaderboardService.isSupported
-                ? ((tab, myValue) => LeaderboardService.fetchLeaderboard(tab, myValue: myValue))
-                : null),
+    bool allowed = true,
+  })  : _fetcher = !allowed
+            ? null
+            : fetcher ??
+                (LeaderboardService.isSupported
+                    ? ((tab, myValue) => LeaderboardService.fetchLeaderboard(tab, myValue: myValue))
+                    : null),
         super(const LeaderboardState());
 
   final int highestLevel;

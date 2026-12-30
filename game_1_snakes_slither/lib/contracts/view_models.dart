@@ -123,6 +123,8 @@ class HudData extends Equatable {
     this.highlightHearts = false,
     this.highlightMoves = false,
   });
+
+  /// 0 on the Daily, which has no level number.
   final int level;
   final bool isHard;
   final int hearts;
@@ -212,6 +214,7 @@ class Motion extends Equatable {
     this.others = const [],
     this.obstacle,
     this.lockReason,
+    this.board,
   });
 
   /// Unique per motion; pass back in onMotionDone.
@@ -235,6 +238,10 @@ class Motion extends Equatable {
 
   /// Mechanic type behind a locked tap, for the 600 ms lock icon.
   final String? lockReason;
+
+  /// The board as it was before the move. The next tap may change the shown
+  /// board while this motion still runs. Null: use the shown board.
+  final BoardState? board;
 
   /// Every snake this motion animates.
   Iterable<int> get snakeIds => [if (snake.id >= 0) snake.id, for (final o in others) o.snake.id];
@@ -261,6 +268,7 @@ class BoardViewData extends Equatable {
     required this.hammerMode,
     required this.colourBlind,
     required this.reducedMotion,
+    this.trailing = const [],
     this.hintObstacleId,
     this.litSnakeId,
     this.brightNights = false,
@@ -269,6 +277,10 @@ class BoardViewData extends Equatable {
   });
   final BoardState board;
   final Motion? motion;
+
+  /// Earlier moves that still finish on screen; [board] already has their
+  /// result. Each one is reported with onMotionDone too.
+  final List<Motion> trailing;
 
   /// Glow this snake (Glow Firefly Hint) until it changes to null.
   final int? hintSnakeId;
@@ -295,6 +307,7 @@ class BoardViewData extends Equatable {
   List<Object?> get props => [
     board,
     motion,
+    trailing,
     hintSnakeId,
     hintObstacleId,
     preview,
@@ -405,6 +418,29 @@ class MiniShopData extends Equatable {
   List<Object?> get props => [booster, singlePrice, packPrice, coins];
 }
 
+/// Settings row "Google Play Games" (cloud save). Null hides the row
+/// (under 13, or the build has no Firebase / Play Games ids).
+class CloudSaveData extends Equatable {
+  const CloudSaveData({this.linked = false, this.busy = false, this.failed = false});
+  final bool linked;
+  final bool busy;
+
+  /// The last link attempt did not finish.
+  final bool failed;
+  @override
+  List<Object?> get props => [linked, busy, failed];
+}
+
+/// Level, stars and coins of one save, for the "which save to keep" choice.
+class SaveSummaryData extends Equatable {
+  const SaveSummaryData({required this.level, required this.stars, required this.coins});
+  final int level;
+  final int stars;
+  final int coins;
+  @override
+  List<Object?> get props => [level, stars, coins];
+}
+
 class SettingsData extends Equatable {
   const SettingsData({
     required this.sound,
@@ -415,7 +451,6 @@ class SettingsData extends Equatable {
     this.brightNights = false,
     this.batterySaver = false,
     this.shareDiagnostics = false,
-    this.language = 'en',
   });
   final bool sound;
   final bool music;
@@ -431,9 +466,6 @@ class SettingsData extends Equatable {
 
   /// Lets "Report a problem" attach the log; off by default.
   final bool shareDiagnostics;
-
-  /// 'en', 'gu' or 'hi'.
-  final String language;
 
   bool valueOf(SettingKey k) => switch (k) {
     SettingKey.sound => sound,
@@ -455,19 +487,6 @@ class SettingsData extends Equatable {
     brightNights: k == SettingKey.brightNights ? !brightNights : brightNights,
     batterySaver: k == SettingKey.batterySaver ? !batterySaver : batterySaver,
     shareDiagnostics: k == SettingKey.shareDiagnostics ? !shareDiagnostics : shareDiagnostics,
-    language: language,
-  );
-
-  SettingsData withLanguage(String code) => SettingsData(
-    sound: sound,
-    music: music,
-    haptics: haptics,
-    colourBlind: colourBlind,
-    reducedMotion: reducedMotion,
-    brightNights: brightNights,
-    batterySaver: batterySaver,
-    shareDiagnostics: shareDiagnostics,
-    language: code,
   );
 
   @override
@@ -480,7 +499,6 @@ class SettingsData extends Equatable {
     brightNights,
     batterySaver,
     shareDiagnostics,
-    language,
   ];
 }
 

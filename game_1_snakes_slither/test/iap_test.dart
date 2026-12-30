@@ -63,6 +63,8 @@ void main() {
     await c.buy(StoreIds.coinsM);
     await pumpEventQueue();
     expect(wallet.state.coins, before + 1000);
+    // The store is told only once the coins are saved to disk.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(store.completed, hasLength(1));
     // Same purchase arriving again (e.g. after a crash) pays nothing.
     await store.restore();
@@ -121,6 +123,56 @@ void main() {
     expect(c.starterLeft(), isNull, reason: 'one time only');
   });
 
+  StorePurchase restoredStarter({required bool delivered}) => StorePurchase(
+    productId: StoreIds.starterPack,
+    purchaseId: 'starter-1',
+    status: StorePurchaseStatus.restored,
+    receipt: 'r',
+    source: 'google_play',
+    delivered: delivered,
+  );
+
+  test('Starter Pack: Restore after a reinstall does not pay it again', () async {
+    final c = await iap();
+    final before = wallet.state;
+    store.deliver([restoredStarter(delivered: true)]);
+    await pumpEventQueue();
+    await c.idle;
+    expect(wallet.state, before);
+    expect(c.state.starterBought, isTrue, reason: 'not offered again');
+    expect(c.state.message, IapMessage.restored);
+    expect(c.state.pending, isEmpty);
+  });
+
+  test('Starter Pack: paid but never delivered is paid out by Restore, once', () async {
+    final c = await iap();
+    final coins = wallet.state.coins;
+    store.deliver([restoredStarter(delivered: false)]);
+    await pumpEventQueue();
+    await c.idle;
+    expect(wallet.state.coins, coins + 800);
+    store.deliver([restoredStarter(delivered: true)]);
+    await pumpEventQueue();
+    await c.idle;
+    expect(wallet.state.coins, coins + 800);
+  });
+
+  test('Starter Pack still waiting in this save is paid even if the store says delivered', () async {
+    verifier.answer = const Verification(valid: false, retryLater: true);
+    final c = await iap();
+    final coins = wallet.state.coins;
+    store.deliver([restoredStarter(delivered: false)]);
+    await pumpEventQueue();
+    await c.idle;
+    expect(c.state.pending, hasLength(1));
+    verifier.answer = const Verification(valid: true);
+    store.deliver([restoredStarter(delivered: true)]);
+    await pumpEventQueue();
+    await c.idle;
+    expect(wallet.state.coins, coins + 800);
+    expect(c.state.pending, isEmpty);
+  });
+
   test('Starter Pack window closes after 48 h', () async {
     final c = await iap();
     for (var n = 1; n <= 15; n++) {
@@ -140,11 +192,13 @@ void main() {
     final c = await iap();
     await c.buy(StoreIds.vipMonthly);
     await pumpEventQueue();
+    await c.idle;
     expect(ads.vipActive, isTrue);
     ads.setVipUntil(null);
     expect(ads.vipActive, isFalse);
     await c.restore();
     await pumpEventQueue();
+    await c.idle;
     expect(ads.vipActive, isTrue);
   });
 }

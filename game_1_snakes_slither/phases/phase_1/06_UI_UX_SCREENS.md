@@ -95,7 +95,7 @@ Board/snake shadows `BoxShadow` નહીં: cached board `Picture` માં p
 | Area | Rule |
 |---|---|
 | Colour-blind | **દરેક snake colour સાથે pattern હંમેશા** (§2.2). Settings "Colour-blind mode" ⇒ patterns bolder + head tag icon. Colour-dependent mechanics (M005, M030, M033, M041, M048) icon પણ બતાવે |
-| Tap targets | UI buttons min **48 × 48 dp**. Board cell min 29 dp + 0.5 cell hit-slop ([01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)) |
+| Tap targets | UI buttons min **48 × 48 dp**. Board cell min 29 dp; tap reach 1.5 cells from a snake's cell centre ([01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)) |
 | Text scale | UI `MediaQuery.textScaler` respect, max 2.0 (menus); HUD numbers clamp 1.5; board labels (badges) scale with cell, not text scale |
 | Contrast | Text ≥ 4.5:1 (body), ≥ 3:1 (large ≥ 24 dp) |
 | Reduced motion | System "reduce motion" અથવા Settings ⇒ wiggle amplitude 0, confetti off, screen shake off; functional motion (slither) ચાલુ પણ ટૂંકું |
@@ -103,7 +103,7 @@ Board/snake shadows `BoxShadow` નહીં: cached board `Picture` માં p
 | Audio | Sound / Music separate toggles; key info ક્યારેય audio-only નહીં |
 | Night levels (M040) | "Brighter nights" ⇒ min visibility 40% |
 | Screen reader | Menus, Shop, popups: `Semantics` labels (દા.ત. "Hint booster, 2 left"). Board: snakes `Semantics(label: "Green snake facing right, path clear")` — basic support |
-| Language | English, ગુજરાતી, हिन्दी; numbers locale-formatted |
+| Language | English only; numbers locale-formatted |
 
 ## 4. Responsive Rules
 | Rule | Value |
@@ -218,7 +218,7 @@ Navigation summary: Splash → Age gate/Consent (first run) → Home ↔ Level M
 └───────────────────────────┘
 ```
 - **Components:** pause, level label (+ 🐾 Hard / NEW chip), hearts (heart berries; Shield shell overlay with "2"), coins, Moves counter (Tuesday: `7 / par 9`), gem counter (M026 levels), Mongoose HP pips (M049), board `CustomPaint`, booster bar (count badges, locks, caps), Hammer target-mode banner ("Tap a snake or rock · Cancel").
-- **States:** intro card (x1) · playing · animating (inputs queued, boosters dim) · hint glow · hammer mode · preview (long-press) · paused · second chance · won · failed.
+- **States:** intro card (x1) · playing · animating (taps still count, boosters dim) · hint glow · hammer mode · preview (long-press) · paused · second chance · won · failed.
 - **Nav:** pause ⇒ Pause; win ⇒ Level Complete; hearts 0 ⇒ Second Chance; booster 0 ⇒ mini shop sheet.
 - **Ads:** banner L11+ (≥ 8 dp gap + divider under booster bar); none during L1–10.
 
@@ -246,7 +246,7 @@ Navigation summary: Splash → Age gate/Consent (first run) → Home ↔ Level M
 │  ℹ Terms · v1.0.0         │
 └───────────────────────────┘
 ```
-- **Components:** Resume, Restart (confirm if moves > 0; attempt resets, `adReviveUsed` unchanged), Map, Home, toggles, language, Jungle Guide (unlocked mechanic cards), Spin odds, Privacy (UMP choices + **"Share diagnostics"** toggle: off ⇒ Crashlytics/analytics collection + replay upload off, local log ring buffer device પર જ રહે), Restore, Help → **"Report a problem"** (category picker; free text + screenshot માત્ર 13+; Report ID `BR-xxxxxx` બતાવે), "Progress is saved on this device only" note. Sound / Music / Haptics toggles તરત લાગુ અને `settings.sound/music/haptics` માં persist ([Sound standard §7](../../SOUND_EFFECTS_IMPLEMENTATION.md#7-settings--persistence), [Logging standard §10–§11](../../LOGGING_AND_ERROR_TRACKING.md#10-privacy-children--compliance)).
+- **Components:** Resume, Restart (confirm if moves > 0; attempt resets, `adReviveUsed` unchanged), Map, Home, toggles, Jungle Guide (unlocked mechanic cards), Spin odds, Privacy (UMP choices + **"Share diagnostics"** toggle: off ⇒ Crashlytics/analytics collection + replay upload off, local log ring buffer device પર જ રહે), Restore, Help → **"Report a problem"** (category picker; free text + screenshot માત્ર 13+; Report ID `BR-xxxxxx` બતાવે), "Progress is saved on this device only" note. Sound / Music / Haptics toggles તરત લાગુ અને `settings.sound/music/haptics` માં persist ([Sound standard §7](../../SOUND_EFFECTS_IMPLEMENTATION.md#7-settings--persistence), [Logging standard §10–§11](../../LOGGING_AND_ERROR_TRACKING.md#10-privacy-children--compliance)).
 - **States:** in-game pause vs Home settings (no Resume/Restart).
 - **Ads:** none.
 

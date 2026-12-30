@@ -6,3 +6,4 @@ library;
 export 'src/full_rules/level_json.dart';
 export 'src/full_rules/rules.dart';
 export 'src/full_rules/rules_check.dart';
+export 'src/full_rules/way_out.dart';

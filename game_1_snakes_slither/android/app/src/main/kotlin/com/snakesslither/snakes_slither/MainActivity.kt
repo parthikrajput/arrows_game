@@ -19,8 +19,24 @@ class MainActivity : FlutterActivity() {
         splash.setKeepOnScreenCondition {
             !flutterUiShown && SystemClock.uptimeMillis() - shownAt < SPLASH_CAP_MS
         }
-        splash.setOnExitAnimationListener { view -> SplashExit.play(view) }
+        splash.setOnExitAnimationListener { view ->
+            SplashExit.play(view)
+            // Dart runs before the activity exists, so the intro waits for the
+            // splash to start fading instead of animating unseen behind it.
+            channel?.invokeMethod("uiShown", null)
+        }
         super.onCreate(savedInstanceState)
+    }
+
+    /**
+     * Called each time the engine draws onto this activity's surface. Dart's
+     * one-shot "firstFrame" call only comes once per process, so without this
+     * a relaunch after Back (process and engine still alive) held the splash
+     * for the full SPLASH_CAP_MS.
+     */
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        flutterUiShown = true
     }
 
     override fun getCachedEngineId(): String? = GameApp.ENGINE_ID
@@ -34,7 +50,6 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "firstFrame" -> {
                         flutterUiShown = true
-                        reportFullyDrawn()
                         result.success(null)
                     }
                     else -> result.notImplemented()

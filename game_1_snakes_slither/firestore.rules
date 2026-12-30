@@ -5,7 +5,10 @@ service cloud.firestore {
     // writable only by the owning user with schema & bounds validation.
     match /leaderboard/{uid} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null
+      // Removed when a player moves to their Play Games account, so they
+      // are not listed twice.
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
         && request.auth.uid == uid
         && request.resource.data.keys().hasAll([
           'playerName',
@@ -42,6 +45,32 @@ service cloud.firestore {
             || request.resource.data.streakDays
                  <= resource.data.streakDays
                     + (request.time.toMillis() - resource.data.updatedAt.toMillis()) / 86400000 + 1)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Cloud save of a player linked to Google Play Games: only the owner
+    // reads or replaces it. Save sections are JSON strings.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'schemaVersion',
+          'highestCleared',
+          'totalStars',
+          'coins',
+          'sections',
+          'updatedAt',
+        ])
+        && request.resource.data.schemaVersion is int
+        && request.resource.data.highestCleared is int
+        && request.resource.data.highestCleared >= 0
+        && request.resource.data.highestCleared <= 10000
+        && request.resource.data.totalStars is int
+        && request.resource.data.totalStars >= 0
+        && request.resource.data.coins is int
+        && request.resource.data.sections is map
+        && request.resource.data.sections.size() <= 16
         && request.resource.data.updatedAt == request.time;
     }
 

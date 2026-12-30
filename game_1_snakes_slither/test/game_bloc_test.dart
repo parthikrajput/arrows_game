@@ -98,16 +98,85 @@ void main() {
     expect((b.state.attempt.hearts, b.state.attempt.moves), (2, 1));
   });
 
-  test('input queue keeps only the latest tap during an animation', () async {
+  test('quick taps never wait: every snake leaves while the earlier ones still slide', () async {
     final b = start(2);
-    b.add(const SnakeTapped(1));
-    b.add(const SnakeTapped(0)); // overwritten
-    b.add(const SnakeTapped(2));
-    await pumpEventQueue();
-    expect(b.state.queued?.snakeId, 2);
-    b.add(AnimationCompleted(b.state.motion!.id));
+    b
+      ..add(const SnakeTapped(1))
+      ..add(const SnakeTapped(0)) // free only because snake 1 is leaving
+      ..add(const SnakeTapped(2));
     await pumpEventQueue();
     expect(b.state.motion!.snake.id, 2);
+    expect(b.state.trailing.map((m) => m.snake.id), [1, 0]);
+    expect((b.state.attempt.moves, b.state.attempt.hearts), (2, 3));
+
+    // The win waits for the last snake on screen, in whatever order they end.
+    final ids = [b.state.trailing[1].id, b.state.motion!.id, b.state.trailing[0].id];
+    for (final id in ids) {
+      expect(b.state.status, GameStatus.animating);
+      b.add(AnimationCompleted(id));
+      await pumpEventQueue();
+    }
+    expect(b.state.status, GameStatus.won);
+    expect(b.state.result!.stars, 3);
+  });
+
+  test('a wrong move holds the next tap back until it was shown, latest tap wins', () async {
+    final b = start(2);
+    b
+      ..add(const SnakeTapped(0)) // blocked
+      ..add(const SnakeTapped(2))
+      ..add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect(b.state.motion!.kind, MotionKind.bump);
+    expect(b.state.queued?.snakeId, 1);
+    b.add(AnimationCompleted(b.state.motion!.id));
+    await pumpEventQueue();
+    expect(b.state.attempt.hearts, 2);
+    expect(b.state.motion!.snake.id, 1);
+  });
+
+  test('a double tap on a leaving snake does nothing', () async {
+    final b = start(2);
+    b
+      ..add(const SnakeTapped(1))
+      ..add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect((b.state.motion!.snake.id, b.state.queued, b.state.trailing.length), (1, null, 0));
+    b.add(const SnakeTapped(2));
+    b.add(const SnakeTapped(1));
+    await pumpEventQueue();
+    expect((b.state.motion!.snake.id, b.state.queued), (2, null));
+    expect(b.state.attempt.hearts, 3);
+  });
+
+  test('tapping as fast as possible clears every level like tapping slowly', () async {
+    final all = testLevels().count;
+    for (var n = 1; n <= all; n += 7) {
+      final b = start(n);
+      final level = b.state.level;
+      final sim = b.state.attempt.play.sim;
+      for (final id in level.solution) {
+        final s = sim.snakeIndex(id);
+        b.add(s >= 0 ? SnakeTapped(s) : ObstacleTapped(sim.mechIndex(id)));
+        await pumpEventQueue(times: 3);
+        // A snake that only changed its place must stop before its next tap.
+        while (b.state.queued != null) {
+          b.add(AnimationCompleted(b.state.motion!.id));
+          await pumpEventQueue(times: 3);
+        }
+      }
+      while (b.state.status == GameStatus.animating) {
+        b.add(AnimationCompleted(b.state.trailing.firstOrNull?.id ?? b.state.motion!.id));
+        await pumpEventQueue(times: 3);
+        if (b.state.trailing.isEmpty && b.state.motion != null) {
+          b.add(AnimationCompleted(b.state.motion!.id));
+          await pumpEventQueue(times: 3);
+        }
+      }
+      expect(b.state.status, GameStatus.won, reason: 'L$n');
+      expect(b.state.result!.stars, 3, reason: 'L$n');
+      await b.close();
+    }
   });
 
   test('win pays first-clear coins + ★★★ bonus once, saves progress', () async {
@@ -299,5 +368,82 @@ void main() {
     b.add(const BoosterPressed(Booster.hint));
     await pumpEventQueue();
     expect(b.state.hintSnakeId != null || b.state.hintObstacleId != null, isTrue);
+  });
+
+  int snake(GameBloc b, String id) => b.state.attempt.play.sim.snakeIndex(id);
+
+  test('Hint works on a hard level after another first move, and leads to the win', () async {
+    final b = start(500);
+    wallet.grantBooster(Booster.hint, 3);
+    final a = b.state.attempt;
+    final other = a.play.strict
+        .actions(a.st)
+        .firstWhere((id) => id != b.state.level.solution.first && a.play.strict.apply(a.st, id).kind == 0);
+    await tap(b, snake(b, other));
+    b.add(const BoosterPressed(Booster.hint));
+    await pumpEventQueue();
+    expect(b.state.hintBusy, isFalse);
+    expect(b.state.hintSnakeId != null || b.state.hintObstacleId != null, isTrue);
+  });
+
+  group('Stuck sheet', () {
+    test('shows after a move that kills the board; costs no heart; Restart plays on', () async {
+      final b = start(197);
+      await tap(b, snake(b, 'p7'));
+      expect(b.state.status, GameStatus.stuck);
+      expect(b.state.attempt.hearts, 3);
+      b.add(const Restarted());
+      await pumpEventQueue();
+      expect((b.state.status, b.state.attempt.moves), (GameStatus.playing, 0));
+      await tap(b, snake(b, b.state.level.solution.first));
+      expect(b.state.status, GameStatus.playing);
+    });
+
+    test('other first moves on the same level are left alone', () async {
+      for (final id in ['p1', 'p11', 'p14']) {
+        final b = start(197);
+        await tap(b, snake(b, id));
+        expect(b.state.status, GameStatus.playing, reason: id);
+      }
+    });
+
+    test('a pause is finished first', () async {
+      final b = start(197);
+      b.add(SnakeTapped(snake(b, 'p7')));
+      await pumpEventQueue();
+      b.add(const Paused());
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.paused);
+      b.add(const Resumed());
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.stuck);
+    });
+
+    test('Second Chance is not sold on a dead board', () async {
+      final b = start(219);
+      final bad = blockedSnake(b);
+      await tap(b, bad);
+      await tap(b, bad);
+      expect((b.state.status, b.state.attempt.hearts), (GameStatus.playing, 1));
+      final dead = snake(b, 'p13');
+      b
+        ..add(SnakeTapped(dead))
+        ..add(SnakeTapped(bad)); // queued behind it
+      await pumpEventQueue();
+      b.add(AnimationCompleted(b.state.motion!.id));
+      await pumpEventQueue();
+      if (b.state.motion != null) b.add(AnimationCompleted(b.state.motion!.id));
+      await pumpEventQueue();
+      expect(b.state.status, GameStatus.stuck);
+    });
+
+    test('found on a real background isolate too', () async {
+      GameBloc.useIsolateForHint = true;
+      addTearDown(() => GameBloc.useIsolateForHint = false);
+      final b = start(197);
+      final stuck = b.stream.firstWhere((s) => s.status == GameStatus.stuck);
+      await tap(b, snake(b, 'p7'));
+      await stuck.timeout(const Duration(seconds: 20));
+    });
   });
 }

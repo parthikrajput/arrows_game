@@ -67,7 +67,7 @@ class DailyScreen extends StatelessWidget {
                         const Flourish(leaf: true),
                         const SizedBox(height: 6),
                         Text(
-                          context.l10n.dailySubtitle(data.clearCoinsReward, data.dayTitle, data.modifierLabel),
+                          context.l10n.dailySubtitle(data.clearCoinsReward, data.dayTitle),
                           style: AppText.ui(16, color: AppColors.inkMuted),
                           textAlign: TextAlign.center,
                         ),

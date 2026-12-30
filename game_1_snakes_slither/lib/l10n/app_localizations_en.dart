@@ -285,6 +285,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Progress is saved on this device only. Uninstalling the app removes it; purchases come back with Restore purchases.';
 
   @override
+  String get localSaveNoteSignIn =>
+      'Progress is saved on this device. Sign in to Google Play Games to keep it if you uninstall; purchases come back with Restore purchases.';
+
+  @override
+  String get cloudSaveNote =>
+      'Progress is backed up to Google Play Games; purchases come back with Restore purchases.';
+
+  @override
   String get pipNeedsBerry => 'Pip needs a berry!';
 
   @override
@@ -402,13 +410,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get today => 'Today';
 
   @override
-  String dailySubtitle(Object coins, Object day, Object modifier) {
-    return '$day · $modifier · Reward +$coins coins';
+  String dailySubtitle(Object coins, Object day) {
+    return '$day · Reward +$coins coins';
   }
 
   @override
-  String streakDays(Object days) {
-    return '$days days';
+  String streakDays(num days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '1 day',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -769,9 +783,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wheelOddsBadge => 'LUCKY LILY WHEEL ODDS';
-
-  @override
-  String get language => 'Language';
 
   @override
   String get wheelOdds => 'Lucky Lily Wheel odds';
@@ -1425,6 +1436,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sunday => 'Sunday';
 
   @override
+  String get stuckTitle => 'The snakes are stuck';
+
+  @override
+  String get stuckSub => 'No heart lost, and this is not a fail';
+
+  @override
+  String get stuckBody =>
+      'From here, no order of moves can clear the garden. Start this level again with full hearts.';
+
+  @override
+  String get stuckRestart => 'Restart level';
+
+  @override
   String get hintNoSolution => 'No way out from here. Try Restart.';
 
   @override
@@ -1661,9 +1685,49 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String problemReportLanguage(String language) {
-    return 'Language: $language';
+  String get cloudSave => 'Google Play Games';
+
+  @override
+  String get cloudSaveLink => 'Sign in';
+
+  @override
+  String get cloudSaveOn => 'Signed in';
+
+  @override
+  String get cloudSaveBusy => 'Signing in…';
+
+  @override
+  String get cloudSaveRetry => 'Try again';
+
+  @override
+  String get cloudConflictBadge => 'CLOUD SAVE';
+
+  @override
+  String get cloudConflictTitle => 'Which save do you keep?';
+
+  @override
+  String get cloudConflictBody =>
+      'This Google Play Games account already has a saved game. The save you don\'t pick will be replaced.';
+
+  @override
+  String get cloudThisDevice => 'This device';
+
+  @override
+  String get cloudSaved => 'Cloud save';
+
+  @override
+  String cloudSaveSummary(int level, int stars, int coins) {
+    return 'Level $level · $stars stars · $coins coins';
   }
+
+  @override
+  String get cloudKeepDevice => 'Keep this device';
+
+  @override
+  String get cloudKeepCloud => 'Keep cloud save';
+
+  @override
+  String get cloudRestored => 'Your cloud save is loaded.';
 
   @override
   String get reviewBadge => 'YOUR REVIEW';
@@ -1733,4 +1797,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateLater => 'Later';
+
+  @override
+  String get dailyReminders => 'Daily reminders';
+
+  @override
+  String get remindStreakTitle => 'Keep your Jungle Streak!';
+
+  @override
+  String remindStreakBody(int coins, int day) {
+    return 'Play today\'s Daily Puzzle before midnight. Day $day reward: $coins coins.';
+  }
+
+  @override
+  String get remindSaverTitle => 'You can still save your streak';
+
+  @override
+  String remindSaverBody(int day) {
+    return 'You missed a day. Open the game today to carry on from Day $day.';
+  }
+
+  @override
+  String remindDailyTitle(String modifier) {
+    return 'Daily Puzzle: $modifier';
+  }
+
+  @override
+  String get reminderBadge => 'DAILY REMINDER';
+
+  @override
+  String get reminderAskTitle => 'Want a reminder?';
+
+  @override
+  String get reminderAskBody =>
+      'We\'ll help you keep your Jungle Streak, with at most one reminder a day. You can turn it off in Settings.';
+
+  @override
+  String get reminderAskYes => 'Remind me';
+
+  @override
+  String get reminderAskNo => 'Not now';
+
+  @override
+  String get remindersBlocked =>
+      'Notifications are off for this game. Allow them in your phone\'s settings.';
+
+  @override
+  String get openPhoneSettings => 'Open settings';
 }

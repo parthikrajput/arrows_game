@@ -72,7 +72,7 @@ Answer a fixed list of design, retention and revenue questions from Firebase Ana
 - **Coins:** `WalletCubit.earn(source)` / `spend(sink, item)` are the only places coins are logged.
 - **Ads:** `AdsCubit` logs `ad_offer` / `ad_show` / `ad_fail`, plus `ad_revenue` per paid impression (AdMob paid event).
 - **Purchases:** `iap_start` → `iap_fail` or Firebase's standard `purchase` (value, currency, transaction_id, source), after server verification only.
-- **User properties:** `level_band`, `payer`, `vip`, `language`, `device_tier`, `audience`.
+- **User properties:** `level_band`, `payer`, `vip`, `device_tier`, `audience`.
 
 ## Event Inventory
 Common context on gameplay events: `level_id`, `tier`, `slot` (text; numbered levels) or `day_key`, `modifier` (Daily); `mode` (`level` / `daily`); `attempt` (number). T = text, N = number.
@@ -87,30 +87,33 @@ Common context on gameplay events: `level_id`, `tier`, `slot` (text; numbered le
 | revive | type T (ad, coins) | bloc revive handlers |
 | booster_use | booster T, moves N | bloc booster handlers |
 | booster_out | booster T, choice T (single, pack, dismiss), can_afford T | gameplay_route mini shop |
-| hint_fail | — | bloc `_onHintFound` |
+| hint_fail | — | bloc `_giveHint` |
+| softlock | moves N | bloc `_onWayFound` (Stuck sheet) |
 | gift_open / chest_open | coins N | bloc `_win` |
 | level_perf | frames N, jank_pct N, p95_raster_ms N (device tier = user property) | gameplay_route on win/fail |
 | coins_earn | source T, amount N, balance N | `WalletCubit.earn` |
 | coins_spend | sink T, item T, amount N, balance N | `WalletCubit.spend` |
 | not_enough_coins | sink T, item T, need N, have N | `WalletCubit.spend` |
 | ad_offer | placement T, ready T | `AdsCubit.offered` (revive, win_2x, shop_free_coins, wheel_extra_spin, streak_saver) |
-| ad_show | format T, placement T, earned T (rewarded) / level ctx (interstitial) | `AdsCubit` |
+| ad_show | format T, placement T, earned T (rewarded) / level ctx (interstitial, sent only when the ad really showed) | `AdsCubit` |
 | ad_fail | format T, placement T, code T | `AdsCubit` / AdMob callbacks |
 | ad_revenue | format T, placement T, ad_value N, ad_currency T | AdMob paid event via `AdsCubit` |
 | iap_start | product T, source T | `IapCubit.buy` |
 | iap_fail | product T, reason T, source T | `IapCubit` |
 | purchase (standard) | value N, currency T, transaction_id T, product T, source T | `IapCubit._grant` |
 | iap_purchase | product T, restored T | `IapCubit._grant` |
-| rush_end | level ctx, cleared N, total N, coins N, full_clear T, skipped T | `RushCubit._finish` |
+| rush_end | level ctx, cleared N, total N, coins N, full_clear T, skipped T (also sent for Skip on the intro) | `RushCubit._finish` |
 | spin_result | segment T, prize T, via T | `WheelCubit._grant` |
 | streak_update | day N, total_days N, trophy T | `StreakCubit.onDailyCompleted` |
 | streak_saver | via T (ad, coins, decline), day N | `StreakCubit` |
 | time_lock | delta_h N | `TimeGuard.observe` (once per launch) |
 | ftue_step | step T | `TutorialCubit` |
 | consent_result | age_group T | app (age gate done) |
+| reminder_set | on N, via T (prompt, settings, system) | `ReminderCubit` |
+| reminder_open | kind T (streakEnding, streakSaver, dailyReady) | app (reminder tapped) |
 | app_error | code T, category T, fatal T | `AnalyticsErrorSink` (once per code per session) |
 
-User properties: `level_band` (0, 1-10, 11-25, 26-50, 51-100, 101-200 … 500), `payer` (yes/no), `vip` (yes/no), `language` (en/gu/hi), `device_tier` (low/mid/high), `audience` (child/general).
+User properties: `level_band` (0, 1-10, 11-25, 26-50, 51-100, 101-200 … 500), `payer` (yes/no), `vip` (yes/no), `device_tier` (low/mid/high), `audience` (child/general).
 
 ## Question-to-Signal Table
 All rows are **Needs GA4 definitions** until the checklist below is done in the console; after that they are answerable from data collected from then on.
@@ -156,7 +159,7 @@ Create under GA4 → Admin → Custom definitions. Nothing is back-filled, so do
 
 **Event-scoped metrics (26 of 50):** attempt, moves, duration_s (unit: seconds), hearts_lost, hearts_left, hints, shields, hammers, revives, par_moves, moves_over_par, snakes, amount, balance, need, have, coins, cleared, total, day, total_days, frames, jank_pct, p95_raster_ms (unit: milliseconds), ad_value (unit: currency), delta_h. All are units "standard" except where a unit is given.
 
-**User-scoped dimensions (6 of 25):** level_band, payer, vip, language, device_tier, audience.
+**User-scoped dimensions (5 of 25):** level_band, payer, vip, device_tier, audience.
 
 Reminders: definitions apply only to data collected after they are created; a `(not set)` row usually means older events or older builds. New definitions take 24–48 h to show in Explorations. Explorations show **sums** of a metric, so for an average divide by the event count.
 
@@ -191,6 +194,10 @@ Automated: test/analytics_test.dart (context conversion, slot/tier vs level file
 
 ## Implementation Notes
 - 2026-11-05: Implemented as above. "Share diagnostics" now defaults to on (06 §5.6). All 896 app tests pass, and test/analytics_test.dart adds 10.
+- 2026-12-22: Events, user properties and the under-13 setting are now held until Firebase has started, even when consent is already known; before this, a returning player's early events and the `language` / `device_tier` properties were lost. Test: test/analytics_test.dart.
 
 ## Change Request History
 - 2026-11-05 | Created from the analytics starter prompt, adapted to Snakes Slither | Product analytics setup | user
+- 2026-12-22 | Early events no longer lost for returning players (audit B2) | Firebase audit | user
+- 2026-12-25 | `ad_show` counted interstitials that never showed; Rush skipped on the intro sent no `rush_end` (audit L1, L4) | Code audit | user
+- 2026-12-26 | User property `language` removed; the game is English only | Product decision | user

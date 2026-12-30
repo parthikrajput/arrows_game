@@ -107,14 +107,14 @@ Move counter HUD માં નાના text તરીકે દેખાય (`M
 - **Locked tap નથી:** Hungry Caterpillar (M036) નો lane clear હોય પણ lane માં food ન હોય ⇒ **bump (−1 Heart)**, standard §16.6. Hint/solver આ જાણે.
 
 ### 5.6 One Move at a Time
-- એક Move ની animation (≤ 450 ms) પૂરી થાય પછી જ બીજો input resolve થાય.
-- **Input queue = 1:** animation દરમિયાન આવેલો **છેલ્લો** tap queue થાય; પહેલાંના queued tap discard. Booster buttons animation દરમિયાન disabled (dim).
+- Moves rules માં એક પછી એક ગણાય, પણ ઝડપી taps animation ની રાહ જોતા નથી: નવો tap ચાલુ Move ને તરત commit કરે, અને પહેલાંના snakes સાથે-સાથે બહાર સરકતા રહે.
+- **ખોટો Move (bump / heart loss):** તે પૂરો દેખાય ત્યાં સુધી input queue = 1 (**છેલ્લો** tap; પહેલાંના queued tap discard). Booster buttons animation દરમિયાન disabled (dim).
 
 ### 5.7 Tap Priority & Hit-Test
 1. Tap point ⇒ cell `(floor(x/cell), floor(y/cell))`.
 2. Cell માં બે layers ના snakes હોય (M032 Canopy) ⇒ **ઉપરના layer** નો snake.
 3. **Interactive cell > snake cell** (standard §16.5, §16.19): lever, Spinning Lilypad (M013), fern fork, Whirl Stump (M034) cell પર tap હંમેશા obstacle ને જાય, ભલે તેના પર snake નો cell હોય. M013: head lilypad પર હોય ⇒ head cell tap = lilypad rotate; snake ના બાકીના body cells tap = snake tap (validator: આવા snake ની length ≥ 2).
-4. ખાલી cell પર tap ⇒ 0.5 cell hit-slop માં સૌથી નજીકનો snake body segment (small cells 29 dp પર મદદ). કંઈ ન મળે ⇒ ignore.
+4. ખાલી cell પર tap અથવા board ની frame પર tap ⇒ સૌથી નજીકનો snake અથવા interactive obstacle: cell centre થી 1.5 cell સુધી (મોટા cells પર 56 dp, ઓછામાં ઓછું 1 cell). કંઈ ન મળે ⇒ ignore.
 
 ### 5.8 Tongue-Flick Preview (free Path Preview)
 - Snake પર long-press ≥ 350 ms ⇒ snake જીભ બહાર કાઢે (tongue flick) અને exit lane dotted line થી દેખાય: **લીલો** = clear, **લાલ** = blocked (blocker cell પર ✕ marker).
@@ -175,8 +175,8 @@ Revive/Refill પછી ફરી hearts 0 થાય ⇒ popup ફરી ખૂ�
 ## 9. Edge Cases
 | # | Situation | Behaviour |
 |---|---|---|
-| E1 | Tap during exit/bump animation | Input queue 1: છેલ્લો tap animation પછી resolve |
-| E2 | Double-tap same snake fast | પહેલો tap resolve; બીજો queued tap target હવે નથી (exited) ⇒ ignore |
+| E1 | Tap during exit animation | તરત resolve; પહેલો snake સરકતો રહે. Bump દરમિયાન: queue 1, bump પછી resolve |
+| E2 | Double-tap same snake fast | પહેલો tap resolve; બીજો tap ignore (સરકતા snake ની જગ્યા પરનો tap બાજુના snake ને ન જાય) |
 | E3 | Tap exactly on border between two snakes | Cell math (floor) નક્કી કરે; tie ન થાય |
 | E4 | Last snake exit + M017 counter 0 same Move | Snake exit થયો ⇒ counter નથી; Win |
 | E5 | Bump with Shield 1 charge left | Charge 0, heart બચે, Shield icon ફૂટે ("shell crack" SFX) |

@@ -205,7 +205,12 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ),
-            if (bannerHeight > 0) SizedBox(height: bannerHeight, child: banner ?? const SizedBox.shrink()),
+            // Above the phone's own navigation bar, never under it.
+            if (bannerHeight > 0)
+              SafeArea(
+                top: false,
+                child: SizedBox(height: bannerHeight, child: banner ?? const SizedBox.shrink()),
+              ),
           ],
         ),
       ),

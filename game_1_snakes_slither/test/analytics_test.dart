@@ -23,8 +23,9 @@ class RecordingBackend implements AnalyticsBackend {
   void logEvent(String name, Map<String, Object> params) => events.add((name, params));
   @override
   void setUserProperty(String name, String? value) => props[name] = value;
+  bool? childDirected;
   @override
-  void setChildDirected(bool on) {}
+  void setChildDirected(bool on) => childDirected = on;
 }
 
 void main() {
@@ -71,14 +72,40 @@ void main() {
       final be = RecordingBackend();
       final a = Analytics(backend: be)
         ..log('ftue_step', {'step': '1_tap_to_slither'})
-        ..setUserProperty('language', 'gu')
+        ..setUserProperty('payer', 'no')
         ..log('level_start', {'level': 1});
       expect(be.events, isEmpty, reason: 'nothing before the age gate');
       a.setCollection(enabled: true);
       expect([for (final e in be.events) e.$1], ['ftue_step', 'level_start']);
-      expect(be.props['language'], 'gu');
+      expect(be.props['payer'], 'no');
       a.log('level_win', {'level': 1});
       expect(be.events.last.$1, 'level_win');
+    });
+
+    test('consent given before Firebase starts: everything is held, then sent', () {
+      final a = Analytics()
+        ..setUserProperty('payer', 'no')
+        ..log('ftue_step', {'step': '1_tap_to_slither'})
+        ..setCollection(enabled: true) // returning player, age gate already done
+        ..setUserProperty('device_tier', 'low')
+        ..setChildDirected(true)
+        ..log('level_start', {'level': 1});
+      final be = RecordingBackend();
+      a.backend = be;
+      expect([for (final e in be.events) e.$1], ['ftue_step', 'level_start']);
+      expect(be.props, {'payer': 'no', 'device_tier': 'low'});
+      expect(be.childDirected, isTrue);
+      a.log('level_win', {'level': 1});
+      expect(be.events.last.$1, 'level_win', reason: 'after that, events go straight out');
+    });
+
+    test('Firebase starting before consent sends nothing early', () {
+      final be = RecordingBackend();
+      final a = Analytics()..log('level_start', {'level': 1});
+      a.backend = be;
+      expect(be.events, isEmpty);
+      a.setCollection(enabled: true);
+      expect(be.events, hasLength(1));
     });
 
     test('Share diagnostics off drops held and new events', () {

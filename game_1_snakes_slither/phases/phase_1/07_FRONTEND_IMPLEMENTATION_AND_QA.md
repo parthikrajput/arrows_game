@@ -49,7 +49,7 @@ repo/
 │       │   ├── services/            ads_service.dart, iap_service.dart, audio_service.dart, haptics.dart,
 │       │   │                        analytics.dart, remote_config.dart, time_service.dart, games_services.dart
 │       │   ├── data/                save/ (save_data.dart, adapters.g.dart, migrations.dart), repositories/
-│       │   └── l10n/                app_en.arb, app_gu.arb, app_hi.arb
+│       │   └── l10n/                app_en.arb
 │       ├── assets/                  levels/phase_1.json.gz, levels/daily_seed_overrides.json, audio/, images/, fonts/
 │       ├── test/                    widget + bloc tests
 │       ├── integration_test/        flows (FTUE, revive, purchase sandbox)
@@ -85,7 +85,7 @@ repo/
 | Event | Effect |
 |---|---|
 | `LevelStarted(level, mode)` | Load JSON ⇒ `BoardState`, hearts 3 (Wed daily 1), boosters caps reset |
-| `SnakeTapped(cellIndex)` | Busy ⇒ store as queued (queue 1, overwrite). Idle ⇒ `Engine.apply` |
+| `SnakeTapped(cellIndex)` | Slide running ⇒ commit it, keep it in `trailing`, then apply. Bump running ⇒ store as queued (queue 1, overwrite). Idle ⇒ apply |
 | `ObstacleTapped(id)` | Interactive mechanic Move |
 | `AnimationCompleted` | Commit pending state, run win/hearts checks, process queued tap |
 | `PreviewStarted(cell)` / `PreviewEnded` | Lane trace (no Move) |
@@ -671,7 +671,7 @@ class _BoardViewState extends State<BoardView> with SingleTickerProviderStateMix
   }
 }
 ```
-Hit-test (GameBloc side, [01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)): `layout.cellAt` ⇒ interactive obstacle cell (lever, lilypad, fern fork, whirl stump, root gear — standard §16.19: interactive cell > snake cell) ⇒ upper layer snake ⇒ empty cell ⇒ nearest snake segment within 0.5 cell ⇒ ignore. Long-press release ⇒ no tap (gesture arena: long-press wins after 350 ms). Input queue 1 (last tap wins). Multi-touch: first pointer only.
+Hit-test (GameBloc side, [01 §5.7](./01_GAME_CONCEPT_AND_RULES.md#57-tap-priority--hit-test)): `layout.cellAt` ⇒ interactive obstacle cell (lever, lilypad, fern fork, whirl stump, root gear — standard §16.19: interactive cell > snake cell) ⇒ upper layer snake ⇒ empty cell or frame ⇒ nearest snake or interactive obstacle within `BoardGeometry.tapReach` ⇒ ignore. Long-press release ⇒ no tap (gesture arena: long-press wins after 350 ms). Input queue 1 (last tap wins). Multi-touch: first pointer only.
 
 ## 6. Audio & Haptics
 Audio નો પૂરો spec shared standard માં છે: **[SOUND_EFFECTS_IMPLEMENTATION.md](../../SOUND_EFFECTS_IMPLEMENTATION.md)** (architecture, mixer/ducking, settings, Dart `AudioService`, CI `tools/audio_check`, QA AUD-01…AUD-24). આ game માત્ર `assets/audio/theme.json` (eventId ⇒ themed files) આપે છે.
@@ -814,7 +814,7 @@ Priority: P0 = launch blocker, P1 = must fix before 1.0.1. **Status: બધા "
 | QA-RULE-02 | Rules engine | Tap blocked snake | Bonk, back to place, hearts −1, Moves +1, board unchanged | P0 | Not run |
 | QA-RULE-03 | Rules engine | Tap body middle / tail | Same as head tap | P0 | Not run |
 | QA-RULE-04 | Rules engine | Locked tap (Frost Coil) | Wobble, no heart, no Move | P0 | Not run |
-| QA-RULE-05 | Rules engine | Tap 3 times quickly during animation | Only last queued tap resolves after animation | P0 | Not run |
+| QA-RULE-05 | Rules engine | Tap 3 free snakes quickly | All 3 leave, slides overlap. During a bump only the last tap resolves, after it | P0 | Not run |
 | QA-RULE-06 | Rules engine | Long-press 350 ms, release | Preview green/red; no Move; release not a tap | P0 | Not run |
 | QA-RULE-07 | Rules engine | Canopy overlap cell tap | Upper snake receives tap | P1 | Not run |
 | QA-RULE-08 | Rules engine | Last snake exits | Win; gems goal respected | P0 | Not run |
@@ -902,7 +902,7 @@ Priority: P0 = launch blocker, P1 = must fix before 1.0.1. **Status: બધા "
 | QA-A11Y-02 | Accessibility | Text scale 200% | Menus readable, no clipped buttons | P0 | Not run |
 | QA-A11Y-03 | Accessibility | Reduced motion | No wiggle/confetti/shake; flows intact | P1 | Not run |
 | QA-A11Y-04 | Accessibility | TalkBack / VoiceOver on Home/Shop | All buttons labelled | P1 | Not run |
-| QA-L10N-01 | Localization | Switch en / gu / hi | All strings translated, Gujarati/Hindi fonts render | P0 | Not run |
+| QA-L10N-01 | Localization | Phone set to Hindi or Gujarati | Game shows English everywhere | P0 | Not run |
 | QA-LB-01 | Leaderboards | New highest level, stars, streak | Submitted to Play Games / Game Center | P1 | Not run |
 | QA-CI-01 | Level validator CI | Run validator on L1–500 | 100% pass; report D per level | P0 | Not run |
 | QA-CI-02 | Level validator CI | Inject unsolvable level in PR | CI fails, PR blocked | P0 | Not run |

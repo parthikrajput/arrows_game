@@ -13,14 +13,17 @@ class AppKeys {
   static const homePlay = Key('home.play');
   static const homeMap = Key('home.map');
   static const homeSettings = Key('home.settings');
-  static const settingsLanguage = Key('settings.language');
-  static Key settingsLanguageOption(String code) => Key('settings.language.$code');
   static const settingsGuide = Key('settings.guide');
   static const settingsOdds = Key('settings.odds');
   static const settingsOddsSheet = Key('settings.odds.sheet');
   static const settingsPrivacy = Key('settings.privacy');
   static const settingsRestore = Key('settings.restore');
   static const settingsReport = Key('settings.report');
+  static const settingsCloud = Key('settings.cloud');
+  // Cloud save conflict (Play Games account already has a save)
+  static const cloudConflictPopup = Key('popup.cloudConflict');
+  static const cloudKeepDevice = Key('cloud.keepDevice');
+  static const cloudKeepCloud = Key('cloud.keepCloud');
   // Map
   static const mapScreen = Key('map.screen');
   static const mapJumpToCurrent = Key('map.jump');
@@ -46,6 +49,8 @@ class AppKeys {
   static const noThanks = Key('popup.secondChance.no');
   static const failedPopup = Key('popup.failed');
   static const retry = Key('popup.failed.retry');
+  static const stuckSheet = Key('popup.stuck');
+  static const stuckRestart = Key('popup.stuck.restart');
   static const completePopup = Key('popup.complete');
   static const claimDouble = Key('popup.complete.double');
   static const next = Key('popup.complete.next');
@@ -91,6 +96,10 @@ class AppKeys {
   static const saverWatchAd = Key('popup.saver.ad');
   static const saverCoins = Key('popup.saver.coins');
   static const saverDecline = Key('popup.saver.decline');
+  static const settingsReminders = Key('settings.reminders');
+  static const reminderPopup = Key('popup.reminder');
+  static const reminderYes = Key('popup.reminder.yes');
+  static const reminderNo = Key('popup.reminder.no');
   static const reviewPopup = Key('popup.review');
   static Key reviewStar(int n) => Key('popup.review.star.$n');
   static const reviewComment = Key('popup.review.comment');

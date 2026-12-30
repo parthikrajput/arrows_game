@@ -10,6 +10,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../../contracts/view_models.dart';
 import '../../data/level_repository.dart';
 import '../../data/save_store.dart';
+import '../../services/ads_service.dart';
 import '../../services/analytics.dart';
 import '../../services/audio_service.dart';
 import '../../services/perf/perf.dart';
@@ -179,7 +180,7 @@ class _GameplayViewState extends State<_GameplayView> {
   /// more until one is sent). True when the popup was shown.
   Future<bool> _maybeAskReview(BuildContext context, int level) async {
     final review = context.read<ReviewCubit>();
-    if (!review.state.due) return false;
+    if (!review.due) return false;
     review.shown();
     final locale = Localizations.localeOf(context).toLanguageTag();
     var sent = false;
@@ -290,6 +291,8 @@ class _GameplayViewState extends State<_GameplayView> {
     final settings = context.watch<SettingsCubit>().state;
     final progress = context.watch<ProgressCubit>().state;
     final ads = context.read<AdsCubit>();
+    // An ad that finishes loading wakes the "Watch ad" buttons up.
+    context.select((AdsCubit c) => c.state.rewardedReady);
 
     return BlocConsumer<GameBloc, GameState>(
       listenWhen: (a, b) => a.cueSeq != b.cueSeq || a.status != b.status,
@@ -307,7 +310,7 @@ class _GameplayViewState extends State<_GameplayView> {
           // Every win refreshes the backup copy of the save.
           context.read<SaveStore>().backup();
           if (widget.isDaily) {
-            _dailyPayout = context.read<DailyCubit>().completeDaily();
+            _dailyPayout = context.read<DailyCubit>().completeDaily(day: context.read<GameBloc>().dailyDay);
           } else {
             context.read<AdsCubit>().recordWin(_winContext(s.result!));
             context.read<ReviewCubit>().recordLevelPlayed();
@@ -327,9 +330,13 @@ class _GameplayViewState extends State<_GameplayView> {
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
-            if (s.status == GameStatus.secondChance) {
+            if (s.miniShopFor != null) {
+              _dismissMiniShop(bloc, wallet);
+            } else if (s.status == GameStatus.secondChance) {
               bloc.add(const ReviveDeclined());
-            } else if (s.status == GameStatus.won || s.status == GameStatus.failed) {
+            } else if (s.status == GameStatus.won ||
+                s.status == GameStatus.failed ||
+                s.status == GameStatus.stuck) {
               _leaveFinished(context, s.status);
             } else if (s.status == GameStatus.paused) {
               bloc.add(const Resumed());
@@ -381,7 +388,9 @@ class _GameplayViewState extends State<_GameplayView> {
                 onBooster: (b) => bloc.add(BoosterPressed(b)),
                 onCancelHammer: () => bloc.add(const HammerCancelled()),
                 banner: !widget.isDaily && ads.bannerFor(lv) ? ads.service.banner() : null,
-                bannerHeight: !widget.isDaily && ads.bannerFor(lv) ? AdsCubit.bannerReserve : 0,
+                bannerHeight: !widget.isDaily && ads.bannerFor(lv)
+                    ? bannerReserveFor(MediaQuery.sizeOf(context).width)
+                    : 0,
               ),
               if (tip != null)
                 TutorialTip(data: tip.data, onGotIt: () => context.read<TutorialCubit>().markSeen(tip.data.id)),
@@ -408,6 +417,14 @@ class _GameplayViewState extends State<_GameplayView> {
     );
   }
 
+  /// The close button and the phone's Back button do the same.
+  void _dismissMiniShop(GameBloc bloc, WalletState wallet) {
+    final shop = bloc.state.miniShopFor;
+    if (shop == null) return;
+    bloc.miniShopChoice('dismiss', canAfford: wallet.coins >= Economy.singlePrice[shop]!);
+    bloc.closeMiniShop();
+  }
+
   Widget? _popup(
     BuildContext context,
     GameState s,
@@ -420,6 +437,15 @@ class _GameplayViewState extends State<_GameplayView> {
     final lv = s.level.number;
     final shop = s.miniShopFor;
     if (shop != null) {
+      void buy({required bool pack}) {
+        final ok = context.read<WalletCubit>().buyBooster(shop, pack: pack);
+        bloc.miniShopChoice(pack ? 'pack' : 'single', canAfford: ok);
+        if (!ok) return;
+        bloc.closeMiniShop();
+        // The player asked for this booster: use it now, no second tap.
+        bloc.add(BoosterPressed(shop));
+      }
+
       return MiniShopSheet(
         data: MiniShopData(
           booster: shop,
@@ -427,20 +453,9 @@ class _GameplayViewState extends State<_GameplayView> {
           packPrice: Economy.packPrice[shop]!,
           coins: wallet.coins,
         ),
-        onBuySingle: () {
-          final ok = context.read<WalletCubit>().buyBooster(shop, pack: false);
-          bloc.miniShopChoice('single', canAfford: ok);
-          if (ok) bloc.closeMiniShop();
-        },
-        onBuyPack: () {
-          final ok = context.read<WalletCubit>().buyBooster(shop, pack: true);
-          bloc.miniShopChoice('pack', canAfford: ok);
-          if (ok) bloc.closeMiniShop();
-        },
-        onClose: () {
-          bloc.miniShopChoice('dismiss', canAfford: wallet.coins >= Economy.singlePrice[shop]!);
-          bloc.closeMiniShop();
-        },
+        onBuySingle: () => buy(pack: false),
+        onBuyPack: () => buy(pack: true),
+        onClose: () => _dismissMiniShop(bloc, wallet),
       );
     }
     switch (s.status) {
@@ -470,6 +485,11 @@ class _GameplayViewState extends State<_GameplayView> {
           onRefill: () => bloc.add(const ReviveWithCoins()),
           onDecline: () => bloc.add(const ReviveDeclined()),
         );
+      case GameStatus.stuck:
+        return StuckSheet(
+          onRestart: () => _restartNow(bloc),
+          onHome: () => context.go(widget.isDaily ? '/daily' : '/'),
+        );
       case GameStatus.failed:
         return LevelFailedPopup(
           level: widget.isDaily ? null : lv,
@@ -481,10 +501,12 @@ class _GameplayViewState extends State<_GameplayView> {
       case GameStatus.won:
         if (widget.isDaily) {
           final time = context.read<TimeGuard>();
-          final now = time.clock.now();
-          final dailyState = context.read<DailyCubit>().state;
+          final now = time.now();
+          final dayKey = bloc.dailyDay!;
+          // Won after midnight: the next Daily is already open.
+          final late = dayKey != time.dayKey();
           final streakState = context.read<StreakCubit>().state;
-          final day = DateTime.tryParse(dailyState.dayKey) ?? now;
+          final day = DateTime.tryParse(dayKey) ?? now;
           final stamped = _shortDate(day, Localizations.localeOf(context).toLanguageTag());
           final r = s.result!;
           final (h, m) = DailyRoute.untilMidnight(now);
@@ -502,7 +524,7 @@ class _GameplayViewState extends State<_GameplayView> {
 
           return DailyResultPopup(
             data: DailyResultData(
-              dayTitle: DailyRoute.dayTitle(day, dailyState.modifier, context.l10n),
+              dayTitle: DailyRoute.dayTitle(day, bloc.dailyModifier!, context.l10n),
               stampedDate: stamped,
               stars: r.stars,
               moves: s.attempt.moves,
@@ -510,8 +532,8 @@ class _GameplayViewState extends State<_GameplayView> {
               clearCoins: paid?.clearCoins ?? 0,
               streakDay: cleared?.day ?? streakState.currentDay,
               streakCoins: cleared?.coins ?? 0,
-              tomorrowRewardText: tomorrowRewardText,
-              nextDailyTimeLeft: context.l10n.hoursMinutes(h, m),
+              tomorrowRewardText: late ? '' : tomorrowRewardText,
+              nextDailyTimeLeft: late ? '' : context.l10n.hoursMinutes(h, m),
             ),
             onCollect: () => context.go('/daily'),
           );
@@ -523,6 +545,7 @@ class _GameplayViewState extends State<_GameplayView> {
         return LevelCompletePopup(
           data: r,
           adBusy: s.adBusy,
+          adAvailable: ads.rewardedReady,
           onDouble: () => bloc.add(const DoubleCoinsRequested()),
           // Win sequence: Gift Basket (if any) ⇒ interstitial check ⇒ next level.
           onNext: () => r.gift != null ? setState(() => _showGift = true) : _afterRewards(context, r),

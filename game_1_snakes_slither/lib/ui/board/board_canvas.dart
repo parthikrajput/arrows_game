@@ -4,7 +4,8 @@
 //  - constructor (data, geometry, onMotionDone),
 //  - cells drawn via the geometry (one board unit = cell / 10, so cell x
 //    spans x*10 .. x*10+10 exactly like geometry.rectOf),
-//  - onMotionDone(motion.id) called exactly once per motion.
+//  - onMotionDone(motion.id) called exactly once per motion, trailing ones
+//    included. Every motion runs on its own clock, so quick taps overlap.
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -49,28 +50,42 @@ class BoardCanvas extends StatefulWidget {
   State<BoardCanvas> createState() => _BoardCanvasState();
 }
 
+/// One motion on screen with its own clock.
+class _Run {
+  _Run(this.motion, this.plans, this.clock);
+  final Motion motion;
+
+  /// The way of every moving snake, worked out once for each move.
+  final List<SnakeMotion> plans;
+  final AnimationController clock;
+
+  /// Moments (0..1) when a snake comes out of a hole; each gives one tick.
+  List<double> ticks = const [];
+
+  MotionFrame get frame =>
+      MotionFrame(motion, clock.value, plans: plans, length: clock.duration!.inMilliseconds.toDouble());
+}
+
 class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this);
 
   /// Slow loop for the hint glow, firefly and hammer shimmer.
   late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-  int? _playing;
-  int? _planned;
-  List<SnakeMotion> _plans = const [];
 
-  /// Moments (0..1) when a snake comes out of a hole; each gives one tick.
-  List<double> _ticks = const [];
+  /// Running motions by id, oldest first.
+  final Map<int, _Run> _runs = {};
 
   bool get _reduced => widget.data.reducedMotion || AppMotion.reduced(context);
 
   @override
   void initState() {
     super.initState();
-    _c.addListener(_tick);
     BoardArt.load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _sync();
-    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
   }
 
   @override
@@ -79,21 +94,10 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
     _sync();
   }
 
-  void _tick() {
-    if (_ticks.isEmpty || _c.value < _ticks.first) return;
-    _ticks = _ticks.sublist(1);
+  void _tick(_Run run) {
+    if (run.ticks.isEmpty || run.clock.value < run.ticks.first) return;
+    run.ticks = run.ticks.sublist(1);
     UiFeedback.of(context).haptic();
-  }
-
-  /// The way of every moving snake, worked out once for each move.
-  List<SnakeMotion> _plansFor(Motion? m) {
-    if (m == null) return const [];
-    if (_planned == m.id) return _plans;
-    _planned = m.id;
-    return _plans = [
-      for (final (s, lane) in [if (m.snake.id >= 0) (m.snake, m.lane), for (final o in m.others) (o.snake, o.lane)])
-        SnakeMotion(m.kind, s, lane, widget.data.board, calm: _reduced),
-    ];
   }
 
   void _sync() {
@@ -103,12 +107,24 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
     if (wantIdle && !_idle.isAnimating) _idle.repeat();
     if (!wantIdle && _idle.isAnimating) _idle.stop();
 
-    final m = d.motion;
-    if (m == null || m.id == _playing) return;
-    _playing = m.id;
-    final plans = _plansFor(m);
+    final shown = [...d.trailing, ?d.motion];
+    _runs.removeWhere((id, run) {
+      if (shown.any((m) => m.id == id)) return false;
+      run.clock.dispose();
+      return true;
+    });
+    for (final m in shown) {
+      if (!_runs.containsKey(m.id)) _start(m);
+    }
+  }
+
+  void _start(Motion m) {
+    final plans = [
+      for (final (s, lane) in [if (m.snake.id >= 0) (m.snake, m.lane), for (final o in m.others) (o.snake, o.lane)])
+        SnakeMotion(m.kind, s, lane, m.board ?? widget.data.board, calm: _reduced),
+    ];
     final longest = plans.fold(Duration.zero, (a, p) => p.duration > a ? p.duration : a);
-    _c.duration = _reduced
+    var length = _reduced
         ? const Duration(milliseconds: 150)
         : switch (m.kind) {
             // The Rush round runs against the clock, so moves stay quick.
@@ -116,19 +132,24 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
             _ when plans.isNotEmpty => longest,
             _ => const Duration(milliseconds: 220),
           };
-    _ticks = _reduced ? const [] : ([for (final p in plans) ...p.arrivals.where((t) => t < 1)]..sort());
     // The lock-reason icon stays up for 600 ms.
     if (m.kind == MotionKind.locked && m.lockReason != null && !_reduced) {
-      _c.duration = const Duration(milliseconds: 600);
+      length = const Duration(milliseconds: 600);
     }
-    _c.forward(from: 0).whenComplete(() {
-      if (mounted && _playing == m.id) widget.onMotionDone(m.id);
+    final run = _Run(m, plans, AnimationController(vsync: this, duration: length));
+    run.ticks = _reduced ? const [] : ([for (final p in plans) ...p.arrivals.where((t) => t < 1)]..sort());
+    _runs[m.id] = run;
+    run.clock.addListener(() => _tick(run));
+    run.clock.forward().whenComplete(() {
+      if (mounted && identical(_runs[m.id], run)) widget.onMotionDone(m.id);
     });
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    for (final run in _runs.values) {
+      run.clock.dispose();
+    }
     _idle.dispose();
     super.dispose();
   }
@@ -136,19 +157,25 @@ class _BoardCanvasState extends State<BoardCanvas> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final glow = BoardGlow.of(context);
+    final current = _runs[widget.data.motion?.id];
+    final trailing = [
+      for (final run in _runs.values)
+        if (!identical(run, current)) run,
+    ];
     return Semantics(
       label: context.l10n.boardLabel(widget.data.board.snakes.length),
       child: AnimatedBuilder(
-        animation: Listenable.merge([_c, _idle, BoardArt.ready]),
+        animation: Listenable.merge([for (final run in _runs.values) run.clock, _idle, BoardArt.ready]),
         builder: (_, _) => CustomPaint(
           size: widget.geometry.size,
           painter: BoardPainter(
             widget.data,
             widget.geometry,
-            _c.value,
+            current?.clock.value ?? 0,
             _idle.value,
-            plans: _plansFor(widget.data.motion),
-            length: _c.duration?.inMilliseconds.toDouble() ?? 0,
+            plans: current?.plans ?? const [],
+            length: current?.frame.length ?? 0,
+            trailing: [for (final run in trailing) run.frame],
             calm: _reduced,
             art: BoardArt.ready.value,
             golden: widget.golden,
@@ -214,6 +241,15 @@ class _RestKey {
   int get hashCode => Object.hash(identityHashCode(board), colourBlind, cell, moving.length);
 }
 
+/// One motion at one moment: [t] is 0..1 of its [length] in ms.
+class MotionFrame {
+  const MotionFrame(this.motion, this.t, {required this.plans, required this.length});
+  final Motion motion;
+  final double t;
+  final List<SnakeMotion> plans;
+  final double length;
+}
+
 class BoardPainter extends CustomPainter {
   BoardPainter(
     this.d,
@@ -222,6 +258,7 @@ class BoardPainter extends CustomPainter {
     this.idle, {
     this.plans = const [],
     this.length = 0,
+    this.trailing = const [],
     this.calm = false,
     this.art,
     this.golden = false,
@@ -235,6 +272,9 @@ class BoardPainter extends CustomPainter {
   /// The way of every moving snake, and the length of the move in ms.
   final List<SnakeMotion> plans;
   final double length;
+
+  /// Earlier moves that still finish.
+  final List<MotionFrame> trailing;
 
   /// Less motion: no light on holes.
   final bool calm;
@@ -259,14 +299,24 @@ class BoardPainter extends CustomPainter {
       canvas.drawRect(_floorRect(), Paint()..color = const Color(0x66352C1A));
     }
     final motion = d.motion;
-    final pulse = motion?.kind == MotionKind.action ? math.sin(t * math.pi) : 0.0;
-    final moving = motion?.snakeIds.toSet() ?? const <int>{};
+    final runs = [...trailing, if (motion != null) MotionFrame(motion, t, plans: plans, length: length)];
+    final pulses = {
+      for (final r in runs)
+        if (r.motion.kind == MotionKind.action && r.motion.obstacle != null)
+          r.motion.obstacle!.id: math.sin(r.t * math.pi),
+    };
+    // Snakes already gone from the board need no place in the resting layer.
+    final moving = {
+      for (final r in runs)
+        for (final id in r.motion.snakeIds)
+          if (d.board.snakes.containsKey(id)) id,
+    };
     // Glows (Hint, Hammer, tutorial) and pulses animate every frame, so
     // those boards are painted live; every other board replays one picture.
-    final live = d.hammerMode || d.hintSnakeId != null || d.hintObstacleId != null || pulse > 0;
+    final live = d.hammerMode || d.hintSnakeId != null || d.hintObstacleId != null || pulses.isNotEmpty;
     void resting(Canvas c) {
       for (final o in d.board.obstacles) {
-        _obstacle(c, o, top: false, pulse: motion?.obstacle?.id == o.id ? pulse : 0);
+        _obstacle(c, o, top: false, pulse: pulses[o.id] ?? 0);
       }
       for (final r in d.board.rocks.values) {
         _rock(c, r.cell);
@@ -298,19 +348,19 @@ class BoardPainter extends CustomPainter {
     }
     canvas.save();
     canvas.clipRect(_floorRect().inflate(m));
-    if (motion != null) {
-      final ms = t * length;
+    for (final r in runs) {
+      final ms = r.t * r.length;
       if (!calm) {
-        for (final p in plans) {
-          for (final h in p.glows(t, length)) {
-            _holeGlow(canvas, h);
+        for (final p in r.plans) {
+          for (final h in p.glows(r.t, r.length)) {
+            _holeGlow(canvas, h, r.t * r.length);
           }
         }
       }
       // The tapped snake lifts a little off the stone while it moves.
       final lift = .3 * math.min(1.0, ms / 90);
-      for (final p in plans) {
-        for (final piece in p.pieces(t, calm ? 1e6 : ms)) {
+      for (final p in r.plans) {
+        for (final piece in p.pieces(r.t, calm ? 1e6 : ms)) {
           paintSnakeShadow(canvas, piece.shape, lift: lift);
           _drawSnake(canvas, piece.shape, p.snake);
           for (final h in piece.shades) {
@@ -330,22 +380,24 @@ class BoardPainter extends CustomPainter {
         if (!moving.contains(s.id) && !s.marks.hidden) paintSnakeMarks(canvas, s, _shape(_restPose(s), s));
       }
     }
-    if (motion != null && motion.kind == MotionKind.bump) {
-      final flash = t < .5 ? t * 2 : (1 - t) * 2;
-      for (final l in [motion.lane, for (final o in motion.others) o.lane]) {
-        if (l.blocker != null) _cross(canvas, _c(l.blocker!), flash);
+    for (final MotionFrame(motion: m, :t) in runs) {
+      if (m.kind == MotionKind.bump) {
+        final flash = t < .5 ? t * 2 : (1 - t) * 2;
+        for (final l in [m.lane, for (final o in m.others) o.lane]) {
+          if (l.blocker != null) _cross(canvas, _c(l.blocker!), flash);
+        }
       }
-    }
-    if (motion != null && motion.kind == MotionKind.locked && motion.snake.id >= 0) {
-      final a = t < .15 ? t / .15 : (t > .85 ? (1 - t) / .15 : 1.0);
-      paintLockIcon(canvas, _c(motion.snake.head) + const Offset(0, -6.5), motion.lockReason, a.clamp(0, 1));
+      if (m.kind == MotionKind.locked && m.snake.id >= 0) {
+        final a = t < .15 ? t / .15 : (t > .85 ? (1 - t) / .15 : 1.0);
+        paintLockIcon(canvas, _c(m.snake.head) + const Offset(0, -6.5), m.lockReason, a.clamp(0, 1));
+      }
     }
     final pv = d.preview;
     if (pv != null) {
       final s = d.board.snakes[pv.snakeId];
       if (s != null) _lane(canvas, s, pv.lane);
     }
-    final guide = d.guideSnakeId == null || motion != null ? null : d.board.snakes[d.guideSnakeId];
+    final guide = d.guideSnakeId == null || runs.isNotEmpty ? null : d.board.snakes[d.guideSnakeId];
     if (guide != null) _hand(canvas, _c(guide.body[guide.body.length ~/ 2]));
     canvas.restore();
   }
@@ -383,8 +435,9 @@ class BoardPainter extends CustomPainter {
     if (s != null) lit.addAll(s.body.map(_c));
     final pv = d.preview;
     if (pv != null) lit.addAll(pv.lane.cells.map(_c));
-    final m = d.motion;
-    if (m != null && m.snake.id >= 0) lit.addAll(m.snake.body.map(_c));
+    for (final m in [for (final r in trailing) r.motion, ?d.motion]) {
+      if (m.snake.id >= 0) lit.addAll(m.snake.body.map(_c));
+    }
     canvas.saveLayer(floor.inflate(2), Paint());
     canvas.drawRect(floor, Paint()..color = d.brightNights ? const Color(0x99222A28) : const Color(0xC7222A28));
     for (final p in lit) {
@@ -570,7 +623,8 @@ class BoardPainter extends CustomPainter {
 
   /// Lit rings, one ripple at each hole and a thin trail of light between
   /// them, in the ring colour of the pair.
-  void _holeGlow(Canvas canvas, HoleGlow h) {
+  /// [ms]: time since the move began.
+  void _holeGlow(Canvas canvas, HoleGlow h, double ms) {
     final tone = _ringTones[h.tone];
     final white = Color.lerp(tone, Colors.white, .55)!;
     final a = h.from * _u, b = h.to * _u;
@@ -596,7 +650,7 @@ class BoardPainter extends CustomPainter {
       }
       // Small lights run along it, so the direction is clear.
       for (var i = 0; to - from > 2 && i < 5; i++) {
-        final f = (t * length / 620 + i / 5) % 1.0;
+        final f = (ms / 620 + i / 5) % 1.0;
         final at = m.getTangentForOffset(from + (to - from) * f);
         if (at == null) continue;
         final s = math.sin(f * math.pi) * h.ring;
@@ -742,6 +796,8 @@ class BoardPainter extends CustomPainter {
   @override
   bool shouldRepaint(BoardPainter o) =>
       o.t != t ||
+      o.trailing.isNotEmpty ||
+      trailing.isNotEmpty ||
       o.idle != idle ||
       o.d != d ||
       o.g.cell != g.cell ||

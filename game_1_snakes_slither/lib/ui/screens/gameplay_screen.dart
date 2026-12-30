@@ -306,7 +306,7 @@ class _Hud extends StatelessWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        l.levelN(hud.level),
+                                        hud.level == 0 ? l.dailyTile : l.levelN(hud.level),
                                         style: AppText.ui(15, weight: 700, color: AppColors.creamText, height: 1.2),
                                       ),
                                       Row(

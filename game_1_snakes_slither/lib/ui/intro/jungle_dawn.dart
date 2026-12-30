@@ -1,5 +1,5 @@
 // OWNER: UI agent. Launch intro "Paper Garden" over the live Home screen.
-// Full mode: plain paper, the gold medal appears, Pip lifts his head, the name
+// Full mode: the medal from Android's splash moves into place, Pip lifts his head, the name
 // arrives letter by letter, then Pip flies to his stone and the loading bar
 // grows into PLAY NOW. The bar follows the animation clock only; nothing ever
 // waits for it. Spec: specs/tech/splash-and-instant-launch.md §5.
@@ -22,7 +22,7 @@ enum IntroMode {
   /// 2,620 ms: first install and first cold start of each day.
   full,
 
-  /// 450 ms: later cold starts the same day (Pip keeps his still picture).
+  /// 450 ms: when the full intro's pictures are not ready in time (Pip keeps his still picture).
   short,
 
   /// 150 ms cross-fade when the player asks for less motion.
@@ -44,6 +44,9 @@ const splashPaper = AppColors.paper;
 const kIntroLogo = 'assets/images/hero/title.webp';
 const _medallion = 'assets/images/hero/medallion.webp';
 const _dir = 'assets/images/hero/splash';
+
+/// Width of the medal in Android's splash picture (res/drawable-nodpi/splash_medal.webp).
+const _splashMedalDp = 210.0;
 const _ring = '$_dir/ring.webp', _laurel = '$_dir/laurel.webp', _sheet = '$_dir/rise_sheet.webp';
 
 /// Marks Home's Pip, so the intro's Pip lands exactly on him.
@@ -67,13 +70,36 @@ const _slither = [
   ('r2', 192.8, 72.2, 30.0, 25.3),
 ];
 
-/// Pictures of the full mode, loaded right after runApp.
+/// Pictures of the full mode.
 final _fullArt = [
   _ring,
   _laurel,
   _sheet,
   for (final l in [..._snake, ..._slither]) '$_dir/${l.$1}.webp',
 ];
+
+/// Starts decoding the intro's pictures before the first frame, while the
+/// system splash is still up. Waiting until the intro is built missed its
+/// 300 ms limit on a fresh start, so the short intro ran instead of the full one.
+void warmUpIntroArt() {
+  final paths = [
+    kIntroLogo,
+    _medallion,
+    PaperBackground.path(PaperStyle.plain),
+    PipView.still(PipPose.rise),
+    ..._fullArt,
+  ];
+  for (final path in paths) {
+    final stream = AssetImage(path).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    // Held only until decoded; the image cache keeps the result for the intro.
+    listener = ImageStreamListener(
+      (_, _) => stream.removeListener(listener),
+      onError: (_, _) => stream.removeListener(listener),
+    );
+    stream.addListener(listener);
+  }
+}
 
 /// Plays the intro over [child] (the live app). Home is interactive from
 /// frame one: a tap on the Play button (found by [playKey]) goes straight
@@ -89,9 +115,25 @@ class JungleDawnIntro extends StatefulWidget {
     this.onJank,
     this.onDone,
     this.guardJank = true,
+    this.shown,
+    this.alreadyPlayed = false,
+    this.screenHeightPx,
   });
 
+  /// Whole screen in pixels, nav bar included: Android's splash centres its
+  /// medal on it. Null uses the middle of the app's own area.
+  final int? screenHeightPx;
+
+  /// The intro already ran in this session and the app tree was built again
+  /// (a cloud restore): show only [child], as after the intro.
+  final bool alreadyPlayed;
+
   final IntroMode mode;
+
+  /// Completes when the app is really on screen. The app starts before
+  /// Android shows it, so without this the intro ran unseen behind the system
+  /// splash. Null (tests) starts at once.
+  final Future<void>? shown;
   final Widget child;
   final Key playKey;
   final int particles;
@@ -120,6 +162,9 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
   bool _done = false;
   bool _guarding = false;
   bool _observing = false;
+  bool _onScreen = false;
+  bool _startWanted = false;
+  bool _picturesAsked = false;
   int _framesSeen = 0;
 
   double get _ms => _c.value * _mode.length.inMilliseconds;
@@ -134,14 +179,14 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
       if (st == AnimationStatus.completed) _finish();
     });
     _c.addListener(() => _clock.value = _mode == IntroMode.full && !_done ? _ms : null);
+    if (widget.alreadyPlayed) {
+      _done = true;
+      return;
+    }
     if (_mode == IntroMode.full) {
       _clock.value = 0;
     } else {
       _start();
-    }
-    if (widget.guardJank) {
-      SchedulerBinding.instance.addTimingsCallback(_jankGuard);
-      _guarding = true;
     }
     // Registered after the router's own back handler, so Back reaches the
     // intro first and skips it instead of leaving the app.
@@ -150,10 +195,41 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
       WidgetsBinding.instance.addObserver(this);
       _observing = true;
     });
+    final shown = widget.shown;
+    if (shown == null) {
+      _shownNow();
+    } else {
+      // Android's splash fades out for 120 ms after the first frame; the
+      // medal waits under it. Never more than 3 s if the signal is lost.
+      shown
+          .timeout(const Duration(seconds: 3), onTimeout: () {})
+          .then((_) => Future<void>.delayed(const Duration(milliseconds: 120)))
+          .then((_) {
+            if (mounted) _shownNow();
+          });
+    }
+  }
+
+  void _shownNow() {
+    if (_onScreen) return;
+    _onScreen = true;
+    if (widget.guardJank && !_done) {
+      SchedulerBinding.instance.addTimingsCallback(_jankGuard);
+      _guarding = true;
+    }
+    if (_startWanted) {
+      _start();
+    } else if (_picturesAsked) {
+      _armPictureWait();
+    }
   }
 
   void _start() {
     if (_started) return;
+    if (!_onScreen) {
+      _startWanted = true;
+      return;
+    }
     _started = true;
     _wait?.cancel();
     _c.forward();
@@ -162,13 +238,22 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Started early; frame 0 is plain paper, so it never waits for a picture.
+    // Already decoding since main(); this only makes sure they stay cached.
     for (final path in [kIntroLogo, _medallion, PaperBackground.path(PaperStyle.plain), PipView.still(PipPose.rise)]) {
       precacheImage(AssetImage(path), context);
     }
-    if (_mode != IntroMode.full || _started || _wait != null) return;
-    // The medal starts once its pictures are ready, at most 300 ms late;
-    // after that the short intro runs instead.
+    if (_mode != IntroMode.full || _picturesAsked) return;
+    _picturesAsked = true;
+    Future.wait([for (final p in _fullArt) precacheImage(AssetImage(p), context)]).then((_) {
+      if (mounted) _start();
+    });
+    if (_onScreen) _armPictureWait();
+  }
+
+  /// Once on screen, the medal starts when its pictures are ready, at most
+  /// 300 ms late; after that the short intro runs instead.
+  void _armPictureWait() {
+    if (_started || _startWanted || _wait != null) return;
     _wait = Timer(const Duration(milliseconds: 300), () {
       if (_started || !mounted) return;
       setState(() {
@@ -177,9 +262,6 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
         _clock.value = null;
       });
       _start();
-    });
-    Future.wait([for (final p in _fullArt) precacheImage(AssetImage(p), context)]).then((_) {
-      if (mounted && !_started) _start();
     });
   }
 
@@ -200,7 +282,9 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
     _observing = false;
   }
 
-  /// First 5 frames: one slower than 50 ms aborts into skip mode.
+  /// First 5 frames: one slower than 100 ms aborts into skip mode. Start-up
+  /// frames often run just over 50 ms while pictures load, so a tighter limit
+  /// skipped the intro on every start, even on fast phones.
   void _jankGuard(List<ui.FrameTiming> timings) {
     for (final t in timings) {
       if (++_framesSeen > 5) {
@@ -208,7 +292,7 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
         return;
       }
       final ms = t.totalSpan.inMilliseconds;
-      if (ms > 50) {
+      if (ms > 100) {
         widget.onJank?.call(ms);
         skip();
         return;
@@ -288,6 +372,7 @@ class _JungleDawnIntroState extends State<JungleDawnIntro> with SingleTickerProv
                       calm: widget.lowTier || PipView.stillOnly,
                       play: _playRect(),
                       pip: _rectOf(kIntroPipKey),
+                      screenHeightPx: widget.screenHeightPx,
                     )
                   : _Scene(tl: _Timeline(_ms, _mode)),
             ),
@@ -461,8 +546,9 @@ const _pop = Cubic(.3, 1.25, .5, 1);
 /// The full intro (2,620 ms). Places are for a 390 × 844 screen and scale
 /// with it; Pip and the button end on Home's own [pip] and [play].
 class _FullScene extends StatelessWidget {
-  const _FullScene({required this.ms, required this.calm, required this.play, required this.pip});
+  const _FullScene({required this.ms, required this.calm, required this.play, required this.pip, this.screenHeightPx});
   final double ms;
+  final int? screenHeightPx;
 
   /// Low tier or Battery Saver: still Pip, no ring light, glow or sparkles.
   final bool calm;
@@ -478,31 +564,36 @@ class _FullScene extends StatelessWidget {
         Rect r(double x, double y, double w, double h) => Rect.fromLTWH(x0 + x * k, y0 + y * k, w * k, h * k);
         Widget at(Rect b, Widget child) => Positioned.fromRect(rect: b, child: child);
 
-        // Medal and Pip appear together: 80% to full size, 34 dp up.
+        // Medal and Pip start where Android's splash drew them (210 dp wide,
+        // centred on the whole screen, nav bar included) and move to their
+        // place, so the hand-over from the splash can't be seen.
         final grow = _pop.transform(_seg(ms, 40, 560));
-        final centre = Offset(x0 + 195 * k, y0 + 277.5 * k);
+        final home = r(45, 148, 300, 259);
+        final px = screenHeightPx ?? 0;
+        final screenH = px > 0 ? px / View.of(context).devicePixelRatio : size.height;
+        final splashCentre = Offset(size.width / 2, screenH / 2);
+        final s0 = _splashMedalDp / home.width;
         Rect group(Rect b) {
-          final s = .8 + .2 * grow, dy = 34 * k * (1 - grow);
-          return Rect.fromCenter(
-            center: centre + (b.center - centre) * s + Offset(0, dy),
-            width: b.width * s,
-            height: b.height * s,
+          final start = Rect.fromCenter(
+            center: splashCentre + (b.center - home.center) * s0,
+            width: b.width * s0,
+            height: b.height * s0,
           );
+          return Rect.lerp(start, b, grow)!;
         }
 
-        final appear = _seg(ms, 0, 260);
         final leave = _io.transform(_seg(ms, 2000, 2260));
-        final medal = group(r(45, 148, 300, 259));
+        final medal = group(home);
         final medalBox = Rect.fromCenter(
           center: medal.center,
           width: medal.width * (1 + .07 * leave),
           height: medal.height * (1 + .07 * leave),
         );
-        final medalOn = appear * (1 - leave);
+        final medalOn = 1 - leave;
 
         // Pip leaves the medal for his stone on Home.
         var pipBox = group(r(96.5, 150, 197.1, 216.8));
-        var pipOn = appear;
+        var pipOn = 1.0;
         final fly = const Cubic(.5, 0, .2, 1).transform(_seg(ms, 2000, 2480));
         if (pip != null) {
           pipBox = Rect.lerp(pipBox, pip, fly)!;

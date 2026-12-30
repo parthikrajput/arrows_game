@@ -360,14 +360,14 @@ void main() {
     });
   });
 
-  test('a purchase waiting for verification is still confirmed with the store', () async {
+  test('a purchase waiting for verification is kept open at the store', () async {
     final shop = FakeStoreService();
     final iap = IapCubit(store, shop, _RetryLater(), time, wallet, progress, ads);
     await iap.init();
     await iap.buy(StoreIds.coinsS);
     await pumpEventQueue();
     expect(iap.state.pending, hasLength(1));
-    expect(shop.completed, hasLength(1), reason: 'unconfirmed Play purchases are refunded after 3 days');
+    expect(shop.completed, isEmpty, reason: 'undelivered: the store sends it again or refunds it');
     expect(iap.state.message, IapMessage.pendingVerify);
     expect(iap.state.busy, isNull);
   });

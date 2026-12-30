@@ -21,6 +21,7 @@ Group | File Path | Description | Status
 | economy | specs/economy/boosters-coins-shop.md | Boosters, coins inflow/outflow, Gift Baskets, Golden Slither Rush, Lucky Lily Wheel, Shop, ads, and VIP | Implemented |
 | meta | specs/meta/daily-challenge-and-streak.md | Daily Jungle Puzzle, 7 weekday modifiers, silhouettes, 7-day streak ladder, Saver Leaf, and leaderboards | Implemented |
 | meta | specs/meta/game-review-prompt.md | Game review popup: stars and a note after 5 levels, again every 10 levels until a review is sent, stored in Firestore | Implemented |
+| meta | specs/meta/daily-reminders.md | Phone reminders for the Daily and streak: one a day at most, opt-in after a Daily win, off for under-13s | Implemented |
 | ui | specs/ui/design-system-moss-stone.md | Light Moss and Natural Stone design system: colours, gradients, type, shapes, shadows, motion, shared widgets, and old-to-new token map | Implemented |
 | ui | specs/ui/art-assets-moss-stone.md | Art style, Pip and snake rules, obstacle materials, full asset list, export rules, and size budgets | Implemented |
 | ui | specs/ui/obstacle-look-moss-stone.md | Look, states, markers, intro texts, and checks for all 49 Phase 1 obstacles in the new style | Implemented |
@@ -40,7 +41,7 @@ Group | File Path | Description | Status
 | meta | specs/meta/liveops-weekly-star-race.md | Weekly Star Race async 5-player cohorts, ghost fill, server plausibility checks, and podium rewards | Draft |
 | economy | specs/economy/piggy-bank-and-cosmetics.md | Piggy Bank savings (₹49 smash / 1,000 cap), Cosmetics Style tab (800–4,000 coins), and VIP skin | Draft |
 | tech | specs/tech/offline-and-cloud-sync.md | Offline-first sync, Firebase Auth anonymous-to-linked identity, idempotent op-log, and account deletion | Draft |
-| tech | specs/tech/auth-and-account-linking.md | Silent Google Sign-In, Firebase anonymous guest mode, persistent session tokens, and zero-loss account linking | Draft |
+| tech | specs/tech/auth-and-account-linking.md | Play Games link to Firebase Auth, Firestore cloud save, keep-one save on conflict | Implemented |
 | tech | specs/tech/backend-cloud-functions-and-release-prerequisites.md | Cloud Functions endpoints (syncPush, race, IAP, auth) and production release prerequisites R1–R10 | Draft |
 | tech | specs/tech/frontend-and-qa-phase-2.md | Frontend rendering for 8 directions, 3 layers, zoom viewport, 60 fps budgets, and QA matrix | Draft |
 | audio | specs/audio/sound-effects-phase-2.md | Phase 2 music loops, Level 1000 Finale track, mechanics SFX, and LiveOps audio events | Draft |

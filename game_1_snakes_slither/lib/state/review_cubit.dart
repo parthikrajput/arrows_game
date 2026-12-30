@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 
 /// One review the player wrote, kept until the upload succeeds.
 class ReviewDraft extends Equatable {
@@ -30,14 +31,14 @@ class ReviewDraft extends Equatable {
   };
 
   static ReviewDraft? fromJson(Object? raw) {
-    if (raw is! Map) return null;
+    if (raw is! Map<String, dynamic>) return null;
     final rating = raw['rating'];
     if (rating is! int) return null;
     return ReviewDraft(
       rating: rating,
       comment: '${raw['comment'] ?? ''}',
-      level: (raw['level'] as int?) ?? 0,
-      levelsPlayed: (raw['levelsPlayed'] as int?) ?? 0,
+      level: raw.intAt('level') ?? 0,
+      levelsPlayed: raw.intAt('levelsPlayed') ?? 0,
       locale: '${raw['locale'] ?? ''}',
     );
   }
@@ -89,7 +90,7 @@ class ReviewState extends Equatable {
 /// the player keeps closing it, again every 10 more levels. Once a review is
 /// sent it is never asked again.
 class ReviewCubit extends Cubit<ReviewState> {
-  ReviewCubit(this._store, {this.upload}) : super(_load(_store));
+  ReviewCubit(this._store, {required this.allowed, this.upload}) : super(_load(_store));
 
   static const firstPromptAt = 5;
   static const repromptEvery = 10;
@@ -97,6 +98,11 @@ class ReviewCubit extends Cubit<ReviewState> {
   static const _key = 'review';
 
   final SaveStore _store;
+
+  /// Age question answered and 13+. A review is free text stored under an
+  /// online id, so children are never asked and nothing of theirs is sent.
+  final bool Function() allowed;
+
   /// Sends a review to the server; true once it is stored.
   final Future<bool> Function(ReviewDraft draft)? upload;
 
@@ -109,12 +115,15 @@ class ReviewCubit extends Cubit<ReviewState> {
     final raw = store.read(_key);
     if (raw == null) return const ReviewState();
     return ReviewState(
-      levelsPlayed: (raw['levelsPlayed'] as int?) ?? 0,
-      nextPromptAt: (raw['nextPromptAt'] as int?) ?? firstPromptAt,
+      levelsPlayed: raw.intAt('levelsPlayed') ?? 0,
+      nextPromptAt: raw.intAt('nextPromptAt') ?? firstPromptAt,
       submitted: raw['submitted'] == true,
       pending: ReviewDraft.fromJson(raw['pending']),
     );
   }
+
+  /// Time to show the popup to this player.
+  bool get due => state.due && allowed();
 
   /// Call once per won map level.
   void recordLevelPlayed() => emit(state.copyWith(levelsPlayed: state.levelsPlayed + 1));
@@ -137,7 +146,7 @@ class ReviewCubit extends Cubit<ReviewState> {
     required int level,
     required String locale,
   }) async {
-    if (state.submitted) return;
+    if (state.submitted || !allowed()) return;
     final text = comment.trim();
     final draft = ReviewDraft(
       rating: rating.clamp(1, 5),
@@ -155,7 +164,13 @@ class ReviewCubit extends Cubit<ReviewState> {
   Future<void> retryPending() async {
     final draft = state.pending;
     final send = upload;
-    if (draft == null || send == null || _uploading) return;
+    if (draft == null || _uploading) return;
+    if (!allowed()) {
+      // Written by a child before the popup was limited to 13+: forget it.
+      emit(state.copyWith(clearPending: true));
+      return;
+    }
+    if (send == null) return;
     _uploading = true;
     try {
       final ok = await send(draft);

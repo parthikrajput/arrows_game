@@ -160,7 +160,7 @@ A new mechanic uses an effect from this list first. A new effect is added only w
 - 2026-12-20: Colours of the four existing board effects, win confetti, map glow, hard glow, sparkles and button shine are changed. Pip uses still pictures on Low tier and with Battery Saver.
 - 2026-12-20: Not done: the new effects of section 3 (combo steps, red board edge, hammer swing, firefly, per-mechanic effects) and the effects atlas. Status stays Approved.
 - 2026-12-20: Snake motion rebuilt in lib/ui/board/snake_motion.dart (one curve for each move, the body is a window that slides along it) and burrow effects in board_canvas.dart. Home Burrow: the snake now disappears into the hole. The dark edge of snakes is thinner and lighter. test/snake_motion_test.dart checks every move of all 500 levels.
-- Deviation: a move through a burrow takes up to 1,400 ms and a long exit up to 720 ms; SHARED_CORE_STANDARD.md rule 8 says 450 ms at most. The input queue of one tap still works. Golden Slither Rush keeps 250–450 ms. Not checked: frame rate on a Low tier phone.
+- Deviation: a move through a burrow takes up to 1,400 ms and a long exit up to 720 ms; since 2026-12-26 quick taps do not wait for it, so slides overlap. Golden Slither Rush keeps 250–450 ms. Not checked: frame rate on a Low tier phone.
 
 ## Change Request History
 

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/save_store.dart';
+import '../data/save_values.dart';
 
 class TutorialState extends Equatable {
   const TutorialState({this.seen = const {}});
@@ -19,7 +20,7 @@ class TutorialState extends Equatable {
 /// appears once (cards can be replayed from Settings › Jungle Guide).
 class TutorialCubit extends Cubit<TutorialState> {
   TutorialCubit(this._store)
-    : super(TutorialState(seen: {...((_store.read(_key)?['seen'] as List?) ?? const []).cast<String>()}));
+    : super(TutorialState(seen: {...?_store.read(_key)?.listAt<String>('seen')}));
 
   static const _key = 'tutorial';
   final SaveStore _store;
