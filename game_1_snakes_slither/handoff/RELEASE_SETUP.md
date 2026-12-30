@@ -4,7 +4,7 @@ The code is ready for each item below. The only thing missing is a key, a file o
 
 ## 1. Firebase (Analytics, Crashlytics, Remote Config)
 
-**Done (2026-12-23, Firebase CLI):** project `snakes-slither-0b391` ("Snakes Slither"), Android app registered, `android/app/google-services.json` downloaded, debug key SHA-1/SHA-256 added, Firestore `(default)` created in **nam5** (same as Wood Grid), `firestore.rules` deployed. `firebase.json` and `.firebaserc` point at this project. Still open: steps 3 (Authentication "Get started" + Anonymous), 4–6 below, and §1b.
+**Done (2026-12-23, Firebase CLI):** project `snakes-slither-0b391` ("Snakes Slither"), Android app registered, `android/app/google-services.json` downloaded, debug key SHA-1/SHA-256 added, Firestore `(default)` created in **nam5** (same as Wood Grid), `firestore.rules` deployed. `firebase.json` and `.firebaserc` point at this project. Still open: steps 3 (Authentication "Get started" + Anonymous), 4–6 below, and the phone check in §1b.
 1. Create the Firebase project and add the Android app (`com.snakesslither.snakes_slither`).
 2. Put `google-services.json` in `android/app/`. The Gradle build then turns on the Google Services and Crashlytics plugins automatically.
 3. Online Ranks (Firestore `leaderboard`): turn on **Anonymous** sign-in under Authentication, create Firestore, then `firebase deploy --only firestore:rules`. Players under 13 never sign in or appear in it.
@@ -22,9 +22,19 @@ The code is ready for each item below. The only thing missing is a key, a file o
 3. Firebase → Authentication → Sign-in method → enable **Play Games**: paste that web client's id and secret.
 4. Build with `--dart-define=PGS_WEB_CLIENT_ID=<web client id>` (the `client_type: 3` entry in `google-services.json`).
 5. Deploy the rules: `firebase deploy --only firestore:rules` (adds `users/{uid}` cloud saves).
-6. Add the testers under Play Games Services → Testers until the PGS project is published.
+6. Google Cloud → Google Auth Platform: fill in Branding (home page, privacy policy, authorised domain), then Audience → **Publish app**. While it is in "Testing", every account that is not a listed test user gets `Error 403: access_denied`.
+7. Play Games Services → Publishing: publish the project. Until then only accounts under Play Games Services → Testers can sign in (a separate list from the Google Cloud test users).
 
 Done (2026-12-23): PGS project id `948952629451` and web client `948952629451-ek8ldi3ou6dc9qbddm1m5eqn3lmakt99.apps.googleusercontent.com` are the build defaults (`build.gradle.kts`, `cloud_save_service.dart`), so steps 1 and 4 need no flags. An empty value turns Play Games off.
+
+Done (2026-12-30, in the consoles):
+- Google sign-in is **In production**. Branding has no logo on purpose: a logo makes Google's verification required. Google shows "Your branding is not being shown to users" until the branding is verified; this does not block sign-in.
+- The Play Games Services project is **published to all users**. Some of its details can no longer be edited, and any leaderboard or achievement published later can't be deleted. Saved games and Recall are off (cloud save uses Firestore).
+- Credentials: Android for all five signing keys (the four SHA-1s in §1c and the debug key `FF:74:8F:A8:F1:C6:08:5D:20:E1:51:CE:81:82:80:A2:A7:B8:BC:5E`), plus the Game server. New installs use the current Play signing key. A new signing key needs an Android OAuth client in Google Cloud and then a credential here.
+
+Still to check:
+- On a phone, with the game installed from Google Play: sign in with an account that was never a tester, then reinstall and confirm the progress comes back. This also proves step 3.
+- Optional: apply for branding verification once the new home page is live (§5a).
 
 Without steps 1 and 4 the "Google Play Games" row in Settings is hidden and nothing signs in. Players under 13 never see it.
 
@@ -76,10 +86,13 @@ After editing `assets/levels/phase_1.json` (or `phase_1_alt.json`), run `dart ru
 ## 5. CI
 `.github/workflows/snakes_slither_ci.yml` runs the level validator, the engine tests on Linux, macOS and Windows (same generator hash), and the app's analyze and tests. To block merges, mark the `levels`, `engine` and `app` jobs as required in GitHub branch protection (QA-CI-02).
 
-## 5a. Play Console App content
+## 5a. Website and Play Console App content
+Home page https://snakes-slither-0b391.web.app/ (source `hosting/index.html`, with its pictures in `hosting/img/` and fonts in `hosting/fonts/`). It says "Coming soon to Google Play"; change that to a store link when the game is public.
+
 Privacy policy https://snakes-slither-0b391.web.app/privacy and deletion page https://snakes-slither-0b391.web.app/delete (source `hosting/privacy.html`, `hosting/delete.html`; `firebase deploy --only hosting`). The Data safety, Ads, Content rating and Target audience answers are in [PLAY_DATA_SAFETY.md](./PLAY_DATA_SAFETY.md).
 
 ## 6. Not code (owner)
+- **Trader status:** declare it in Play Console by February 2027, or Google removes the apps from Google Play (notice seen 2026-12-30).
 - E4: store name trademark/search check.
 - E5: Families policy self-certification, Data safety form, App Privacy labels.
 - The 07 §14 QA checklist on real devices (performance on a Redmi 9A, UMP in the EEA, TalkBack, airplane mode, sandbox IAP).
